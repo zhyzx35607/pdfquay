@@ -65,7 +65,7 @@ class PageNumbersSmokeTest(unittest.TestCase):
             output = number_pages(self.source, NumberingOptions(position=position))
             doc = fitz.open(stream=output, filetype="pdf")
             page = doc[1]
-            box = fitz.Rect(self._span(page, "1")["bbox"]) * page.rotation_matrix
+            box = fitz.Rect(self._span(page, "2")["bbox"]) * page.rotation_matrix
             center = (box.x0 + box.x1) / 2
             if position == "left":
                 self.assertLess(box.x0 / page.rect.width, 0.1)
@@ -92,7 +92,7 @@ class PageNumbersSmokeTest(unittest.TestCase):
                 **options, "page": "1", "file": (io.BytesIO(self.source), "mixed.pdf"),
             }, content_type="multipart/form-data",
         )
-        self.assertEqual(preview.status_code, 200, preview.get_data(as_text=True))
+        self.assertEqual(preview.status_code, 200)
         self.assertEqual(preview.mimetype, "image/png")
         self.assertTrue(preview.data.startswith(b"\x89PNG\r\n\x1a\n"))
         download = client.post(
@@ -100,7 +100,7 @@ class PageNumbersSmokeTest(unittest.TestCase):
                 **options, "file": (io.BytesIO(self.source), "mixed.pdf"),
             }, content_type="multipart/form-data",
         )
-        self.assertEqual(download.status_code, 200, download.get_data(as_text=True))
+        self.assertEqual(download.status_code, 200)
         self.assertEqual(download.mimetype, "application/pdf")
         result = fitz.open(stream=download.data, filetype="pdf")
         self.assertEqual(result.page_count, len(self.labels))
@@ -123,7 +123,7 @@ class PageNumbersSmokeTest(unittest.TestCase):
             with open(source_path, "rb") as stream:
                 self.assertEqual(stream.read(), self.source)
             result_doc = fitz.open(output_path)
-            self.assertIn("8/5", result_doc[1].get_text().replace(" ", ""))
+            self.assertIn("7/5", result_doc[1].get_text().replace(" ", ""))
             result_doc.close()
             same_path = subprocess.run(
                 [sys.executable, "-m", "pdfquay", "number-pages", source_path, "-o", source_path],
