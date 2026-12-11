@@ -70,11 +70,10 @@ pdfquay number-pages --help
 
 ## 验证
 
-安装开发依赖后运行精简功能测试：
+使用 Python 标准库运行功能测试：
 
 ```bash
-python -m pip install -e '.[test]'
-python -m pytest
+python -m unittest discover -s tests -v
 ```
 
 ## 许可
