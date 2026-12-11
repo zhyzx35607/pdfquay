@@ -57,7 +57,7 @@ def number_pages(
             page = document[index]
             label = str(options.start + index - options.skip)
             if options.number_format == "fraction":
-                label += f" / {document.page_count}"
+                label += f"/{document.page_count}"
 
             width, height = page.rect.width, page.rect.height
             margin = min(24, width / 10)
