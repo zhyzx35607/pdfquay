@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7fa">
+  <title>PDF 页码 · pdfquay</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="pdfquay 首页"><span class="brand-mark">q</span><span>pdfquay</span></a>
+    <span class="local-badge"><span class="dot"></span>文件仅在本机处理</span>
+  </header>
+
+  <main class="layout">
+    <section class="intro">
+      <p class="eyebrow">PDF 工具 <span>/</span> 页面整理</p>
+      <h1>给 PDF 加上页码</h1>
+      <p class="lede">轻松整理讲义、合同附件和扫描资料。选择样式，在下载前先看看页码的位置。</p>
+    </section>
+
+    <section class="workspace" aria-label="页码设置和预览">
+      <div class="settings panel">
+        <div class="section-title"><span class="step">01</span><div><h2>选择文件</h2><p>支持不超过 50 MiB 的 PDF</p></div></div>
+        <label class="upload" id="upload-area" for="file-input">
+          <input id="file-input" type="file" accept="application/pdf,.pdf">
+          <span class="upload-icon" aria-hidden="true">↑</span>
+          <span class="upload-copy"><strong id="file-label">点击选择 PDF 文件</strong><small id="file-subtitle">或将文件拖放到这里</small></span>
+          <span class="browse">浏览文件</span>
+        </label>
+
+        <div class="section-title options-heading"><span class="step">02</span><div><h2>设置页码</h2><p>修改选项后，预览会自动更新</p></div></div>
+
+        <fieldset class="field-group">
+          <legend>页脚位置</legend>
+          <div class="segmented three">
+            <label><input type="radio" name="position" value="left"><span>左侧</span></label>
+            <label><input type="radio" name="position" value="center" checked><span>居中</span></label>
+            <label><input type="radio" name="position" value="right"><span>右侧</span></label>
+          </div>
+        </fieldset>
+
+        <fieldset class="field-group">
+          <legend>数字格式</legend>
+          <div class="segmented two">
+            <label><input type="radio" name="format" value="number" checked><span>单页编号 <small>1</small></span></label>
+            <label><input type="radio" name="format" value="fraction"><span>当前页 / 总页数 <small>1 / 12</small></span></label>
+          </div>
+        </fieldset>
+
+        <div class="number-fields">
+          <label class="field"><span>起始编号</span><input id="start" name="start" type="number" min="0" step="1" value="1"><small>从跳过的页面之后开始</small></label>
+          <label class="field"><span>跳过封面</span><span class="input-suffix"><input id="skip" name="skip" type="number" min="0" step="1" value="0"><span>页</span></span><small>开头不添加页码的页数</small></label>
+        </div>
+
+        <div class="note"><span aria-hidden="true">ⓘ</span><p>跳过的页面保持原样，后续页从起始编号开始。分数格式的总页数包含封面。</p></div>
+        <button id="download" class="download" type="button" disabled><span aria-hidden="true">↓</span> 下载已编号 PDF</button>
+        <p id="status" class="status" aria-live="polite">选择文件后即可预览。</p>
+      </div>
+
+      <div class="preview panel">
+        <div class="preview-head"><div><span class="preview-kicker">实时预览</span><h2>检查页码位置</h2></div><span id="page-count" class="page-count">等待文件</span></div>
+        <div class="page-wrap" id="page-wrap">
+          <div class="empty-state"><span class="empty-icon" aria-hidden="true">▤</span><strong>预览将在这里显示</strong><span>选择 PDF 文件开始</span></div>
+        </div>
+        <div class="pager"><button id="prev" type="button" aria-label="上一页" disabled>←</button><span id="page-label">—</span><button id="next" type="button" aria-label="下一页" disabled>→</button></div>
+        <p class="preview-foot">预览采用所选页面的实际尺寸与方向</p>
+      </div>
+    </section>
+    <footer>pdfquay <span>·</span> 在本机处理，文件不会上传至云端</footer>
+  </main>
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</body>
+</html>

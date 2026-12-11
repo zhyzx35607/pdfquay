@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pdfquay"
+version = "0.1.0"
+description = "本地 PDF 整理工具"
+requires-python = ">=3.10"
+dependencies = ["Flask>=3.0", "PyMuPDF>=1.24"]
+
+[project.scripts]
+pdfquay = "pdfquay.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["pdfquay*"]
+
+[tool.setuptools.package-data]
+pdfquay = ["templates/*.html", "static/*.css", "static/*.js"]
