@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f5f7fa">
-  <title>PDF 页码 · pdfquay</title>
+  <title>PDF 页码与章节书签 · pdfquay</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
 </head>
 <body>
@@ -16,20 +16,27 @@
   <main class="layout">
     <section class="intro">
       <p class="eyebrow">PDF 工具 <span>/</span> 页面整理</p>
-      <h1>给 PDF 加上页码</h1>
-      <p class="lede">轻松整理讲义、合同附件和扫描资料。选择样式，在下载前先看看页码的位置。</p>
+      <h1>整理 PDF 页面与章节</h1>
+      <p class="lede">添加页码，或为长 PDF 创建可点击的章节书签。文件只在本机处理。</p>
     </section>
 
-    <section class="workspace" aria-label="页码设置和预览">
-      <div class="settings panel">
-        <div class="section-title"><span class="step">01</span><div><h2>选择文件</h2><p>支持不超过 50 MiB 的 PDF</p></div></div>
-        <label class="upload" id="upload-area" for="file-input">
-          <input id="file-input" type="file" accept="application/pdf,.pdf">
-          <span class="upload-icon" aria-hidden="true">↑</span>
-          <span class="upload-copy"><strong id="file-label">点击选择 PDF 文件</strong><small id="file-subtitle">或将文件拖放到这里</small></span>
-          <span class="browse">浏览文件</span>
-        </label>
+    <nav class="tool-tabs" aria-label="PDF 工具">
+      <button class="tool-tab active" type="button" data-tool="numbers" aria-pressed="true">添加页码</button>
+      <button class="tool-tab" type="button" data-tool="outline" aria-pressed="false">章节书签</button>
+    </nav>
 
+    <section class="upload-panel panel" aria-label="选择 PDF 文件">
+      <div class="section-title"><span class="step">01</span><div><h2>选择文件</h2><p>支持不超过 50 MiB 的 PDF</p></div></div>
+      <label class="upload" id="upload-area" for="file-input">
+        <input id="file-input" type="file" accept="application/pdf,.pdf">
+        <span class="upload-icon" aria-hidden="true">↑</span>
+        <span class="upload-copy"><strong id="file-label">点击选择 PDF 文件</strong><small id="file-subtitle">或将文件拖放到这里</small></span>
+        <span class="browse">浏览文件</span>
+      </label>
+    </section>
+
+    <section class="workspace" aria-label="PDF 工具和页面预览">
+      <div class="settings panel tool-panel" data-tool-panel="numbers">
         <div class="section-title options-heading"><span class="step">02</span><div><h2>设置页码</h2><p>修改选项后，预览会自动更新</p></div></div>
 
         <fieldset class="field-group">
@@ -56,11 +63,22 @@
 
         <div class="note"><span aria-hidden="true">ⓘ</span><p>跳过的页面保持原样，后续页从起始编号开始。分数格式的总页数包含封面。</p></div>
         <button id="download" class="download" type="button" disabled><span aria-hidden="true">↓</span> 下载已编号 PDF</button>
-        <p id="status" class="status" aria-live="polite">选择文件后即可预览。</p>
+      </div>
+
+      <div class="outline-settings panel tool-panel" data-tool-panel="outline" hidden>
+        <div class="section-title"><span class="step">01</span><div><h2>章节书签</h2><p>新增或编辑两级导航，书签页码从 1 开始</p></div></div>
+        <div class="outline-actions">
+          <button id="add-outline-root" class="outline-add" type="button" disabled>＋ 新增一级书签</button>
+          <p>先在右侧预览中定位页面，再添加章节。点击书签可跳转预览。</p>
+        </div>
+        <div id="outline-list" class="outline-list" aria-live="polite">
+          <p class="outline-empty">选择 PDF 文件以读取现有书签。</p>
+        </div>
+        <button id="save-outline" class="download" type="button" disabled><span aria-hidden="true">↓</span> 下载带章节书签的 PDF</button>
       </div>
 
       <div class="preview panel">
-        <div class="preview-head"><div><span class="preview-kicker">实时预览</span><h2>检查页码位置</h2></div><span id="page-count" class="page-count">等待文件</span></div>
+        <div class="preview-head"><div><span class="preview-kicker">实时预览</span><h2 id="preview-title">检查页码位置</h2></div><span id="page-count" class="page-count">等待文件</span></div>
         <div class="page-wrap" id="page-wrap">
           <div class="empty-state"><span class="empty-icon" aria-hidden="true">▤</span><strong>预览将在这里显示</strong><span>选择 PDF 文件开始</span></div>
         </div>
@@ -68,6 +86,7 @@
         <p class="preview-foot">预览采用所选页面的实际尺寸与方向</p>
       </div>
     </section>
+    <p id="status" class="status" aria-live="polite">选择文件后即可预览。</p>
     <footer>pdfquay <span>·</span> 在本机处理，文件不会上传至云端</footer>
   </main>
   <script src="{{ url_for('static', filename='app.js') }}" defer></script>
