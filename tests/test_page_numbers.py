@@ -108,7 +108,7 @@ class PageNumbersSmokeTest(unittest.TestCase):
         result.close()
 
     def test_cli_outputs_new_file_and_rejects_overwriting_source(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as tmp:
             source_path = os.path.join(tmp, "mixed.pdf")
             output_path = os.path.join(tmp, "numbered.pdf")
             with open(source_path, "wb") as stream:
