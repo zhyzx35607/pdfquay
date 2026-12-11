@@ -1,3 +1,5 @@
+"""Small standard-library tests for PDF page extraction."""
+
 from __future__ import annotations
 
 import hashlib
