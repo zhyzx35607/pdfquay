@@ -11,7 +11,7 @@
 
 ## 安装与运行
 
-需要 Python 3.10 或更新版本。依赖 PyMuPDF 和 Flask，由安装命令自动安装。
+需要 Python 3.10 或更新版本。依赖 PyMuPDF、Flask 和 pypdf，由安装命令自动安装。
 
 ```bash
 git clone https://github.com/zhyzx35607/pdfquay.git
@@ -70,11 +70,14 @@ pdfquay number-pages --help
 
 ## 验证
 
-使用 Python 标准库运行功能测试：
+安装项目后运行功能测试和本地端到端冒烟测试：
 
 ```bash
 python -m unittest discover -s tests -v
+python tests/e2e_smoke.py
 ```
+
+端到端冒烟测试会通过命令行和本地网页服务为 PDF 添加页码，并检查预览、下载、原文件、页面尺寸、方向与正文。
 
 ## 许可
 
