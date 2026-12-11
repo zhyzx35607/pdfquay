@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pdfquay"
+version = "0.1.0"
+description = "本地运行的 PDF 合并、拆分与页面整理工具"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { file = "LICENSE" }
+authors = [{ name = "pdfquay contributors" }]
+dependencies = [
+  "pypdf>=5,<7",
+  "reportlab>=4,<5",
+]
+
+[project.scripts]
+pdfquay = "pdfquay.cli:main"
+
+[dependency-groups]
+dev = [
+  "pytest>=8,<9",
+  "ruff>=0.8,<1",
+]
+
+[tool.setuptools.packages.find]
+include = ["pdfquay*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
