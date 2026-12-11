@@ -7,7 +7,7 @@ name = "pdfquay"
 version = "0.1.0"
 description = "本地 PDF 整理工具"
 requires-python = ">=3.10"
-dependencies = ["Flask>=3.0", "PyMuPDF>=1.24"]
+dependencies = ["Flask>=3.0", "PyMuPDF>=1.24,<2"]
 
 [project.scripts]
 pdfquay = "pdfquay.cli:main"

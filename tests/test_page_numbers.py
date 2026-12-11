@@ -6,7 +6,7 @@ import sys
 import tempfile
 import unittest
 
-import fitz
+import pymupdf
 
 from pdfquay.web import create_app
 from pdfquay.page_numbers import NumberingOptions, number_pages, preview_page
@@ -14,16 +14,16 @@ from pdfquay.page_numbers import NumberingOptions, number_pages, preview_page
 
 class PageNumbersSmokeTest(unittest.TestCase):
     def setUp(self):
-        doc = fitz.open()
+        doc = pymupdf.open()
         self.labels = ["cover", "portrait", "landscape", "rotated", "cropped"]
         for label, width, height in zip(self.labels, (595, 595, 842, 595, 595), (842, 842, 595, 842, 842)):
             page = doc.new_page(width=width, height=height)
             page.insert_text((72, 100), label)
         doc[3].set_rotation(90)
-        doc[4].set_cropbox(fitz.Rect(30, 40, 560, 800))
+        doc[4].set_cropbox(pymupdf.Rect(30, 40, 560, 800))
         doc[4].set_rotation(270)
         self.source = doc.tobytes()
-        self.original = fitz.open(stream=self.source, filetype="pdf")
+        self.original = pymupdf.open(stream=self.source, filetype="pdf")
         doc.close()
 
     def tearDown(self):
@@ -42,7 +42,7 @@ class PageNumbersSmokeTest(unittest.TestCase):
     def test_numbering_preserves_mixed_page_geometry_and_content(self):
         opts = NumberingOptions(position="center", number_format="fraction", start=7, skip=1)
         output = number_pages(self.source, opts)
-        result = fitz.open(stream=output, filetype="pdf")
+        result = pymupdf.open(stream=output, filetype="pdf")
         self.assertEqual(result.page_count, len(self.labels))
         for index, (before, after) in enumerate(zip(self.original, result)):
             self.assertEqual(after.rotation, before.rotation)
@@ -55,7 +55,7 @@ class PageNumbersSmokeTest(unittest.TestCase):
             else:
                 expected = f"{index + 6}/5"
                 span = self._span(after, expected)
-                visible_box = fitz.Rect(span["bbox"]) * after.rotation_matrix
+                visible_box = pymupdf.Rect(span["bbox"]) * after.rotation_matrix
                 self.assertGreater(visible_box.y0, after.rect.height * 0.70)
                 self.assertAlmostEqual(visible_box.x0 + visible_box.x1, after.rect.width, delta=after.rect.width * 0.14)
         result.close()
@@ -63,9 +63,9 @@ class PageNumbersSmokeTest(unittest.TestCase):
     def test_three_footer_positions_render_in_their_visual_regions(self):
         for position in ("left", "center", "right"):
             output = number_pages(self.source, NumberingOptions(position=position))
-            doc = fitz.open(stream=output, filetype="pdf")
+            doc = pymupdf.open(stream=output, filetype="pdf")
             page = doc[1]
-            box = fitz.Rect(self._span(page, "2")["bbox"]) * page.rotation_matrix
+            box = pymupdf.Rect(self._span(page, "2")["bbox"]) * page.rotation_matrix
             center = (box.x0 + box.x1) / 2
             if position == "left":
                 self.assertLess(box.x0 / page.rect.width, 0.1)
@@ -102,7 +102,7 @@ class PageNumbersSmokeTest(unittest.TestCase):
         )
         self.assertEqual(download.status_code, 200)
         self.assertEqual(download.mimetype, "application/pdf")
-        result = fitz.open(stream=download.data, filetype="pdf")
+        result = pymupdf.open(stream=download.data, filetype="pdf")
         self.assertEqual(result.page_count, len(self.labels))
         self.assertIn("8/5", result[2].get_text().replace(" ", ""))
         result.close()
@@ -122,7 +122,7 @@ class PageNumbersSmokeTest(unittest.TestCase):
             self.assertTrue(os.path.exists(output_path))
             with open(source_path, "rb") as stream:
                 self.assertEqual(stream.read(), self.source)
-            result_doc = fitz.open(output_path)
+            result_doc = pymupdf.open(output_path)
             self.assertIn("7/5", result_doc[1].get_text().replace(" ", ""))
             result_doc.close()
             same_path = subprocess.run(

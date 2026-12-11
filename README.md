@@ -16,7 +16,7 @@
 ```bash
 git clone https://github.com/zhyzx35607/pdfquay.git
 cd pdfquay
-export TMPDIR="$(pwd)/.tmp"
+export TMPDIR="${TMPDIR:-/tmp}/pdfquay"
 mkdir -p "$TMPDIR"
 python3 -m venv "$TMPDIR/venv"
 . "$TMPDIR/venv/bin/activate"

@@ -9,13 +9,15 @@ from .page_numbers import NumberingOptions, number_pages
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="pdfquay", description="在本机整理 PDF 文件。"
+        prog="pdfquay", description="在本机整理 PDF 文件。", add_help=False
     )
+    parser.add_argument("-h", "--help", action="help", help="显示帮助并退出")
     commands = parser.add_subparsers(dest="command", required=True)
 
     numbering = commands.add_parser(
-        "number-pages", help="为 PDF 页面添加页码"
+        "number-pages", help="为 PDF 页面添加页码", add_help=False
     )
+    numbering.add_argument("-h", "--help", action="help", help="显示帮助并退出")
     numbering.add_argument("input", type=Path, help="原始 PDF 文件")
     numbering.add_argument("-o", "--output", required=True, type=Path, help="输出文件（不会覆盖已有文件）")
     numbering.add_argument("--position", choices=("left", "center", "right"), default="center", help="页脚位置（默认：center）")
@@ -23,7 +25,8 @@ def _parser() -> argparse.ArgumentParser:
     numbering.add_argument("--start", type=int, default=1, help="跳过封面后的起始编号（默认：1）")
     numbering.add_argument("--skip", type=int, default=0, help="跳过开头页数，不添加页码（默认：0）")
 
-    server = commands.add_parser("serve", help="启动本机网页工具")
+    server = commands.add_parser("serve", help="启动本机网页工具", add_help=False)
+    server.add_argument("-h", "--help", action="help", help="显示帮助并退出")
     server.add_argument("--host", default="127.0.0.1", help="监听地址（默认：127.0.0.1）")
     server.add_argument("--port", type=int, default=8000, help="监听端口（默认：8000）")
     return parser

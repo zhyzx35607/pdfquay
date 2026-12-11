@@ -17,6 +17,11 @@ let previewSequence = 0;
 let previewTimer = null;
 let previewUrl = null;
 
+function updatePager() {
+  previous.disabled = !totalPages || pageIndex === 0;
+  next.disabled = !totalPages || pageIndex + 1 >= totalPages;
+}
+
 function formData(includePage = false) {
   const data = new FormData();
   data.append("file", sourceFile);
@@ -63,6 +68,12 @@ async function loadFile(file) {
     status.textContent = "文件超过 50 MiB 上传限制。";
     return;
   }
+  clearTimeout(previewTimer);
+  previewSequence += 1;
+  if (previewUrl) {
+    URL.revokeObjectURL(previewUrl);
+    previewUrl = null;
+  }
   sourceFile = file;
   totalPages = 0;
   pageIndex = 0;
@@ -70,8 +81,7 @@ async function loadFile(file) {
   fileSubtitle.textContent = (file.size / 1024 / 1024).toFixed(2) + " MiB";
   pageCount.textContent = "读取中";
   download.disabled = true;
-  previous.disabled = true;
-  next.disabled = true;
+  updatePager();
   setEmpty("正在读取 PDF", "请稍候");
   status.textContent = "正在读取页面信息…";
   try {
@@ -83,8 +93,7 @@ async function loadFile(file) {
     pageCount.textContent = totalPages + " 页";
     pageLabel.textContent = "第 1 页，共 " + totalPages + " 页";
     download.disabled = false;
-    previous.disabled = true;
-    next.disabled = totalPages < 2;
+    updatePager();
     status.textContent = "PDF 已就绪，正在生成预览…";
     renderPreview();
   } catch (error) {
@@ -97,6 +106,7 @@ async function loadFile(file) {
 
 async function renderPreview() {
   if (!sourceFile || !totalPages) return;
+  updatePager();
   const sequence = ++previewSequence;
   if (previewUrl) URL.revokeObjectURL(previewUrl);
   setEmpty("正在生成预览", "第 " + (pageIndex + 1) + " 页");
@@ -156,12 +166,14 @@ document.querySelectorAll("#start, #skip").forEach((input) => {
 previous.addEventListener("click", () => {
   if (pageIndex > 0) {
     pageIndex -= 1;
+    updatePager();
     schedulePreview();
   }
 });
 next.addEventListener("click", () => {
   if (pageIndex + 1 < totalPages) {
     pageIndex += 1;
+    updatePager();
     schedulePreview();
   }
 });
