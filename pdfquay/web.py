@@ -11,6 +11,7 @@ from werkzeug.utils import secure_filename
 
 from .page_numbers import NumberingOptions, number_pages, preview_page
 from .outline_editor import read_outline, write_outline
+from .page_organizer import organize_pages
 
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 
@@ -35,6 +36,30 @@ def create_app() -> Flask:
         if len(data) > MAX_UPLOAD_BYTES:
             raise ValueError("文件超过 50 MiB 上传限制。")
         return data, uploaded.filename
+
+    def organization_from_form(data: bytes) -> tuple[list[int], dict[int, int]]:
+        try:
+            order = json.loads(request.form.get("order", ""))
+            rotation_values = json.loads(request.form.get("rotations", "[]"))
+        except (TypeError, json.JSONDecodeError) as error:
+            raise ValueError("页面顺序或旋转设置格式无效。") from error
+        if not isinstance(order, list):
+            raise ValueError("页面顺序格式无效。")
+        if not isinstance(rotation_values, list):
+            raise ValueError("页面旋转设置格式无效。")
+        try:
+            with pymupdf.open(stream=data, filetype="pdf") as document:
+                page_count = document.page_count
+        except Exception as error:
+            raise ValueError("无法读取 PDF，请选择有效的 PDF 文件。") from error
+        if len(rotation_values) != page_count:
+            raise ValueError("页面旋转设置与原 PDF 页数不一致。")
+        rotations = {
+            page_number: angle
+            for page_number, angle in enumerate(rotation_values, start=1)
+            if angle != 0 and page_number in order
+        }
+        return order, rotations
 
     def options_from_form() -> NumberingOptions:
         try:
@@ -90,6 +115,66 @@ def create_app() -> Flask:
             return jsonify(error=str(error)), 400
         except Exception:
             return jsonify(error="无法读取该 PDF，请检查文件是否完整且未加密。"), 400
+
+    @app.post("/api/organize/info")
+    def api_organize_info():
+        try:
+            data, _name = uploaded_pdf()
+            with pymupdf.open(stream=data, filetype="pdf") as document:
+                if document.needs_pass:
+                    raise ValueError("该 PDF 有密码保护，暂不支持处理。")
+                if document.page_count < 1:
+                    raise ValueError("PDF 中没有可整理的页面。")
+                return jsonify(
+                    page_count=document.page_count,
+                    rotations=[0] * document.page_count,
+                )
+        except ValueError as error:
+            return jsonify(error=str(error)), 400
+        except Exception:
+            return jsonify(error="无法读取该 PDF，请检查文件是否完整且未加密。"), 400
+
+    @app.post("/api/organize/preview")
+    def api_organize_preview():
+        try:
+            data, _name = uploaded_pdf()
+            order, rotations = organization_from_form(data)
+            organized = organize_pages(data, order, rotations)
+            try:
+                output_page = int(request.form.get("page", "1"))
+            except ValueError as error:
+                raise ValueError("预览页码无效。") from error
+            if output_page < 1 or output_page > len(order):
+                raise ValueError("预览页码超出最终页面范围。")
+            with pymupdf.open(stream=organized, filetype="pdf") as document:
+                page = document[output_page - 1]
+                scale = min(1200 / page.rect.width, 1200 / page.rect.height)
+                png = page.get_pixmap(matrix=pymupdf.Matrix(scale, scale), alpha=False).tobytes("png")
+            return app.response_class(png, mimetype="image/png")
+        except ValueError as error:
+            return jsonify(error=str(error)), 400
+        except Exception:
+            return jsonify(error="无法生成预览，请检查 PDF 文件。"), 400
+
+    @app.post("/api/organize/download")
+    def api_organize_download():
+        try:
+            data, original_name = uploaded_pdf()
+            order, rotations = organization_from_form(data)
+            result = organize_pages(data, order, rotations)
+            safe_name = secure_filename(Path(original_name).name) or "文档.pdf"
+            if not safe_name.lower().endswith(".pdf"):
+                safe_name += ".pdf"
+            return send_file(
+                io.BytesIO(result),
+                mimetype="application/pdf",
+                as_attachment=True,
+                download_name=f"已整理_{safe_name}",
+            )
+        except ValueError as error:
+            return jsonify(error=str(error)), 400
+        except Exception:
+            return jsonify(error="无法导出整理后的 PDF，请检查文件并重试。"), 400
 
     @app.post("/api/preview")
     def api_preview():

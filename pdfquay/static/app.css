@@ -31,7 +31,7 @@ h1 { margin: 0; font-size: clamp(30px, 4.5vw, 43px); line-height: 1.15; letter-s
 .tool-tabs { display: flex; justify-content: center; gap: 5px; margin: 0 auto 13px; padding: 4px; width: fit-content; border: 1px solid #e4eaf1; border-radius: 9px; background: #edf1f6; }
 .tool-tab { min-width: 108px; padding: 8px 15px; border: 0; border-radius: 6px; color: #738095; background: transparent; font: inherit; font-size: 11px; font-weight: 620; cursor: pointer; }
 .tool-tab.active { color: #2868ba; background: #fff; box-shadow: 0 1px 4px rgba(26, 51, 81, .12); }
-.tool-tab:focus-visible, .outline-control:focus-visible, .outline-target:focus-visible { outline: 3px solid #d4e6ff; }
+.tool-tab:focus-visible, .outline-control:focus-visible, .outline-target:focus-visible, .organizer-control:focus-visible, .organizer-thumb:focus-visible, .outline-add:focus-visible { outline: 3px solid #d4e6ff; }
 .upload-panel { display: flex; align-items: center; gap: 20px; margin-bottom: 16px; padding: 13px 18px; }
 .upload-panel .section-title { flex: 0 0 170px; }
 .upload-panel .upload { flex: 1; margin: 0; }
@@ -105,6 +105,35 @@ h1 { margin: 0; font-size: clamp(30px, 4.5vw, 43px); line-height: 1.15; letter-s
 .outline-control:hover:not(:disabled) { border-color: #b8cce4; color: #2868ba; background: #f5f9ff; }
 .outline-control:disabled { color: #c7ced8; background: #f8f9fb; cursor: default; }
 .outline-settings .download { flex: 0 0 auto; }
+.organizer-settings { display: flex; min-height: 590px; flex-direction: column; padding: 24px 20px 20px; }
+.organizer-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 16px 0 10px 36px; }
+.organizer-count { color: #8b97a7; font-size: 10px; }
+.organizer-pages { display: flex; min-height: 120px; max-height: 330px; flex: 1; flex-direction: column; gap: 7px; overflow: auto; margin: 0 0 12px 36px; padding: 0 4px 0 0; list-style: none; }
+.organizer-card { display: grid; grid-template-columns: 67px minmax(75px, 1fr) auto; align-items: center; gap: 9px; min-height: 81px; padding: 6px 7px; border: 1px solid #e4eaf1; border-radius: 9px; background: #fff; cursor: grab; transition: border-color .15s, background .15s, opacity .15s; }
+.organizer-card:hover { border-color: #bfd2e8; background: #fbfdff; }
+.organizer-card.dragging-page { border-color: #6ea1df; background: #f0f6ff; opacity: .55; }
+.organizer-thumb { display: grid; place-items: center; width: 67px; height: 66px; padding: 0; overflow: hidden; border: 0; border-radius: 6px; background: #f2f5f9; cursor: pointer; }
+.organizer-thumb-frame { position: relative; display: grid; width: 100%; height: 100%; place-items: center; overflow: hidden; color: #8190a3; font-size: 18px; }
+.organizer-thumb img { display: block; max-width: 59px; max-height: 54px; object-fit: contain; filter: drop-shadow(0 2px 4px rgba(21, 39, 62, .14)); }
+.organizer-thumb img:not(.loaded) { display: none; }
+.organizer-thumb img.loaded + .thumb-placeholder { display: none; }
+.thumb-placeholder { position: absolute; }
+.organizer-card-copy { display: flex; min-width: 0; flex-direction: column; gap: 4px; }
+.organizer-card-copy strong { color: #314760; font-size: 10px; font-weight: 680; }
+.organizer-card-copy > span { color: #708198; font-size: 10px; }
+.organizer-card-copy small { color: #9aa5b3; font-size: 9px; }
+.organizer-controls { display: grid; grid-template-columns: repeat(4, 25px); gap: 3px; }
+.organizer-control { display: grid; width: 25px; height: 27px; place-items: center; padding: 0; border: 1px solid #e5eaf0; border-radius: 5px; color: #657a93; background: #fff; font: inherit; font-size: 11px; cursor: pointer; }
+.organizer-control:hover:not(:disabled) { border-color: #b8cce4; color: #2868ba; background: #f5f9ff; }
+.organizer-control:disabled { color: #c7ced8; background: #f8f9fb; cursor: default; }
+.organizer-control.remove-page { color: #aa6670; }
+.organizer-empty { margin: 14px 0; color: #929eac; font-size: 11px; line-height: 1.7; }
+.organizer-export { margin: 0 0 14px 36px; padding: 10px 11px; border: 1px solid #e7edf4; border-radius: 8px; background: #f8fafc; }
+.organizer-export h3 { margin: 0 0 7px; color: #65758b; font-size: 10px; font-weight: 650; }
+.organizer-sequence { display: flex; max-height: 58px; flex-wrap: wrap; gap: 4px 10px; overflow: auto; margin: 0; padding: 0; list-style: none; }
+.organizer-sequence li { color: #536b86; font-size: 9px; white-space: nowrap; }
+.organizer-sequence span { color: #8a97a8; }
+.organizer-settings .download { flex: 0 0 auto; }
 .preview { display: flex; min-height: 590px; flex-direction: column; padding: 24px 25px 15px; background: linear-gradient(180deg, #fff 0%, #fcfdff 100%); }
 .preview-head { display: flex; align-items: flex-start; justify-content: space-between; }
 .preview-kicker { display: block; margin-bottom: 5px; color: #94a0b0; font-size: 10px; font-weight: 620; letter-spacing: .04em; }
@@ -127,6 +156,7 @@ footer span { padding: 0 5px; color: #c1c9d2; }
   .layout { max-width: 600px; padding-top: 35px; }
   .workspace { grid-template-columns: 1fr; }
   .outline-settings { min-height: 440px; }
+  .organizer-settings { min-height: 440px; }
   .preview { min-height: 530px; }
   .page-wrap { min-height: 370px; }
 }
@@ -144,10 +174,16 @@ footer span { padding: 0 5px; color: #c1c9d2; }
   .download { width: 100%; margin-left: 0; }
   .status { margin-left: 0; }
   .outline-settings { min-height: 0; padding: 19px 12px; }
+  .organizer-settings { min-height: 0; padding: 19px 12px; }
   .outline-row { grid-template-columns: 46px minmax(70px, 1fr) 56px; gap: 4px; padding: 6px; }
   .outline-controls { grid-column: 1 / -1; justify-content: flex-end; }
   .outline-control { width: 28px; }
   .outline-children { margin-left: 9px; padding-left: 7px; }
+  .organizer-actions, .organizer-pages, .organizer-export { margin-left: 0; }
+  .organizer-card { grid-template-columns: 58px minmax(64px, 1fr); gap: 7px; }
+  .organizer-thumb { width: 58px; height: 58px; }
+  .organizer-controls { grid-column: 1 / -1; justify-content: flex-end; }
+  .organizer-control { width: 30px; }
   .preview { min-height: 460px; }
   .page-wrap { min-height: 290px; padding: 13px; }
 }

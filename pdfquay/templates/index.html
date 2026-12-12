@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f5f7fa">
-  <title>PDF 页码与章节书签 · pdfquay</title>
+  <title>PDF 页面整理 · pdfquay</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
 </head>
 <body>
@@ -16,13 +16,14 @@
   <main class="layout">
     <section class="intro">
       <p class="eyebrow">PDF 工具 <span>/</span> 页面整理</p>
-      <h1>整理 PDF 页面与章节</h1>
-      <p class="lede">添加页码，或为长 PDF 创建可点击的章节书签。文件只在本机处理。</p>
+      <h1>整理 PDF 页面顺序</h1>
+      <p class="lede">拖动页面调整顺序，旋转方向或移除多余页面。文件只在本机处理。</p>
     </section>
 
     <nav class="tool-tabs" aria-label="PDF 工具">
       <button class="tool-tab active" type="button" data-tool="numbers" aria-pressed="true">添加页码</button>
       <button class="tool-tab" type="button" data-tool="outline" aria-pressed="false">章节书签</button>
+      <button class="tool-tab" type="button" data-tool="organizer" aria-pressed="false">页面整理</button>
     </nav>
 
     <section class="upload-panel panel" aria-label="选择 PDF 文件">
@@ -75,6 +76,24 @@
           <p class="outline-empty">选择 PDF 文件以读取现有书签。</p>
         </div>
         <button id="save-outline" class="download" type="button" disabled><span aria-hidden="true">↓</span> 下载带章节书签的 PDF</button>
+      </div>
+
+      <div class="organizer-settings panel tool-panel" data-tool-panel="organizer" hidden>
+        <div class="section-title"><span class="step">02</span><div><h2>页面顺序与变换</h2><p>拖动卡片排序，也可用箭头按钮调整</p></div></div>
+        <div class="organizer-actions">
+          <button id="undo-page-removal" class="outline-add" type="button" disabled>撤回移除</button>
+          <span id="organizer-count" class="organizer-count">等待文件</span>
+        </div>
+        <ol id="organizer-pages" class="organizer-pages" aria-label="整理后的页面顺序">
+          <li class="organizer-empty">选择 PDF 文件后显示页面卡片。</li>
+        </ol>
+        <div class="organizer-export">
+          <h3>导出前确认顺序</h3>
+          <ol id="organizer-sequence" class="organizer-sequence" aria-live="polite">
+            <li>等待 PDF 文件</li>
+          </ol>
+        </div>
+        <button id="download-organized" class="download" type="button" disabled><span aria-hidden="true">↓</span> 下载整理后的 PDF</button>
       </div>
 
       <div class="preview panel">

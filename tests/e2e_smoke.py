@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import os
 import re
@@ -16,9 +17,11 @@ import urllib.request
 from pathlib import Path
 
 import pymupdf
+from pypdf import PdfReader
 
 ROOT = Path(__file__).resolve().parents[1]
 CLI = [sys.executable, "-m", "pdfquay"]
+ORGANIZE_SAMPLE = ROOT / "acceptance" / "organize-sample.pdf"
 POSITIONS = ("left", "center", "right")
 FORMATS = ("number", "fraction")
 START = 7
@@ -219,12 +222,15 @@ def main() -> None:
             url = read_server_url(process)
             with urllib.request.urlopen(f"{url}/", timeout=10) as response:
                 interface = response.read().decode("utf-8")
-                assert "给 PDF 加上页码" in interface
+                assert 'data-tool="organizer"' in interface
+                assert "页面整理" in interface
                 assert "/static/app.js" in interface
             with urllib.request.urlopen(f"{url}/static/app.js", timeout=10) as response:
                 frontend_script = response.read().decode("utf-8")
                 assert "/api/preview" in frontend_script
                 assert "/api/number-pages" in frontend_script
+                assert "/api/organize/preview" in frontend_script
+                assert "/api/organize/download" in frontend_script
 
             info_bytes, info_headers = request_form(url, "/api/info", source.name, source_bytes)
             assert "application/json" in info_headers.get("Content-Type", "")
@@ -262,6 +268,71 @@ def main() -> None:
                         ).tobytes("png")
                     assert preview == expected_preview
 
+            organizer_source = ORGANIZE_SAMPLE.read_bytes()
+            organizer_hash = hashlib.sha256(organizer_source).digest()
+            organizer_info, organizer_info_headers = request_form(
+                url, "/api/organize/info", ORGANIZE_SAMPLE.name, organizer_source
+            )
+            assert "application/json" in organizer_info_headers.get("Content-Type", "")
+            assert json.loads(organizer_info) == {
+                "page_count": 4,
+                "rotations": [0, 0, 0, 0],
+            }
+
+            organizer_fields = {
+                "order": json.dumps([3, 1, 4]),
+                "rotations": json.dumps([0, 0, 0, 90]),
+            }
+            organizer_preview, organizer_preview_headers = request_form(
+                url,
+                "/api/organize/preview",
+                ORGANIZE_SAMPLE.name,
+                organizer_source,
+                {**organizer_fields, "page": "3"},
+            )
+            assert organizer_preview_headers.get_content_type() == "image/png"
+            assert organizer_preview.startswith(b"\x89PNG\r\n\x1a\n")
+
+            organized_bytes, organized_headers = request_form(
+                url,
+                "/api/organize/download",
+                ORGANIZE_SAMPLE.name,
+                organizer_source,
+                organizer_fields,
+            )
+            assert organized_headers.get_content_type() == "application/pdf"
+            reader = PdfReader(io.BytesIO(organized_bytes))
+            assert len(reader.pages) == 3
+            assert [page.extract_text().splitlines()[0] for page in reader.pages] == [
+                "ORGANIZE-PAGE-3",
+                "ORGANIZE-PAGE-1",
+                "ORGANIZE-PAGE-4",
+            ]
+            assert [page.get("/Rotate", 0) for page in reader.pages] == [0, 0, 90]
+            with pymupdf.open(stream=organized_bytes, filetype="pdf") as organized:
+                assert organized.page_count == 3
+                assert [page.rotation for page in organized] == [0, 0, 90]
+
+            rotated_removed_fields = {
+                "order": json.dumps([3, 1]),
+                "rotations": json.dumps([0, 0, 0, 90]),
+            }
+            rotated_removed_bytes, _ = request_form(
+                url,
+                "/api/organize/download",
+                ORGANIZE_SAMPLE.name,
+                organizer_source,
+                rotated_removed_fields,
+            )
+            rotated_removed = PdfReader(io.BytesIO(rotated_removed_bytes))
+            assert len(rotated_removed.pages) == 2
+            assert [page.extract_text().splitlines()[0] for page in rotated_removed.pages] == [
+                "ORGANIZE-PAGE-3",
+                "ORGANIZE-PAGE-1",
+            ]
+            assert [page.get("/Rotate", 0) for page in rotated_removed.pages] == [0, 0]
+            assert hashlib.sha256(ORGANIZE_SAMPLE.read_bytes()).digest() == organizer_hash
+
             assert source.read_bytes() == source_bytes
             assert hashlib.sha256(source.read_bytes()).digest() == source_hash
             assert not list(temporary_root.iterdir())
@@ -275,7 +346,7 @@ def main() -> None:
             if process.stdout:
                 process.stdout.close()
 
-    print("PDFQuay number-pages CLI and local web smoke test passed")
+    print("PDFQuay CLI and local web smoke tests passed")
 
 
 if __name__ == "__main__":

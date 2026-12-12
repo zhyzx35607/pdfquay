@@ -12,6 +12,11 @@ const download = document.querySelector("#download");
 const addOutlineRoot = document.querySelector("#add-outline-root");
 const saveOutline = document.querySelector("#save-outline");
 const outlineList = document.querySelector("#outline-list");
+const organizerList = document.querySelector("#organizer-pages");
+const organizerSequence = document.querySelector("#organizer-sequence");
+const organizerCount = document.querySelector("#organizer-count");
+const undoPageRemoval = document.querySelector("#undo-page-removal");
+const downloadOrganized = document.querySelector("#download-organized");
 const status = document.querySelector("#status");
 
 let sourceFile = null;
@@ -19,13 +24,39 @@ let totalPages = 0;
 let pageIndex = 0;
 let activeTool = "numbers";
 let outline = [];
+let organizerPages = [];
+let removedOrganizerPages = [];
+let organizerRotations = [];
+let organizerPreviewCache = new Map();
+let organizerPreviewObserver = null;
+let draggedOrganizerPage = null;
+let organizerPreviewGeneration = 0;
 let previewSequence = 0;
 let previewTimer = null;
 let previewUrl = null;
 
 function updatePager() {
-  previous.disabled = !totalPages || pageIndex === 0;
-  next.disabled = !totalPages || pageIndex + 1 >= totalPages;
+  const pageCountForTool = activeTool === "organizer" ? organizerPages.length : totalPages;
+  previous.disabled = !pageCountForTool || pageIndex === 0;
+  next.disabled = !pageCountForTool || pageIndex + 1 >= pageCountForTool;
+}
+
+function organizerFormData(page, order = organizerPages.map((item) => item.page)) {
+  const data = new FormData();
+  data.append("file", sourceFile);
+  data.append("order", JSON.stringify(order));
+  data.append("rotations", JSON.stringify(organizerRotations));
+  data.append("page", String(page));
+  return data;
+}
+
+function revokeOrganizerPreviews() {
+  for (const url of organizerPreviewCache.values()) URL.revokeObjectURL(url);
+  organizerPreviewCache.clear();
+}
+
+function organizerPreviewKey(item) {
+  return `${item.page}:${organizerRotations[item.page - 1] || 0}`;
 }
 
 function formData(includePage = false) {
@@ -76,6 +107,133 @@ function normalizeOutline(items) {
   }));
 }
 
+function renderOrganizer() {
+  organizerCount.textContent = organizerPages.length
+    ? `${organizerPages.length} 页，按当前顺序导出`
+    : "没有可导出的页面";
+  if (totalPages && activeTool === "organizer") {
+    pageCount.textContent = `${organizerPages.length} / ${totalPages} 页`;
+  }
+  undoPageRemoval.disabled = !removedOrganizerPages.length;
+  downloadOrganized.disabled = !sourceFile || !organizerPages.length;
+
+  if (organizerPreviewObserver) organizerPreviewObserver.disconnect();
+  organizerPreviewObserver = "IntersectionObserver" in window
+    ? new IntersectionObserver((entries, observer) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const image = entry.target.querySelector("img[data-preview-page]");
+        if (image) loadOrganizerThumbnail(image);
+        observer.unobserve(entry.target);
+      }
+    }, { root: organizerList, rootMargin: "120px" })
+    : null;
+
+  if (!organizerPages.length) {
+    organizerList.innerHTML = '<li class="organizer-empty">所有页面均已移除。可撤回移除，或重新选择文件。</li>';
+    organizerSequence.innerHTML = "<li>没有页面</li>";
+    return;
+  }
+
+  organizerList.innerHTML = organizerPages.map((item, index) => {
+    const rotation = organizerRotations[item.page - 1] || 0;
+    const controls = [
+      `<button class="organizer-control" type="button" data-organizer-action="up" data-page="${item.page}" aria-label="将原第 ${item.page} 页上移"${index === 0 ? " disabled" : ""}>↑</button>`,
+      `<button class="organizer-control" type="button" data-organizer-action="down" data-page="${item.page}" aria-label="将原第 ${item.page} 页下移"${index === organizerPages.length - 1 ? " disabled" : ""}>↓</button>`,
+      `<button class="organizer-control" type="button" data-organizer-action="rotate" data-page="${item.page}" aria-label="将原第 ${item.page} 页顺时针旋转 90 度">↻</button>`,
+      `<button class="organizer-control remove-page" type="button" data-organizer-action="remove" data-page="${item.page}" aria-label="移除原第 ${item.page} 页"${organizerPages.length === 1 ? " disabled" : ""}>×</button>`,
+    ];
+    return `<li class="organizer-card" draggable="true" data-page="${item.page}">
+      <button class="organizer-thumb" type="button" data-organizer-action="select" data-page="${item.page}" aria-label="预览输出第 ${index + 1} 页，原第 ${item.page} 页">
+        <span class="organizer-thumb-frame"><img data-preview-page="${index + 1}" alt="原第 ${item.page} 页预览"><span class="thumb-placeholder">${item.page}</span></span>
+      </button>
+      <div class="organizer-card-copy"><strong>输出第 ${index + 1} 页</strong><span>原第 ${item.page} 页</span><small>${rotation ? `已旋转 ${rotation}°` : "原始方向"}</small></div>
+      <div class="organizer-controls">${controls.join("")}</div>
+    </li>`;
+  }).join("");
+
+  organizerList.querySelectorAll(".organizer-card").forEach((card) => {
+    if (organizerPreviewObserver) organizerPreviewObserver.observe(card);
+    else loadOrganizerThumbnail(card.querySelector("img[data-preview-page]"));
+  });
+
+  organizerSequence.innerHTML = organizerPages.map((item, index) => {
+    const rotation = organizerRotations[item.page - 1] || 0;
+    return `<li>第 ${index + 1} 页 <span>← 原第 ${item.page} 页${rotation ? ` · 旋转 ${rotation}°` : ""}</span></li>`;
+  }).join("");
+}
+
+async function loadOrganizerThumbnail(image) {
+  if (!sourceFile || !image || image.dataset.loading === "true") return;
+  const file = sourceFile;
+  const generation = organizerPreviewGeneration;
+  const page = Number(image.dataset.previewPage);
+  const item = organizerPages[page - 1];
+  if (!item) return;
+  const key = organizerPreviewKey(item);
+  const cachedUrl = organizerPreviewCache.get(key);
+  if (cachedUrl) {
+    image.src = cachedUrl;
+    image.classList.add("loaded");
+    return;
+  }
+  image.dataset.loading = "true";
+  try {
+    const response = await fetch("/api/organize/preview", {
+      method: "POST",
+      body: organizerFormData(page),
+    });
+    if (!response.ok) return await readError(response, "页面缩略图生成失败。");
+    const blob = await response.blob();
+    if (generation !== organizerPreviewGeneration || file !== sourceFile) return;
+    const url = URL.createObjectURL(blob);
+    organizerPreviewCache.set(key, url);
+    image.src = url;
+    image.classList.add("loaded");
+  } catch (error) {
+    const placeholder = image.closest(".organizer-thumb-frame");
+    if (placeholder) placeholder.classList.add("preview-failed");
+  } finally {
+    image.dataset.loading = "false";
+  }
+}
+
+async function renderOrganizerPreview() {
+  if (!sourceFile || !organizerPages.length) {
+    setEmpty("没有可预览的页面", "撤回移除页面或重新选择文件");
+    pageLabel.textContent = "—";
+    updatePager();
+    return;
+  }
+  pageIndex = Math.min(pageIndex, organizerPages.length - 1);
+  updatePager();
+  const sequence = ++previewSequence;
+  if (previewUrl) URL.revokeObjectURL(previewUrl);
+  const item = organizerPages[pageIndex];
+  setEmpty("正在生成整理预览", `输出第 ${pageIndex + 1} 页，原第 ${item.page} 页`);
+  try {
+    const response = await fetch("/api/organize/preview", {
+      method: "POST",
+      body: organizerFormData(pageIndex + 1),
+    });
+    if (!response.ok) return await readError(response, "页面整理预览生成失败。");
+    const image = await response.blob();
+    if (sequence !== previewSequence) return;
+    previewUrl = URL.createObjectURL(image);
+    const previewImage = document.createElement("img");
+    previewImage.className = "preview-image";
+    previewImage.alt = `输出第 ${pageIndex + 1} 页，原第 ${item.page} 页预览`;
+    previewImage.src = previewUrl;
+    pageWrap.replaceChildren(previewImage);
+    pageLabel.textContent = `输出第 ${pageIndex + 1} 页（原第 ${item.page} 页），共 ${organizerPages.length} 页`;
+    status.textContent = `正在预览原第 ${item.page} 页，可检查方向后继续整理。`;
+  } catch (error) {
+    if (sequence !== previewSequence) return;
+    setEmpty("预览暂不可用", error.message);
+    status.textContent = error.message;
+  }
+}
+
 async function loadOutline() {
   const data = new FormData();
   data.append("file", sourceFile);
@@ -97,14 +255,20 @@ async function loadFile(file) {
     status.textContent = "文件超过 50 MiB 上传限制。";
     return;
   }
+  organizerPreviewGeneration += 1;
   clearTimeout(previewTimer);
   previewSequence += 1;
   if (previewUrl) {
     URL.revokeObjectURL(previewUrl);
     previewUrl = null;
   }
+  revokeOrganizerPreviews();
+  if (organizerPreviewObserver) organizerPreviewObserver.disconnect();
   sourceFile = file;
   outline = [];
+  organizerPages = [];
+  removedOrganizerPages = [];
+  organizerRotations = [];
   totalPages = 0;
   pageIndex = 0;
   fileLabel.textContent = file.name;
@@ -113,21 +277,30 @@ async function loadFile(file) {
   download.disabled = true;
   addOutlineRoot.disabled = true;
   saveOutline.disabled = true;
+  downloadOrganized.disabled = true;
+  undoPageRemoval.disabled = true;
   renderOutline();
+  renderOrganizer();
   updatePager();
   setEmpty("正在读取 PDF", "请稍候");
   status.textContent = "正在读取页面信息…";
   try {
-    const response = await fetch("/api/info", { method: "POST", body: formData() });
+    const response = await fetch("/api/organize/info", { method: "POST", body: formData() });
     if (!response.ok) return await readError(response, "无法读取这个 PDF。");
     const result = await response.json();
-    totalPages = result.pages;
+    totalPages = result.page_count;
     if (!totalPages) throw new Error("该 PDF 没有页面。");
+    organizerRotations = Array.from({ length: totalPages }, (_, index) => {
+      const rotation = Number(result.rotations?.[index] || 0);
+      return ((rotation % 360) + 360) % 360;
+    });
+    organizerPages = Array.from({ length: totalPages }, (_, index) => ({ page: index + 1 }));
     pageCount.textContent = totalPages + " 页";
     pageLabel.textContent = "第 1 页，共 " + totalPages + " 页";
     download.disabled = false;
     addOutlineRoot.disabled = false;
     saveOutline.disabled = false;
+    renderOrganizer();
     updatePager();
     status.textContent = "PDF 已就绪，正在生成预览…";
     renderPreview();
@@ -147,6 +320,7 @@ async function loadFile(file) {
 
 async function renderPreview() {
   if (!sourceFile || !totalPages) return;
+  if (activeTool === "organizer") return renderOrganizerPreview();
   updatePager();
   const sequence = ++previewSequence;
   if (previewUrl) URL.revokeObjectURL(previewUrl);
@@ -250,7 +424,11 @@ function setTool(tool) {
   document.querySelectorAll("[data-tool-panel]").forEach((panel) => {
     panel.hidden = panel.dataset.toolPanel !== tool;
   });
-  previewTitle.textContent = tool === "outline" ? "检查章节目标页" : "检查页码位置";
+  previewTitle.textContent = tool === "outline"
+    ? "检查章节目标页"
+    : tool === "organizer" ? "检查整理后的页面" : "检查页码位置";
+  if (sourceFile && tool === "organizer") renderOrganizer();
+  if (sourceFile && tool !== "organizer") pageCount.textContent = `${totalPages} 页`;
   if (sourceFile) renderPreview();
 }
 
@@ -289,11 +467,89 @@ previous.addEventListener("click", () => {
   }
 });
 next.addEventListener("click", () => {
-  if (pageIndex + 1 < totalPages) {
+  const pageCountForTool = activeTool === "organizer" ? organizerPages.length : totalPages;
+  if (pageIndex + 1 < pageCountForTool) {
     pageIndex += 1;
     updatePager();
     schedulePreview();
   }
+});
+
+function moveOrganizerPage(from, to) {
+  if (from < 0 || from >= organizerPages.length || to < 0 || to >= organizerPages.length || from === to) return;
+  const selectedPage = organizerPages[pageIndex]?.page;
+  const [moved] = organizerPages.splice(from, 1);
+  organizerPages.splice(to, 0, moved);
+  pageIndex = Math.max(0, organizerPages.findIndex((item) => item.page === selectedPage));
+  renderOrganizer();
+  if (activeTool === "organizer") renderPreview();
+}
+
+organizerList.addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-organizer-action]");
+  if (!button || button.disabled) return;
+  const page = Number(button.dataset.page);
+  const index = organizerPages.findIndex((item) => item.page === page);
+  const action = button.dataset.organizerAction;
+  if (index < 0) return;
+
+  if (action === "select") {
+    pageIndex = index;
+  } else if (action === "up" || action === "down") {
+    moveOrganizerPage(index, index + (action === "up" ? -1 : 1));
+    return;
+  } else if (action === "rotate") {
+    organizerRotations[page - 1] = (organizerRotations[page - 1] + 90) % 360;
+  } else if (action === "remove" && organizerPages.length > 1) {
+    const selectedPage = organizerPages[pageIndex]?.page;
+    removedOrganizerPages.push({ item: organizerPages.splice(index, 1)[0], index });
+    pageIndex = organizerPages.findIndex((item) => item.page === selectedPage);
+    if (pageIndex < 0) pageIndex = Math.min(index, organizerPages.length - 1);
+  }
+  renderOrganizer();
+  if (activeTool === "organizer") renderPreview();
+});
+
+organizerList.addEventListener("dragstart", (event) => {
+  const card = event.target.closest(".organizer-card");
+  if (!card) return;
+  draggedOrganizerPage = Number(card.dataset.page);
+  card.classList.add("dragging-page");
+  event.dataTransfer.effectAllowed = "move";
+  event.dataTransfer.setData("text/plain", String(draggedOrganizerPage));
+});
+
+organizerList.addEventListener("dragover", (event) => {
+  if (event.target.closest(".organizer-card")) event.preventDefault();
+});
+
+organizerList.addEventListener("drop", (event) => {
+  const card = event.target.closest(".organizer-card");
+  if (!card || draggedOrganizerPage === null) return;
+  event.preventDefault();
+  const from = organizerPages.findIndex((item) => item.page === draggedOrganizerPage);
+  const target = organizerPages.findIndex((item) => item.page === Number(card.dataset.page));
+  const bounds = card.getBoundingClientRect();
+  let to = target + (event.clientY >= bounds.top + bounds.height / 2 ? 1 : 0);
+  if (from < to) to -= 1;
+  draggedOrganizerPage = null;
+  moveOrganizerPage(from, to);
+});
+
+organizerList.addEventListener("dragend", () => {
+  draggedOrganizerPage = null;
+  organizerList.querySelectorAll(".dragging-page").forEach((card) => card.classList.remove("dragging-page"));
+});
+
+undoPageRemoval.addEventListener("click", () => {
+  const removed = removedOrganizerPages.pop();
+  if (!removed) return;
+  const selectedPage = organizerPages[pageIndex]?.page;
+  organizerPages.splice(Math.min(removed.index, organizerPages.length), 0, removed.item);
+  pageIndex = organizerPages.findIndex((item) => item.page === selectedPage);
+  if (pageIndex < 0) pageIndex = Math.min(removed.index, organizerPages.length - 1);
+  renderOrganizer();
+  if (activeTool === "organizer") renderPreview();
 });
 
 addOutlineRoot.addEventListener("click", () => {
@@ -422,5 +678,32 @@ saveOutline.addEventListener("click", async () => {
     status.textContent = error.message;
   } finally {
     saveOutline.disabled = false;
+  }
+});
+
+downloadOrganized.addEventListener("click", async () => {
+  if (!sourceFile || !organizerPages.length) return;
+  downloadOrganized.disabled = true;
+  status.textContent = "正在按最终页面顺序导出 PDF…";
+  try {
+    const response = await fetch("/api/organize/download", {
+      method: "POST",
+      body: organizerFormData(1),
+    });
+    if (!response.ok) return await readError(response, "页面整理 PDF 导出失败。");
+    const pdf = await response.blob();
+    const url = URL.createObjectURL(pdf);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "已整理_" + sourceFile.name;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    status.textContent = "已下载整理后的 PDF，原文件保持不变。";
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    downloadOrganized.disabled = !organizerPages.length;
   }
 });
