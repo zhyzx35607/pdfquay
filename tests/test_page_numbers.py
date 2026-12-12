@@ -78,6 +78,33 @@ class PageNumbersSmokeTest(unittest.TestCase):
             self.assertTrue(png.startswith(b"\x89PNG\r\n\x1a\n"))
             doc.close()
 
+    def test_preview_matches_export_and_skipped_page_is_unchanged(self):
+        options = NumberingOptions(number_format="fraction", start=7, skip=1)
+        output = number_pages(self.source, options)
+        result = pymupdf.open(stream=output, filetype="pdf")
+        try:
+            cover_preview = preview_page(
+                self.source, options, page_index=0, max_width=600
+            )
+            cover_scale = 600 / self.original[0].rect.width
+            original_cover = self.original[0].get_pixmap(
+                matrix=pymupdf.Matrix(cover_scale, cover_scale), alpha=False
+            ).tobytes("png")
+            self.assertEqual(cover_preview, original_cover)
+
+            page_index = 4
+            preview = preview_page(
+                self.source, options, page_index=page_index, max_width=600
+            )
+            page = result[page_index]
+            scale = 600 / page.rect.width
+            exported_page = page.get_pixmap(
+                matrix=pymupdf.Matrix(scale, scale), alpha=False
+            ).tobytes("png")
+            self.assertEqual(preview, exported_page)
+        finally:
+            result.close()
+
     def test_web_preview_and_download_process_uploaded_pdf(self):
         client = create_app().test_client()
         options = {"position": "right", "format": "fraction", "start": "7", "skip": "1"}

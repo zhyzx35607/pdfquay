@@ -38,10 +38,10 @@ def _number_pages(args: argparse.Namespace) -> int:
     try:
         if not source.is_file():
             raise ValueError(f"找不到输入文件：{source}")
-        if output.exists():
-            raise ValueError(f"输出文件已存在，为保护原文件不会覆盖：{output}")
         if source.resolve() == output.resolve():
             raise ValueError("输入文件与输出文件相同；请另选输出路径。")
+        if output.exists():
+            raise ValueError(f"输出文件已存在，为保护原文件不会覆盖：{output}")
         if not output.parent.is_dir():
             raise ValueError(f"输出目录不存在：{output.parent}")
 
@@ -52,7 +52,21 @@ def _number_pages(args: argparse.Namespace) -> int:
             skip=args.skip,
         )
         result = number_pages(source.read_bytes(), options)
-        output.write_bytes(result)
+        try:
+            output_stream = output.open("xb")
+        except FileExistsError as error:
+            raise ValueError(
+                f"输出文件已存在，为保护原文件不会覆盖：{output}"
+            ) from error
+        try:
+            with output_stream:
+                output_stream.write(result)
+        except BaseException:
+            try:
+                output.unlink()
+            except OSError:
+                pass
+            raise
     except (ValueError, OSError) as error:
         print(f"错误：{error}", file=sys.stderr)
         return 2

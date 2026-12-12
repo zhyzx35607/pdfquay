@@ -9,6 +9,8 @@ const previewTitle = document.querySelector("#preview-title");
 const previous = document.querySelector("#prev");
 const next = document.querySelector("#next");
 const download = document.querySelector("#download");
+const startInput = document.querySelector("#start");
+const skipInput = document.querySelector("#skip");
 const addOutlineRoot = document.querySelector("#add-outline-root");
 const saveOutline = document.querySelector("#save-outline");
 const outlineList = document.querySelector("#outline-list");
@@ -22,19 +24,35 @@ let outline = [];
 let previewSequence = 0;
 let previewTimer = null;
 let previewUrl = null;
+let fileLoadSequence = 0;
+let numberExporting = false;
+
+function numberingOptionsError() {
+  const start = Number(startInput.value);
+  const skip = Number(skipInput.value);
+  if (!startInput.value || !skipInput.value || !Number.isSafeInteger(start) || !Number.isSafeInteger(skip) || start < 0 || skip < 0) {
+    return "起始编号和跳过页数须为非负整数。";
+  }
+  if (skip > totalPages) return `跳过页数不能超过 PDF 总页数（${totalPages} 页）。`;
+  return "";
+}
+
+function updateDownloadState() {
+  download.disabled = !sourceFile || !totalPages || activeTool !== "numbers" || numberExporting || Boolean(numberingOptionsError());
+}
 
 function updatePager() {
   previous.disabled = !totalPages || pageIndex === 0;
   next.disabled = !totalPages || pageIndex + 1 >= totalPages;
 }
 
-function formData(includePage = false) {
+function formData(includePage = false, file = sourceFile) {
   const data = new FormData();
-  data.append("file", sourceFile);
+  data.append("file", file);
   data.append("position", document.querySelector('input[name="position"]:checked').value);
   data.append("format", document.querySelector('input[name="format"]:checked').value);
-  data.append("start", document.querySelector("#start").value);
-  data.append("skip", activeTool === "outline" ? String(totalPages) : document.querySelector("#skip").value);
+  data.append("start", startInput.value);
+  data.append("skip", activeTool === "outline" ? String(totalPages) : skipInput.value);
   if (includePage) data.append("page", String(pageIndex));
   return data;
 }
@@ -76,12 +94,14 @@ function normalizeOutline(items) {
   }));
 }
 
-async function loadOutline() {
+async function loadOutline(file, sequence) {
   const data = new FormData();
-  data.append("file", sourceFile);
+  data.append("file", file);
   const response = await fetch("/api/outline", { method: "POST", body: data });
+  if (sequence !== fileLoadSequence) return null;
   if (!response.ok) return readError(response, "无法读取 PDF 书签。");
   const result = await response.json();
+  if (sequence !== fileLoadSequence) return null;
   outline = normalizeOutline(result.outline);
   renderOutline();
   return outline.length;
@@ -97,6 +117,7 @@ async function loadFile(file) {
     status.textContent = "文件超过 50 MiB 上传限制。";
     return;
   }
+  const sequence = ++fileLoadSequence;
   clearTimeout(previewTimer);
   previewSequence += 1;
   if (previewUrl) {
@@ -107,10 +128,11 @@ async function loadFile(file) {
   outline = [];
   totalPages = 0;
   pageIndex = 0;
+  skipInput.removeAttribute("max");
   fileLabel.textContent = file.name;
   fileSubtitle.textContent = (file.size / 1024 / 1024).toFixed(2) + " MiB";
   pageCount.textContent = "读取中";
-  download.disabled = true;
+  updateDownloadState();
   addOutlineRoot.disabled = true;
   saveOutline.disabled = true;
   renderOutline();
@@ -118,26 +140,34 @@ async function loadFile(file) {
   setEmpty("正在读取 PDF", "请稍候");
   status.textContent = "正在读取页面信息…";
   try {
-    const response = await fetch("/api/info", { method: "POST", body: formData() });
+    const response = await fetch("/api/info", { method: "POST", body: formData(false, file) });
+    if (sequence !== fileLoadSequence) return;
     if (!response.ok) return await readError(response, "无法读取这个 PDF。");
     const result = await response.json();
+    if (sequence !== fileLoadSequence) return;
     totalPages = result.pages;
-    if (!totalPages) throw new Error("该 PDF 没有页面。");
+    if (!Number.isSafeInteger(totalPages) || totalPages < 1) throw new Error("该 PDF 没有页面。");
+    skipInput.max = String(totalPages);
     pageCount.textContent = totalPages + " 页";
     pageLabel.textContent = "第 1 页，共 " + totalPages + " 页";
-    download.disabled = false;
+    updateDownloadState();
     addOutlineRoot.disabled = false;
     saveOutline.disabled = false;
     updatePager();
     status.textContent = "PDF 已就绪，正在生成预览…";
-    renderPreview();
-    const existing = await loadOutline();
-    status.textContent = existing
-      ? "已读取 " + existing + " 个一级书签，可直接编辑。"
-      : "PDF 已就绪，可添加章节书签。";
+    schedulePreview();
+    const existing = await loadOutline(file, sequence);
+    if (sequence !== fileLoadSequence) return;
+    status.textContent = activeTool === "numbers" && numberingOptionsError()
+      ? numberingOptionsError()
+      : existing
+        ? "已读取 " + existing + " 个一级书签，可直接编辑。"
+        : "PDF 已就绪，可添加章节书签。";
   } catch (error) {
+    if (sequence !== fileLoadSequence) return;
     totalPages = 0;
     pageCount.textContent = "无法读取";
+    updateDownloadState();
     addOutlineRoot.disabled = true;
     saveOutline.disabled = true;
     setEmpty("无法读取这个 PDF", "请检查文件是否完整且未加密");
@@ -149,9 +179,12 @@ async function renderPreview() {
   if (!sourceFile || !totalPages) return;
   updatePager();
   const sequence = ++previewSequence;
+  const requestedPageIndex = pageIndex;
+  const requestedTool = activeTool;
   if (previewUrl) URL.revokeObjectURL(previewUrl);
-  setEmpty("正在生成预览", "第 " + (pageIndex + 1) + " 页");
+  setEmpty("正在生成预览", "第 " + (requestedPageIndex + 1) + " 页");
   const data = formData(true);
+  status.textContent = "正在更新预览…";
   try {
     const response = await fetch("/api/preview", { method: "POST", body: data });
     if (!response.ok) return await readError(response, "预览生成失败。");
@@ -160,14 +193,14 @@ async function renderPreview() {
     previewUrl = URL.createObjectURL(image);
     const previewImage = document.createElement("img");
     previewImage.className = "preview-image";
-    previewImage.alt = "第 " + (pageIndex + 1) + " 页预览";
+    previewImage.alt = "第 " + (requestedPageIndex + 1) + " 页预览";
     previewImage.src = previewUrl;
     pageWrap.replaceChildren(previewImage);
-    pageLabel.textContent = "第 " + (pageIndex + 1) + " 页，共 " + totalPages + " 页";
-    if (activeTool === "outline") {
-      status.textContent = "已定位到第 " + (pageIndex + 1) + " 页，可将书签指向此页。";
+    pageLabel.textContent = "第 " + (requestedPageIndex + 1) + " 页，共 " + totalPages + " 页";
+    if (requestedTool === "outline") {
+      status.textContent = "已定位到第 " + (requestedPageIndex + 1) + " 页，可将书签指向此页。";
     } else {
-      status.textContent = pageIndex < Number(document.querySelector("#skip").value)
+      status.textContent = requestedPageIndex < Number(skipInput.value)
         ? "当前显示的是跳过页，此页不会添加页码。"
         : "预览已更新，可继续调整或下载。";
     }
@@ -180,13 +213,21 @@ async function renderPreview() {
 
 function schedulePreview() {
   if (!sourceFile || !totalPages) return;
-  const start = document.querySelector("#start");
-  const skip = document.querySelector("#skip");
-  if (!start.value || !skip.value || !Number.isInteger(Number(start.value)) || !Number.isInteger(Number(skip.value))) {
-    status.textContent = "起始编号和跳过页数须为整数。";
+  clearTimeout(previewTimer);
+  updateDownloadState();
+  if (activeTool === "outline") {
+    previewSequence += 1;
+    previewTimer = setTimeout(renderPreview, 180);
     return;
   }
-  clearTimeout(previewTimer);
+  const error = numberingOptionsError();
+  if (error) {
+    previewSequence += 1;
+    setEmpty("请检查页码设置", error);
+    status.textContent = error;
+    return;
+  }
+  previewSequence += 1;
   previewTimer = setTimeout(renderPreview, 180);
 }
 
@@ -250,8 +291,9 @@ function setTool(tool) {
   document.querySelectorAll("[data-tool-panel]").forEach((panel) => {
     panel.hidden = panel.dataset.toolPanel !== tool;
   });
+  updateDownloadState();
   previewTitle.textContent = tool === "outline" ? "检查章节目标页" : "检查页码位置";
-  if (sourceFile) renderPreview();
+  if (sourceFile) schedulePreview();
 }
 
 function siblingCollection(path) {
@@ -367,26 +409,35 @@ outlineList.addEventListener("click", (event) => {
 });
 
 download.addEventListener("click", async () => {
-  if (!sourceFile || !totalPages) return;
-  download.disabled = true;
+  const file = sourceFile;
+  const error = numberingOptionsError();
+  if (!file || !totalPages || error) {
+    if (error) status.textContent = error;
+    updateDownloadState();
+    return;
+  }
+  const data = formData();
+  numberExporting = true;
+  updateDownloadState();
   status.textContent = "正在生成可下载文件…";
   try {
-    const response = await fetch("/api/number-pages", { method: "POST", body: formData() });
+    const response = await fetch("/api/number-pages", { method: "POST", body: data });
     if (!response.ok) return await readError(response, "PDF 导出失败。");
     const pdf = await response.blob();
     const url = URL.createObjectURL(pdf);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "已编号_" + sourceFile.name;
+    link.download = "已编号_" + file.name;
     document.body.append(link);
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    status.textContent = "已下载带页码的 PDF，原文件保持不变。";
+    if (sourceFile === file) status.textContent = "已下载带页码的 PDF，原文件保持不变。";
   } catch (error) {
-    status.textContent = error.message;
+    if (sourceFile === file) status.textContent = error.message;
   } finally {
-    download.disabled = false;
+    numberExporting = false;
+    updateDownloadState();
   }
 });
 

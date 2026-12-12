@@ -76,6 +76,7 @@ h1 { margin: 0; font-size: clamp(30px, 4.5vw, 43px); line-height: 1.15; letter-s
 .note p { margin: 0; }
 .download { display: flex; width: calc(100% - 36px); min-height: 42px; align-items: center; justify-content: center; gap: 8px; margin: 0 0 0 36px; border: 0; border-radius: 8px; color: white; background: #2d76db; box-shadow: 0 4px 10px rgba(45, 118, 219, .17); font: inherit; font-size: 12px; font-weight: 650; cursor: pointer; transition: background .15s, transform .15s; }
 .download:hover:not(:disabled) { background: #2168c8; transform: translateY(-1px); }
+.download:focus-visible, .outline-add:focus-visible, .pager button:focus-visible { outline: 3px solid #d4e6ff; outline-offset: 2px; }
 .download:disabled { background: #aabbd0; box-shadow: none; cursor: not-allowed; }
 .download > span { font-size: 16px; }
 .status { min-height: 15px; margin: 9px 0 0 36px; color: #8491a1; font-size: 10px; line-height: 1.5; }
@@ -118,6 +119,7 @@ h1 { margin: 0; font-size: clamp(30px, 4.5vw, 43px); line-height: 1.15; letter-s
 .pager { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 13px; }
 .pager button { display: grid; place-items: center; width: 27px; height: 27px; border: 1px solid #e3e8ee; border-radius: 7px; color: #5c7390; background: #fff; font: inherit; cursor: pointer; }
 .pager button:disabled { color: #c2cbd5; background: #f8f9fb; cursor: default; }
+.pager button:hover:not(:disabled) { border-color: #b8cce4; color: #2868ba; background: #f5f9ff; }
 .pager > span { min-width: 114px; color: #69788d; font-size: 10px; text-align: center; }
 .preview-foot { margin: 10px 0 0; color: #a1acb9; font-size: 9px; text-align: center; }
 footer { margin-top: 22px; color: #929eac; font-size: 10px; text-align: center; }
