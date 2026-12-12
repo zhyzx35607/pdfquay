@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f5f7fa">
-  <title>PDF 页码与章节书签 · pdfquay</title>
+  <title>PDF 工具 · pdfquay</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
 </head>
 <body>
@@ -15,17 +15,18 @@
 
   <main class="layout">
     <section class="intro">
-      <p class="eyebrow">PDF 工具 <span>/</span> 页面整理</p>
-      <h1>整理 PDF 页面与章节</h1>
-      <p class="lede">添加页码，或为长 PDF 创建可点击的章节书签。文件只在本机处理。</p>
+      <p class="eyebrow">PDF 工具 <span>/</span> 本机处理</p>
+      <h1>轻松整理 PDF</h1>
+      <p class="lede">给 PDF 加上页码、编辑章节书签，或按指定顺序合并多个 PDF。文件仅在本机处理。</p>
     </section>
 
     <nav class="tool-tabs" aria-label="PDF 工具">
       <button class="tool-tab active" type="button" data-tool="numbers" aria-pressed="true">添加页码</button>
       <button class="tool-tab" type="button" data-tool="outline" aria-pressed="false">章节书签</button>
+      <button class="tool-tab" type="button" data-tool="merge" aria-pressed="false">合并 PDF</button>
     </nav>
 
-    <section class="upload-panel panel" aria-label="选择 PDF 文件">
+    <section class="upload-panel panel" data-tool-upload="pdf" aria-label="选择 PDF 文件">
       <div class="section-title"><span class="step">01</span><div><h2>选择文件</h2><p>支持不超过 50 MiB 的 PDF</p></div></div>
       <label class="upload" id="upload-area" for="file-input">
         <input id="file-input" type="file" accept="application/pdf,.pdf">
@@ -35,7 +36,23 @@
       </label>
     </section>
 
-    <section class="workspace" aria-label="PDF 工具和页面预览">
+    <section class="merge-panel panel tool-panel" data-tool-panel="merge" aria-label="合并 PDF" hidden>
+      <div class="section-title"><span class="step">01</span><div><h2>添加 PDF 文件</h2><p>至少选择两个文件，最多共 50 MiB</p></div></div>
+      <label class="upload merge-upload" id="merge-upload-area" for="merge-file-input">
+        <input id="merge-file-input" type="file" accept="application/pdf,.pdf" multiple>
+        <span class="upload-icon" aria-hidden="true">↑</span>
+        <span class="upload-copy"><strong>点击选择多个 PDF 文件</strong><small>也可以将文件拖放到这里</small></span>
+        <span class="browse">添加文件</span>
+      </label>
+      <div class="merge-list-heading"><h3>合并顺序</h3><span id="merge-file-count">尚未添加文件</span></div>
+      <ol id="merge-file-list" class="merge-file-list" aria-label="待合并文件列表" aria-live="polite">
+        <li class="merge-empty">添加 PDF 后，可拖动文件调整合并顺序。</li>
+      </ol>
+      <div class="merge-note"><span aria-hidden="true">ⓘ</span><p>文件会按照列表从上到下的顺序合并。拖动列表项可排序，也可使用上下箭头调整。</p></div>
+      <button id="merge-download" class="download merge-download" type="button" disabled><span aria-hidden="true">↓</span> 合并并下载 PDF</button>
+    </section>
+
+    <section class="workspace" data-tool-layout="pdf" aria-label="PDF 工具和页面预览">
       <div class="settings panel tool-panel" data-tool-panel="numbers">
         <div class="section-title options-heading"><span class="step">02</span><div><h2>设置页码</h2><p>修改选项后，预览会自动更新</p></div></div>
 

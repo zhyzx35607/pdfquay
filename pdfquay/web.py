@@ -11,6 +11,7 @@ from werkzeug.utils import secure_filename
 
 from .page_numbers import NumberingOptions, number_pages, preview_page
 from .outline_editor import read_outline, write_outline
+from .pdf_merge import merge_pdfs
 
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 
@@ -125,6 +126,26 @@ def create_app() -> Flask:
             return jsonify(error=str(error)), 400
         except Exception:
             return jsonify(error="无法导出 PDF，请检查文件并重试。"), 400
+
+    @app.post("/api/merge")
+    def api_merge():
+        try:
+            uploads = request.files.getlist("files")
+            if len(uploads) < 2:
+                raise ValueError("请至少选择两个 PDF 文件。")
+            if any(not uploaded.filename for uploaded in uploads):
+                raise ValueError("请检查文件列表，并确保每个文件都已选择。")
+            result = merge_pdfs([uploaded.stream.read() for uploaded in uploads])
+            return send_file(
+                io.BytesIO(result),
+                mimetype="application/pdf",
+                as_attachment=True,
+                download_name="已合并.pdf",
+            )
+        except ValueError as error:
+            return jsonify(error=str(error)), 400
+        except Exception:
+            return jsonify(error="无法合并 PDF，请检查文件并重试。"), 400
 
     @app.post("/api/outline")
     def api_outline():

@@ -12,13 +12,20 @@ const download = document.querySelector("#download");
 const addOutlineRoot = document.querySelector("#add-outline-root");
 const saveOutline = document.querySelector("#save-outline");
 const outlineList = document.querySelector("#outline-list");
+const mergeFileInput = document.querySelector("#merge-file-input");
+const mergeUploadArea = document.querySelector("#merge-upload-area");
+const mergeFileList = document.querySelector("#merge-file-list");
+const mergeFileCount = document.querySelector("#merge-file-count");
+const mergeDownload = document.querySelector("#merge-download");
 const status = document.querySelector("#status");
 
+const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
 let sourceFile = null;
 let totalPages = 0;
 let pageIndex = 0;
 let activeTool = "numbers";
 let outline = [];
+let mergeFiles = [];
 let previewSequence = 0;
 let previewTimer = null;
 let previewUrl = null;
@@ -250,8 +257,109 @@ function setTool(tool) {
   document.querySelectorAll("[data-tool-panel]").forEach((panel) => {
     panel.hidden = panel.dataset.toolPanel !== tool;
   });
+  document.querySelectorAll("[data-tool-upload]").forEach((panel) => {
+    panel.hidden = tool === "merge";
+  });
+  document.querySelectorAll("[data-tool-layout]").forEach((layout) => {
+    layout.hidden = tool === "merge";
+  });
   previewTitle.textContent = tool === "outline" ? "检查章节目标页" : "检查页码位置";
-  if (sourceFile) renderPreview();
+  if (sourceFile && tool !== "merge") renderPreview();
+}
+
+function mergeSize() {
+  return mergeFiles.reduce((total, file) => total + file.size, 0);
+}
+
+function formatFileSize(bytes) {
+  return (bytes / 1024 / 1024).toFixed(2) + " MiB";
+}
+
+function createMergeAction(action, index, label, text, disabled = false) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "merge-action";
+  button.dataset.mergeAction = action;
+  button.dataset.index = String(index);
+  button.setAttribute("aria-label", label);
+  button.title = label;
+  button.textContent = text;
+  button.disabled = disabled;
+  return button;
+}
+
+function renderMergeFiles() {
+  mergeFileList.replaceChildren();
+  mergeFileCount.textContent = mergeFiles.length
+    ? `${mergeFiles.length} 个文件 · ${formatFileSize(mergeSize())}`
+    : "尚未添加文件";
+  mergeDownload.disabled = mergeFiles.length < 2;
+  if (!mergeFiles.length) {
+    const empty = document.createElement("li");
+    empty.className = "merge-empty";
+    empty.textContent = "添加 PDF 后，可拖动文件调整合并顺序。";
+    mergeFileList.append(empty);
+    return;
+  }
+
+  mergeFiles.forEach((file, index) => {
+    const row = document.createElement("li");
+    row.className = "merge-file-row";
+    row.draggable = true;
+    row.dataset.index = String(index);
+
+    const handle = document.createElement("span");
+    handle.className = "merge-drag-handle";
+    handle.setAttribute("aria-hidden", "true");
+    handle.textContent = "⠿";
+
+    const details = document.createElement("span");
+    details.className = "merge-file-details";
+    const name = document.createElement("strong");
+    name.textContent = file.name;
+    name.title = file.name;
+    const size = document.createElement("small");
+    size.textContent = formatFileSize(file.size);
+    details.append(name, size);
+
+    const order = document.createElement("span");
+    order.className = "merge-file-order";
+    order.textContent = String(index + 1).padStart(2, "0");
+    order.setAttribute("aria-label", `第 ${index + 1} 个文件`);
+
+    const actions = document.createElement("span");
+    actions.className = "merge-file-actions";
+    actions.append(
+      createMergeAction("up", index, "上移", "↑", index === 0),
+      createMergeAction("down", index, "下移", "↓", index === mergeFiles.length - 1),
+      createMergeAction("remove", index, "移除文件", "移除"),
+    );
+    row.append(handle, details, order, actions);
+    mergeFileList.append(row);
+  });
+}
+
+function addMergeFiles(files) {
+  let added = 0;
+  let message = "";
+  for (const file of files) {
+    if (!(file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf"))) {
+      message = `“${file.name}”不是 PDF 文件，已跳过。`;
+      continue;
+    }
+    if (file.size > MAX_UPLOAD_BYTES || mergeSize() + file.size > MAX_UPLOAD_BYTES) {
+      message = "合并文件总大小不能超过 50 MiB，超出限制的文件已跳过。";
+      continue;
+    }
+    mergeFiles.push(file);
+    added += 1;
+  }
+  renderMergeFiles();
+  if (message) {
+    status.textContent = message;
+  } else if (added) {
+    status.textContent = `已添加 ${added} 个 PDF。可拖动排序后开始合并。`;
+  }
 }
 
 function siblingCollection(path) {
@@ -273,6 +381,101 @@ uploadArea.addEventListener("drop", (event) => {
 
 document.querySelectorAll(".tool-tab").forEach((button) => {
   button.addEventListener("click", () => setTool(button.dataset.tool));
+});
+
+mergeFileInput.addEventListener("change", () => {
+  addMergeFiles(Array.from(mergeFileInput.files));
+  mergeFileInput.value = "";
+});
+mergeUploadArea.addEventListener("dragover", (event) => {
+  event.preventDefault();
+  mergeUploadArea.classList.add("dragging");
+});
+mergeUploadArea.addEventListener("dragleave", () => mergeUploadArea.classList.remove("dragging"));
+mergeUploadArea.addEventListener("drop", (event) => {
+  event.preventDefault();
+  mergeUploadArea.classList.remove("dragging");
+  addMergeFiles(Array.from(event.dataTransfer.files));
+});
+mergeFileList.addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-merge-action]");
+  if (!button || button.disabled) return;
+  const index = Number(button.dataset.index);
+  const action = button.dataset.mergeAction;
+  if (action === "remove") {
+    mergeFiles.splice(index, 1);
+    status.textContent = "已从合并列表中移除文件。";
+  } else if (action === "up" || action === "down") {
+    const destination = index + (action === "up" ? -1 : 1);
+    [mergeFiles[index], mergeFiles[destination]] = [mergeFiles[destination], mergeFiles[index]];
+    status.textContent = "已调整文件顺序。";
+  }
+  renderMergeFiles();
+});
+mergeFileList.addEventListener("dragstart", (event) => {
+  const row = event.target.closest(".merge-file-row");
+  if (!row) return;
+  event.dataTransfer.effectAllowed = "move";
+  event.dataTransfer.setData("text/plain", row.dataset.index);
+  row.classList.add("dragging");
+});
+mergeFileList.addEventListener("dragover", (event) => {
+  const row = event.target.closest(".merge-file-row");
+  if (!row) return;
+  event.preventDefault();
+  event.dataTransfer.dropEffect = "move";
+  mergeFileList.querySelectorAll(".drag-target").forEach((item) => item.classList.remove("drag-target"));
+  row.classList.add("drag-target");
+});
+mergeFileList.addEventListener("dragleave", (event) => {
+  const row = event.target.closest(".merge-file-row");
+  if (row && !row.contains(event.relatedTarget)) row.classList.remove("drag-target");
+});
+mergeFileList.addEventListener("drop", (event) => {
+  const row = event.target.closest(".merge-file-row");
+  if (!row) return;
+  event.preventDefault();
+  const source = Number(event.dataTransfer.getData("text/plain"));
+  const target = Number(row.dataset.index);
+  if (Number.isInteger(source) && source !== target && mergeFiles[source]) {
+    const bounds = row.getBoundingClientRect();
+    let destination = target + (event.clientY > bounds.top + bounds.height / 2 ? 1 : 0);
+    const [moved] = mergeFiles.splice(source, 1);
+    if (source < destination) destination -= 1;
+    mergeFiles.splice(destination, 0, moved);
+    renderMergeFiles();
+    status.textContent = "已调整文件顺序。";
+  }
+});
+mergeFileList.addEventListener("dragend", () => {
+  mergeFileList.querySelectorAll(".dragging, .drag-target").forEach((row) => {
+    row.classList.remove("dragging", "drag-target");
+  });
+});
+mergeDownload.addEventListener("click", async () => {
+  if (mergeFiles.length < 2) return;
+  mergeDownload.disabled = true;
+  status.textContent = "正在按列表顺序合并 PDF…";
+  try {
+    const data = new FormData();
+    mergeFiles.forEach((file) => data.append("files", file, file.name));
+    const response = await fetch("/api/merge", { method: "POST", body: data });
+    if (!response.ok) return await readError(response, "PDF 合并失败。");
+    const pdf = await response.blob();
+    const url = URL.createObjectURL(pdf);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "已合并.pdf";
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    status.textContent = "合并完成，已开始下载 PDF。";
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    mergeDownload.disabled = mergeFiles.length < 2;
+  }
 });
 
 document.querySelectorAll('input[name="position"], input[name="format"]').forEach((input) => {

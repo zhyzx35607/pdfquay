@@ -1,4 +1,4 @@
-"""Exercise page numbering through the CLI and local HTTP service."""
+"""Exercise PDF merge and page numbering through the CLI and local service."""
 
 from __future__ import annotations
 
@@ -43,6 +43,14 @@ def create_pdf(path: Path) -> None:
             if index == 4:
                 page.set_cropbox(pymupdf.Rect(20, 20, width - 20, height - 20))
             page.set_rotation(rotation)
+        document.save(path)
+
+
+def create_merge_pdf(path: Path, label: str) -> None:
+    with pymupdf.open() as document:
+        for index in range(2):
+            page = document.new_page()
+            page.insert_text((72, 100), f"{label}-PAGE-{index + 1}")
         document.save(path)
 
 
@@ -122,6 +130,44 @@ def request_form(
         raise AssertionError(f"{endpoint} returned HTTP {error.code}: {detail}") from error
 
 
+def request_merge(url: str, files: list[Path]) -> tuple[bytes, object]:
+    boundary = "pdfquay-merge-smoke-boundary"
+    chunks = []
+    for path in files:
+        chunks.extend(
+            [
+                f"--{boundary}\r\n".encode(),
+                (
+                    f'Content-Disposition: form-data; name="files"; '
+                    f'filename="{path.name}"\r\n'
+                ).encode(),
+                b"Content-Type: application/pdf\r\n\r\n",
+                path.read_bytes(),
+                b"\r\n",
+            ]
+        )
+    chunks.append(f"--{boundary}--\r\n".encode())
+    request = urllib.request.Request(
+        f"{url}/api/merge",
+        data=b"".join(chunks),
+        headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=15) as response:
+            return response.read(), response.headers
+    except urllib.error.HTTPError as error:
+        detail = error.read().decode(errors="replace")
+        raise AssertionError(f"/api/merge returned HTTP {error.code}: {detail}") from error
+
+
+def assert_merged_pdf(path: Path, labels: list[str]) -> None:
+    with pymupdf.open(path) as document:
+        actual = [page.get_text().strip() for page in document]
+    expected = [f"{label}-PAGE-{index}" for label in labels for index in (1, 2)]
+    assert actual == expected, (actual, expected)
+
+
 def assert_numbered_pdf(
     source_bytes: bytes,
     output_bytes: bytes,
@@ -183,6 +229,14 @@ def main() -> None:
         environment = os.environ.copy()
         environment["TMPDIR"] = str(temporary_root)
 
+        first = root / "first.pdf"
+        second = root / "second.pdf"
+        create_merge_pdf(first, "FIRST")
+        create_merge_pdf(second, "SECOND")
+        cli_merge = root / "cli-merged.pdf"
+        run_cli("merge", str(second), str(first), "-o", str(cli_merge), env=environment)
+        assert_merged_pdf(cli_merge, ["SECOND", "FIRST"])
+
         for position in POSITIONS:
             for number_format in FORMATS:
                 output = root / f"cli-{position}-{number_format}.pdf"
@@ -225,6 +279,21 @@ def main() -> None:
                 frontend_script = response.read().decode("utf-8")
                 assert "/api/preview" in frontend_script
                 assert "/api/number-pages" in frontend_script
+                assert "button.dataset.mergeAction = action" in frontend_script
+                assert 'data.append("files", file, file.name)' in frontend_script
+
+            with urllib.request.urlopen(url, timeout=10) as response:
+                interface = response.read().decode("utf-8")
+                assert 'id="merge-file-input"' in interface
+                assert 'id="merge-download"' in interface
+                assert "可使用上下箭头调整" in interface
+
+            web_merge, merge_headers = request_merge(url, [second, first])
+            assert merge_headers.get_content_type() == "application/pdf"
+            assert "attachment" in merge_headers.get("Content-Disposition", "").lower()
+            web_merge_path = root / "web-merged.pdf"
+            web_merge_path.write_bytes(web_merge)
+            assert_merged_pdf(web_merge_path, ["SECOND", "FIRST"])
 
             info_bytes, info_headers = request_form(url, "/api/info", source.name, source_bytes)
             assert "application/json" in info_headers.get("Content-Type", "")
@@ -275,7 +344,7 @@ def main() -> None:
             if process.stdout:
                 process.stdout.close()
 
-    print("PDFQuay number-pages CLI and local web smoke test passed")
+    print("PDFQuay number-pages and PDF merge CLI/local web smoke test passed")
 
 
 if __name__ == "__main__":
