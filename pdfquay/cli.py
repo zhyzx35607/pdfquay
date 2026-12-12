@@ -4,6 +4,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from .core import merge_pdfs
 from .page_numbers import NumberingOptions, number_pages
 
 
@@ -24,6 +25,16 @@ def _parser() -> argparse.ArgumentParser:
     numbering.add_argument("--format", choices=("number", "fraction"), default="number", help="数字格式：页码，或当前页/总页数（默认：number）")
     numbering.add_argument("--start", type=int, default=1, help="跳过封面后的起始编号（默认：1）")
     numbering.add_argument("--skip", type=int, default=0, help="跳过开头页数，不添加页码（默认：0）")
+
+    merging = commands.add_parser(
+        "merge", help="按指定顺序合并多个 PDF 文件", add_help=False,
+        epilog="示例：pdfquay merge 封面.pdf 正文.pdf 附件.pdf -o 合订本.pdf",
+    )
+    merging.add_argument("-h", "--help", action="help", help="显示帮助并退出")
+    merging.add_argument("inputs", nargs="+", type=Path, metavar="输入文件", help="按合并顺序列出至少两个 PDF 文件")
+    merging.add_argument(
+        "-o", "--output", required=True, type=Path, metavar="输出文件", help="保存合并结果，不会覆盖已有文件"
+    )
 
     server = commands.add_parser("serve", help="启动本机网页工具", add_help=False)
     server.add_argument("-h", "--help", action="help", help="显示帮助并退出")
@@ -64,10 +75,38 @@ def _number_pages(args: argparse.Namespace) -> int:
     return 0
 
 
+def _merge(args: argparse.Namespace) -> int:
+    inputs = args.inputs
+    output = args.output
+    try:
+        if len(inputs) < 2:
+            raise ValueError("请至少指定两个 PDF 文件。")
+        for source in inputs:
+            if not source.is_file():
+                raise ValueError(f"找不到输入文件：{source}")
+        if output.exists():
+            raise ValueError(f"输出文件已存在，为保护原文件不会覆盖：{output}")
+        if not output.parent.is_dir():
+            raise ValueError(f"输出目录不存在：{output.parent}")
+
+        merge_pdfs(inputs, output)
+    except (ValueError, OSError) as error:
+        print(f"错误：{error}", file=sys.stderr)
+        return 2
+    except Exception as error:
+        print(f"无法合并 PDF：{error}", file=sys.stderr)
+        return 2
+
+    print(f"已合并 PDF 文件：{output}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     if args.command == "number-pages":
         return _number_pages(args)
+    if args.command == "merge":
+        return _merge(args)
 
     from .web import create_app
 

@@ -9,8 +9,9 @@ from flask import Flask, jsonify, render_template, request, send_file
 from werkzeug.exceptions import RequestEntityTooLarge
 from werkzeug.utils import secure_filename
 
-from .page_numbers import NumberingOptions, number_pages, preview_page
+from .merge import merge_streams
 from .outline_editor import read_outline, write_outline
+from .page_numbers import NumberingOptions, number_pages, preview_page
 
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 
@@ -21,7 +22,7 @@ def create_app() -> Flask:
 
     @app.errorhandler(RequestEntityTooLarge)
     def too_large(_error):
-        return jsonify(error="文件超过 50 MiB 上传限制。"), 413
+        return jsonify(error="上传总大小超过 50 MiB 限制，请减少文件或改用命令行。"), 413
 
     @app.get("/")
     def index():
@@ -125,6 +126,30 @@ def create_app() -> Flask:
             return jsonify(error=str(error)), 400
         except Exception:
             return jsonify(error="无法导出 PDF，请检查文件并重试。"), 400
+
+    @app.post("/api/merge")
+    def api_merge():
+        uploaded_files = [
+            uploaded for uploaded in request.files.getlist("files") if uploaded.filename
+        ]
+        if len(uploaded_files) < 2:
+            return jsonify(error="请至少选择两个 PDF 文件。"), 400
+
+        try:
+            writer = merge_streams((file.filename, file.stream) for file in uploaded_files)
+            result = io.BytesIO()
+            writer.write(result)
+            result.seek(0)
+            return send_file(
+                result,
+                mimetype="application/pdf",
+                as_attachment=True,
+                download_name="已合并.pdf",
+            )
+        except ValueError as error:
+            return jsonify(error=str(error)), 400
+        except Exception:
+            return jsonify(error="无法合并 PDF，请检查文件是否完整且未加密。"), 400
 
     @app.post("/api/outline")
     def api_outline():

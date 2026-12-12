@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f5f7fa">
-  <title>PDF 页码与章节书签 · pdfquay</title>
+  <title>合并 PDF、添加页码与章节书签 · pdfquay</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
 </head>
 <body>
@@ -17,12 +17,13 @@
     <section class="intro">
       <p class="eyebrow">PDF 工具 <span>/</span> 页面整理</p>
       <h1>整理 PDF 页面与章节</h1>
-      <p class="lede">添加页码，或为长 PDF 创建可点击的章节书签。文件只在本机处理。</p>
+      <p class="lede">按顺序合并 PDF、添加页码或创建可点击的章节书签。文件只在本机处理。</p>
     </section>
 
     <nav class="tool-tabs" aria-label="PDF 工具">
       <button class="tool-tab active" type="button" data-tool="numbers" aria-pressed="true">添加页码</button>
       <button class="tool-tab" type="button" data-tool="outline" aria-pressed="false">章节书签</button>
+      <button class="tool-tab" type="button" data-tool="merge" aria-pressed="false">合并 PDF</button>
     </nav>
 
     <section class="upload-panel panel" aria-label="选择 PDF 文件">
@@ -34,6 +35,20 @@
         <span class="browse">浏览文件</span>
       </label>
     </section>
+
+    <section id="merge-panel" class="merge-panel panel" data-tool-panel="merge" aria-label="合并 PDF 文件" hidden>
+      <div class="section-title"><span class="step">01</span><div><h2>选择并排列 PDF</h2><p>至少添加两份 PDF，上传总大小不超过 50 MiB。拖动文件或用上下箭头调整顺序。</p></div></div>
+      <label class="upload merge-upload" id="merge-upload-area" for="merge-file-input">
+        <input id="merge-file-input" type="file" accept="application/pdf,.pdf" multiple>
+        <span class="upload-icon" aria-hidden="true">↑</span>
+        <span class="upload-copy"><strong>点击选择多个 PDF 文件</strong><small>或将文件拖放到这里，可继续添加文件</small></span>
+        <span class="browse">添加文件</span>
+      </label>
+      <div class="merge-list-heading"><h3>合并顺序</h3><span id="merge-count"></span></div>
+      <ol id="merge-file-list" class="merge-file-list"></ol>
+      <button id="merge-download" class="download" type="button" disabled><span aria-hidden="true">↓</span> 合并并下载 PDF</button>
+    </section>
+    <p id="merge-status" class="status" data-tool-panel="merge" aria-live="polite" hidden></p>
 
     <section class="workspace" aria-label="PDF 工具和页面预览">
       <div class="settings panel tool-panel" data-tool-panel="numbers">

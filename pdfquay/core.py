@@ -8,9 +8,11 @@ import tempfile
 from collections.abc import Iterable, Sequence
 from contextlib import ExitStack
 from pathlib import Path
+from typing import BinaryIO
 
 from pypdf import PdfReader, PdfWriter
-from pypdf.errors import PdfReadError
+
+from .merge import merge_streams, read_pdf
 
 _PAGE_RANGE = re.compile(r"^(\d+)(?:\s*-\s*(\d+))?$")
 _ROTATIONS = {90, 180, 270}
@@ -61,13 +63,12 @@ def merge_pdfs(inputs: Sequence[str | Path], output: str | Path) -> Path:
     destination = Path(output)
     _ensure_output_is_not_input(destination, paths)
 
-    writer = PdfWriter()
     with ExitStack() as stack:
-        for source in paths:
-            reader = _open_pdf(stack, source)
-            for page in reader.pages:
-                writer.add_page(page)
-        _write_pdf(writer, destination)
+        writer = merge_streams((path, _open_stream(stack, path)) for path in paths)
+        try:
+            _write_pdf(writer, destination)
+        except OSError as error:
+            raise ValueError(f"无法写入 PDF：{destination}。请检查输出路径和文件权限。") from error
     return destination
 
 
@@ -180,19 +181,15 @@ def create_demo_pdf(output: str | Path) -> Path:
     return destination
 
 
-def _open_pdf(stack: ExitStack, source: Path) -> PdfReader:
+def _open_stream(stack: ExitStack, source: Path) -> BinaryIO:
     try:
-        stream = stack.enter_context(source.open("rb"))
-        reader = PdfReader(stream, strict=False)
-        if reader.is_encrypted:
-            raise ValueError(f"不支持加密 PDF：{source}。请先解除密码保护。")
-        if len(reader.pages) == 0:
-            raise ValueError(f"PDF 中没有可处理的页面：{source}。")
-        return reader
-    except ValueError:
-        raise
-    except (OSError, PdfReadError, EOFError) as error:
-        raise ValueError(f"无法读取 PDF：{source}。文件可能已损坏或格式不受支持。") from error
+        return stack.enter_context(source.open("rb"))
+    except OSError as error:
+        raise ValueError(f"无法读取 PDF：{source}。请检查文件路径和读取权限。") from error
+
+
+def _open_pdf(stack: ExitStack, source: Path) -> PdfReader:
+    return read_pdf(_open_stream(stack, source), source)
 
 
 def _validate_indexes(pages: Iterable[int], page_count: int) -> list[int]:

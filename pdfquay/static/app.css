@@ -31,11 +31,32 @@ h1 { margin: 0; font-size: clamp(30px, 4.5vw, 43px); line-height: 1.15; letter-s
 .tool-tabs { display: flex; justify-content: center; gap: 5px; margin: 0 auto 13px; padding: 4px; width: fit-content; border: 1px solid #e4eaf1; border-radius: 9px; background: #edf1f6; }
 .tool-tab { min-width: 108px; padding: 8px 15px; border: 0; border-radius: 6px; color: #738095; background: transparent; font: inherit; font-size: 11px; font-weight: 620; cursor: pointer; }
 .tool-tab.active { color: #2868ba; background: #fff; box-shadow: 0 1px 4px rgba(26, 51, 81, .12); }
-.tool-tab:focus-visible, .outline-control:focus-visible, .outline-target:focus-visible { outline: 3px solid #d4e6ff; }
+.tool-tab:focus-visible, .outline-control:focus-visible, .outline-target:focus-visible, .merge-control:focus-visible { outline: 3px solid #d4e6ff; outline-offset: 2px; }
 .upload-panel { display: flex; align-items: center; gap: 20px; margin-bottom: 16px; padding: 13px 18px; }
 .upload-panel .section-title { flex: 0 0 170px; }
 .upload-panel .upload { flex: 1; margin: 0; }
-.tool-panel[hidden] { display: none !important; }
+[hidden] { display: none !important; }
+.merge-panel { margin-bottom: 16px; padding: 24px 26px 21px; }
+.merge-list-heading { display: flex; align-items: baseline; justify-content: space-between; margin: 0 0 9px 36px; }
+.merge-list-heading h3 { margin: 0; color: #516177; font-size: 11px; font-weight: 650; }
+.merge-list-heading > span { color: #8995a6; font-size: 10px; }
+.merge-file-list { display: flex; flex-direction: column; gap: 7px; max-height: 390px; overflow: auto; margin: 0 0 17px 36px; padding: 2px 3px 2px 0; list-style: none; }
+.merge-empty { padding: 18px 12px; border: 1px dashed #dce5ef; border-radius: 8px; color: #929eac; font-size: 11px; line-height: 1.7; text-align: center; }
+.merge-file-row { display: grid; grid-template-columns: 38px 18px minmax(0, 1fr) auto; align-items: center; gap: 9px; min-width: 0; padding: 8px 10px; border: 1px solid #e5ebf2; border-radius: 8px; background: #fff; cursor: grab; transition: border-color .15s, background .15s, opacity .15s; }
+.merge-file-row:hover { border-color: #c9d8e9; }
+.merge-file-row.dragging { opacity: .45; }
+.merge-file-row.drop-before { border-top: 2px solid #4388e2; }
+.merge-file-row.drop-after { border-bottom: 2px solid #4388e2; }
+.merge-file-number { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 7px; color: #3675c2; background: #edf4ff; font-size: 10px; font-weight: 700; }
+.merge-drag-hint { color: #9aa8b8; font-size: 15px; cursor: grab; }
+.merge-file-details { display: flex; min-width: 0; flex-direction: column; gap: 4px; }
+.merge-file-name { overflow: hidden; color: #344962; font-size: 11px; font-weight: 620; text-overflow: ellipsis; white-space: nowrap; }
+.merge-file-details small { color: #929eac; font-size: 9px; }
+.merge-file-controls { display: flex; gap: 4px; }
+.merge-control { display: grid; place-items: center; width: 27px; height: 28px; padding: 0; border: 1px solid #e5eaf0; border-radius: 6px; color: #657a93; background: #fff; font: inherit; font-size: 12px; cursor: pointer; }
+.merge-control:hover:not(:disabled) { border-color: #b8cce4; color: #2868ba; background: #f5f9ff; }
+.merge-control:disabled { color: #c7ced8; background: #f8f9fb; cursor: default; }
+.merge-control.remove:hover { border-color: #efc6c1; color: #bd5145; background: #fff8f7; }
 .settings { padding: 25px 26px 21px; }
 .section-title { display: flex; align-items: flex-start; gap: 11px; }
 .step { display: grid; place-items: center; width: 25px; height: 25px; margin-top: 1px; border-radius: 8px; color: #2872d2; background: #edf4ff; font-size: 10px; font-weight: 750; letter-spacing: .02em; }
@@ -140,6 +161,13 @@ footer span { padding: 0 5px; color: #c1c9d2; }
   .upload-panel { align-items: stretch; flex-direction: column; gap: 10px; padding: 14px; }
   .upload-panel .section-title { flex-basis: auto; }
   .upload-panel .upload { min-height: 64px; }
+  .tool-tabs { max-width: 100%; }
+  .tool-tab { min-width: 0; padding: 8px 11px; }
+  .merge-panel { padding: 19px 14px; }
+  .merge-upload, .merge-list-heading, .merge-file-list { margin-left: 0; }
+  .merge-file-row { grid-template-columns: 32px 14px minmax(0, 1fr) auto; gap: 6px; padding: 7px; }
+  .merge-file-controls { gap: 3px; }
+  .merge-control { width: 25px; }
   .field-group, .number-fields, .note { margin-left: 0; }
   .download { width: 100%; margin-left: 0; }
   .status { margin-left: 0; }

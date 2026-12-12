@@ -1,4 +1,4 @@
-"""Exercise page numbering through the CLI and local HTTP service."""
+"""Exercise PDF operations through the CLI and local HTTP service."""
 
 from __future__ import annotations
 
@@ -46,7 +46,7 @@ def create_pdf(path: Path) -> None:
         document.save(path)
 
 
-def run_cli(*arguments: str, env: dict[str, str]) -> None:
+def run_cli(*arguments: str, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
     result = subprocess.run(
         [*CLI, *arguments],
         cwd=ROOT,
@@ -60,6 +60,7 @@ def run_cli(*arguments: str, env: dict[str, str]) -> None:
         raise AssertionError(
             f"CLI command failed: {' '.join(arguments)}\n{result.stdout}\n{result.stderr}"
         )
+    return result
 
 
 def read_server_url(process: subprocess.Popen[bytes]) -> str:
@@ -84,20 +85,21 @@ def read_server_url(process: subprocess.Popen[bytes]) -> str:
 def request_form(
     url: str,
     endpoint: str,
-    filename: str,
-    contents: bytes,
+    files: list[Path],
     fields: dict[str, str] | None = None,
+    *,
+    file_field: str = "file",
 ) -> tuple[bytes, object]:
-    boundary = "pdfquay-number-pages-smoke-boundary"
-    chunks = [
-        f"--{boundary}\r\n".encode(),
-        (
-            f'Content-Disposition: form-data; name="file"; filename="{filename}"\r\n'
-        ).encode(),
-        b"Content-Type: application/pdf\r\n\r\n",
-        contents,
-        b"\r\n",
-    ]
+    boundary = "pdfquay-smoke-boundary"
+    chunks: list[bytes] = []
+    for path in files:
+        chunks.extend([
+            f"--{boundary}\r\n".encode(),
+            f'Content-Disposition: form-data; name="{file_field}"; filename="{path.name}"\r\n'.encode(),
+            b"Content-Type: application/pdf\r\n\r\n",
+            path.read_bytes(),
+            b"\r\n",
+        ])
     for name, value in (fields or {}).items():
         chunks.extend(
             [
@@ -120,6 +122,20 @@ def request_form(
     except urllib.error.HTTPError as error:
         detail = error.read().decode(errors="replace")
         raise AssertionError(f"{endpoint} returned HTTP {error.code}: {detail}") from error
+
+
+def create_merge_pdf(path: Path, markers: tuple[str, ...]) -> None:
+    with pymupdf.open() as document:
+        for marker in markers:
+            page = document.new_page()
+            page.insert_text((72, 100), marker, fontsize=18)
+        document.save(path)
+
+
+def assert_merge_order(data: bytes, markers: tuple[str, ...]) -> None:
+    with pymupdf.open(stream=data, filetype="pdf") as document:
+        actual = [page.get_text().strip() for page in document]
+    assert actual == list(markers), (actual, markers)
 
 
 def assert_numbered_pdf(
@@ -172,12 +188,18 @@ def assert_numbered_pdf(
 
 
 def main() -> None:
-    with tempfile.TemporaryDirectory(prefix="pdfquay-number-pages-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="pdfquay-smoke-") as temporary:
         root = Path(temporary)
         source = root / "source.pdf"
         create_pdf(source)
         source_bytes = source.read_bytes()
         source_hash = hashlib.sha256(source_bytes).digest()
+        first, second, third = root / "材料甲.pdf", root / "材料乙.pdf", root / "材料丙.pdf"
+        create_merge_pdf(first, ("A1", "A2"))
+        create_merge_pdf(second, ("B1",))
+        create_merge_pdf(third, ("C1", "C2"))
+        ordered_merge_files = [third, first, second]
+        expected_merge_order = ("C1", "C2", "A1", "A2", "B1")
         temporary_root = root / "server-temp"
         temporary_root.mkdir()
         environment = os.environ.copy()
@@ -208,6 +230,10 @@ def main() -> None:
                     number_format=number_format,
                 )
 
+        cli_merge_output = root / "cli-merged.pdf"
+        run_cli("merge", *map(str, ordered_merge_files), "-o", str(cli_merge_output), env=environment)
+        assert_merge_order(cli_merge_output.read_bytes(), expected_merge_order)
+
         process = subprocess.Popen(
             [*CLI, "serve", "--host", "127.0.0.1", "--port", "0"],
             cwd=ROOT,
@@ -219,14 +245,24 @@ def main() -> None:
             url = read_server_url(process)
             with urllib.request.urlopen(f"{url}/", timeout=10) as response:
                 interface = response.read().decode("utf-8")
-                assert "给 PDF 加上页码" in interface
+                assert "添加页码" in interface
+                assert "合并 PDF" in interface
                 assert "/static/app.js" in interface
             with urllib.request.urlopen(f"{url}/static/app.js", timeout=10) as response:
                 frontend_script = response.read().decode("utf-8")
                 assert "/api/preview" in frontend_script
                 assert "/api/number-pages" in frontend_script
+                assert "/api/merge" in frontend_script
 
-            info_bytes, info_headers = request_form(url, "/api/info", source.name, source_bytes)
+            merged_download, merge_headers = request_form(
+                url, "/api/merge", ordered_merge_files, file_field="files"
+            )
+            assert merge_headers.get_content_type() == "application/pdf"
+            assert "attachment" in merge_headers.get("Content-Disposition", "")
+            assert_merge_order(merged_download, expected_merge_order)
+            print(f"CLI 与网页下载均为 {len(expected_merge_order)} 页：{' → '.join(expected_merge_order)}")
+
+            info_bytes, info_headers = request_form(url, "/api/info", [source])
             assert "application/json" in info_headers.get("Content-Type", "")
             assert json.loads(info_bytes) == {"pages": 5}
 
@@ -240,13 +276,13 @@ def main() -> None:
                     }
                     preview_fields = {**options, "page": "1"}
                     preview, preview_headers = request_form(
-                        url, "/api/preview", source.name, source_bytes, preview_fields
+                        url, "/api/preview", [source], preview_fields
                     )
                     assert preview_headers.get_content_type() == "image/png"
                     assert preview.startswith(b"\x89PNG\r\n\x1a\n")
 
                     download, download_headers = request_form(
-                        url, "/api/number-pages", source.name, source_bytes, options
+                        url, "/api/number-pages", [source], options
                     )
                     assert download_headers.get_content_type() == "application/pdf"
                     assert_numbered_pdf(
@@ -275,7 +311,7 @@ def main() -> None:
             if process.stdout:
                 process.stdout.close()
 
-    print("PDFQuay number-pages CLI and local web smoke test passed")
+    print("PDFQuay merge, number-pages CLI and local web smoke test passed")
 
 
 if __name__ == "__main__":
