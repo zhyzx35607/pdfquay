@@ -219,7 +219,7 @@ dependencies = [
 requires-dist = [
     { name = "flask", specifier = ">=3.0" },
     { name = "pymupdf", specifier = ">=1.24,<2" },
-    { name = "pypdf", specifier = ">=5,<7" },
+    { name = "pypdf", specifier = ">=4" },
 ]
 
 [[package]]
