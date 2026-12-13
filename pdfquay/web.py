@@ -9,32 +9,42 @@ from flask import Flask, jsonify, render_template, request, send_file
 from werkzeug.exceptions import RequestEntityTooLarge
 from werkzeug.utils import secure_filename
 
+from .duplex_scan import count_pdf_pages, interleave_page_pairs, interleave_pdfs
 from .page_numbers import NumberingOptions, number_pages, preview_page
 from .outline_editor import read_outline, write_outline
 
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
+MAX_REQUEST_BYTES = 2 * MAX_UPLOAD_BYTES + 1024 * 1024
 
 
 def create_app() -> Flask:
     app = Flask(__name__)
-    app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_BYTES
+    app.config["MAX_CONTENT_LENGTH"] = MAX_REQUEST_BYTES
 
     @app.errorhandler(RequestEntityTooLarge)
     def too_large(_error):
-        return jsonify(error="文件超过 50 MiB 上传限制。"), 413
+        return jsonify(error="请求超出上传限制；每个 PDF 文件不得超过 50 MiB。"), 413
 
     @app.get("/")
     def index():
         return render_template("index.html")
 
-    def uploaded_pdf() -> tuple[bytes, str]:
-        uploaded = request.files.get("file")
+    def uploaded_pdf(field: str = "file", side: str = "一个") -> tuple[bytes, str]:
+        uploaded = request.files.get(field)
         if uploaded is None or not uploaded.filename:
-            raise ValueError("请先选择一个 PDF 文件。")
+            raise ValueError(f"请先选择{side} PDF 文件。")
         data = uploaded.stream.read(MAX_UPLOAD_BYTES + 1)
         if len(data) > MAX_UPLOAD_BYTES:
             raise ValueError("文件超过 50 MiB 上传限制。")
         return data, uploaded.filename
+
+    def duplex_uploads() -> tuple[bytes, bytes, bool]:
+        front_data, front_name = uploaded_pdf("fronts", "正面")
+        back_data, _back_name = uploaded_pdf("backs", "背面")
+        reverse_value = request.form.get("reverse_back", "false").lower()
+        if reverse_value not in {"true", "false"}:
+            raise ValueError("背面页序选项无效。")
+        return front_data, back_data, reverse_value == "true"
 
     def options_from_form() -> NumberingOptions:
         try:
@@ -158,5 +168,50 @@ def create_app() -> Flask:
             return jsonify(error=str(error)), 400
         except Exception:
             return jsonify(error="无法导出带书签的 PDF，请检查文件并重试。"), 400
+
+    @app.post("/api/duplex-scan/info")
+    def api_duplex_scan_info():
+        try:
+            front_data, back_data, _reverse_back = duplex_uploads()
+            front_pages = count_pdf_pages(front_data)
+            back_pages = count_pdf_pages(back_data)
+            try:
+                pairs = interleave_page_pairs(front_pages, back_pages)
+                reverse_pairs = interleave_page_pairs(
+                    front_pages, back_pages, reverse_back=True
+                )
+            except ValueError as error:
+                return jsonify(
+                    front_pages=front_pages,
+                    back_pages=back_pages,
+                    pairs=[],
+                    error=str(error),
+                )
+            return jsonify(
+                front_pages=front_pages,
+                back_pages=back_pages,
+                pairs=pairs,
+                reverse_pairs=reverse_pairs,
+            )
+        except ValueError as error:
+            return jsonify(error=str(error)), 400
+        except Exception:
+            return jsonify(error="无法读取正面或背面 PDF，请检查文件是否完整且未加密。"), 400
+
+    @app.post("/api/duplex-scan/download")
+    def api_duplex_scan_download():
+        try:
+            front_data, back_data, reverse_back = duplex_uploads()
+            result = interleave_pdfs(front_data, back_data, reverse_back=reverse_back)
+            return send_file(
+                io.BytesIO(result),
+                mimetype="application/pdf",
+                as_attachment=True,
+                download_name="双面扫描整理.pdf",
+            )
+        except ValueError as error:
+            return jsonify(error=str(error)), 400
+        except Exception:
+            return jsonify(error="无法导出双面扫描整理 PDF，请检查文件并重试。"), 400
 
     return app

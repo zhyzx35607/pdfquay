@@ -13,6 +13,13 @@ const addOutlineRoot = document.querySelector("#add-outline-root");
 const saveOutline = document.querySelector("#save-outline");
 const outlineList = document.querySelector("#outline-list");
 const status = document.querySelector("#status");
+const duplexFronts = document.querySelector("#duplex-fronts");
+const duplexBacks = document.querySelector("#duplex-backs");
+const duplexReverseBack = document.querySelector("#duplex-reverse-back");
+const duplexPreview = document.querySelector("#duplex-preview");
+const duplexDownload = document.querySelector("#duplex-download");
+const duplexCounts = document.querySelector("#duplex-counts");
+const duplexStatus = document.querySelector("#duplex-status");
 
 let sourceFile = null;
 let totalPages = 0;
@@ -22,6 +29,10 @@ let outline = [];
 let previewSequence = 0;
 let previewTimer = null;
 let previewUrl = null;
+let duplexInfo = null;
+let duplexInfoSequence = 0;
+let duplexRevision = 0;
+let duplexDownloading = false;
 
 function updatePager() {
   previous.disabled = !totalPages || pageIndex === 0;
@@ -39,8 +50,8 @@ function formData(includePage = false) {
   return data;
 }
 
-function setEmpty(message, detail = "") {
-  pageWrap.replaceChildren();
+function setEmpty(message, detail = "", container = pageWrap) {
+  container.replaceChildren();
   const empty = document.createElement("div");
   empty.className = "empty-state";
   const icon = document.createElement("span");
@@ -55,13 +66,143 @@ function setEmpty(message, detail = "") {
     note.textContent = detail;
     empty.append(note);
   }
-  pageWrap.append(empty);
+  container.append(empty);
 }
 
 function readError(response, fallback) {
   return response.json().then((body) => {
     throw new Error(body.error || fallback);
   });
+}
+
+function duplexFormData() {
+  const data = new FormData();
+  data.append("fronts", duplexFronts.files[0]);
+  data.append("backs", duplexBacks.files[0]);
+  data.append("reverse_back", String(duplexReverseBack.checked));
+  return data;
+}
+
+function renderDuplexPairs(pairs) {
+  duplexPreview.replaceChildren();
+  const list = document.createElement("ol");
+  list.className = "duplex-pair-list";
+  pairs.slice(0, 6).forEach(([frontPage, backPage], index) => {
+    const item = document.createElement("li");
+    item.className = "duplex-pair";
+    const number = document.createElement("span");
+    number.className = "duplex-pair-number";
+    number.textContent = String(index + 1).padStart(2, "0");
+    const front = document.createElement("span");
+    front.className = "duplex-page front-page";
+    front.textContent = `正面 · 第 ${frontPage} 页`;
+    const arrow = document.createElement("span");
+    arrow.className = "duplex-pair-arrow";
+    arrow.setAttribute("aria-hidden", "true");
+    arrow.textContent = "→";
+    const back = document.createElement("span");
+    back.className = backPage === null ? "duplex-page missing-page" : "duplex-page back-page";
+    back.textContent = backPage === null ? "背面 · 未扫描" : `背面 · 第 ${backPage} 页`;
+    item.append(number, front, arrow, back);
+    list.append(item);
+  });
+  duplexPreview.append(list);
+  if (pairs.length > 6) {
+    const more = document.createElement("p");
+    more.className = "duplex-more";
+    more.textContent = `其余 ${pairs.length - 6} 组也会按相同顺序整理。`;
+    duplexPreview.append(more);
+  }
+}
+
+function setDuplexFileLabel(side, file) {
+  document.querySelector(`[data-duplex-name="${side}"]`).textContent = file ? file.name : `选择${side === "fronts" ? "正面" : "背面"} PDF`;
+  document.querySelector(`[data-duplex-size="${side}"]`).textContent = file
+    ? `${(file.size / 1024 / 1024).toFixed(2)} MiB`
+    : side === "fronts" ? "扫描文件中的正面页" : "扫描文件中的背面页";
+}
+
+async function refreshDuplexInfo() {
+  const sequence = ++duplexInfoSequence;
+  duplexInfo = null;
+  updateDuplexDownload();
+  if (!duplexFronts.files[0] || !duplexBacks.files[0]) {
+    duplexCounts.textContent = "选择两份 PDF 后检查页数与配对关系。";
+    setEmpty("配对关系将在这里显示", "选择正面和背面 PDF 开始", duplexPreview);
+    duplexStatus.textContent = !duplexFronts.files[0] && !duplexBacks.files[0]
+      ? "选择正面和背面 PDF 以开始整理。"
+      : `还需选择${duplexFronts.files[0] ? "背面" : "正面"} PDF。`;
+    return;
+  }
+
+  duplexCounts.textContent = "正在检查页数与配对关系…";
+  duplexStatus.textContent = "正在读取两份 PDF…";
+  setEmpty("正在检查文件", "请稍候", duplexPreview);
+  try {
+    const response = await fetch("/api/duplex-scan/info", { method: "POST", body: duplexFormData() });
+    if (!response.ok) return await readError(response, "无法读取正面或背面 PDF。");
+    const result = await response.json();
+    if (sequence !== duplexInfoSequence) return;
+    if (result.error) {
+      duplexCounts.textContent = `正面 ${result.front_pages} 页 · 背面 ${result.back_pages} 页 · 页数不匹配`;
+      setEmpty("无法配对这些 PDF", result.error, duplexPreview);
+      duplexStatus.textContent = result.error;
+      return;
+    }
+    if (!result.front_pages || !Array.isArray(result.pairs) || !result.pairs.length) {
+      throw new Error("正面和背面 PDF 至少需要包含一页。");
+    }
+    duplexInfo = result;
+    const backSummary = result.back_pages === result.front_pages - 1
+      ? `背面 ${result.back_pages} 页，最后 1 页正面没有对应背面`
+      : `背面 ${result.back_pages} 页`;
+    duplexCounts.textContent = `正面 ${result.front_pages} 页 · ${backSummary} · 输出 ${result.pairs.length + result.back_pages} 页`;
+    updateDuplexDownload();
+    renderDuplexPairs(selectedDuplexPairs());
+    duplexStatus.textContent = "配对完成，可下载整理后的 PDF。";
+  } catch (error) {
+    if (sequence !== duplexInfoSequence) return;
+    duplexCounts.textContent = "无法完成页面配对。";
+    setEmpty("无法配对这些 PDF", error.message, duplexPreview);
+    duplexStatus.textContent = error.message;
+  }
+}
+
+function handleDuplexFileChange(input, side) {
+  const file = input.files[0];
+  duplexRevision += 1;
+  if (file && !(file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf"))) {
+    input.value = "";
+    setDuplexFileLabel(side, null);
+    duplexInfoSequence += 1;
+    duplexInfo = null;
+    duplexCounts.textContent = "请选择有效的 PDF 文件。";
+    setEmpty("无法读取所选文件", "请选择 PDF 文件。", duplexPreview);
+    duplexStatus.textContent = "请选择 PDF 文件。";
+    updateDuplexDownload();
+    return;
+  } else if (file && file.size > 50 * 1024 * 1024) {
+    input.value = "";
+    setDuplexFileLabel(side, null);
+    duplexInfoSequence += 1;
+    duplexInfo = null;
+    duplexCounts.textContent = "文件超过 50 MiB 上传限制。";
+    setEmpty("文件过大", "每个 PDF 文件不得超过 50 MiB。", duplexPreview);
+    duplexStatus.textContent = "文件超过 50 MiB 上传限制。";
+    updateDuplexDownload();
+    return;
+  } else {
+    setDuplexFileLabel(side, file);
+  }
+  refreshDuplexInfo();
+}
+
+function selectedDuplexPairs() {
+  return duplexInfo[duplexReverseBack.checked ? "reverse_pairs" : "pairs"];
+}
+
+function updateDuplexDownload() {
+  duplexDownload.disabled = !duplexInfo || duplexDownloading;
 }
 
 function normalizeOutline(items) {
@@ -242,6 +383,7 @@ function renderOutline() {
 
 function setTool(tool) {
   activeTool = tool;
+  document.body.classList.toggle("duplex-mode", tool === "duplex");
   document.querySelectorAll(".tool-tab").forEach((button) => {
     const active = button.dataset.tool === tool;
     button.classList.toggle("active", active);
@@ -250,8 +392,11 @@ function setTool(tool) {
   document.querySelectorAll("[data-tool-panel]").forEach((panel) => {
     panel.hidden = panel.dataset.toolPanel !== tool;
   });
+  document.querySelectorAll("[data-standard-tools]").forEach((element) => {
+    element.hidden = tool === "duplex";
+  });
   previewTitle.textContent = tool === "outline" ? "检查章节目标页" : "检查页码位置";
-  if (sourceFile) renderPreview();
+  if (sourceFile && tool !== "duplex") renderPreview();
 }
 
 function siblingCollection(path) {
@@ -273,6 +418,13 @@ uploadArea.addEventListener("drop", (event) => {
 
 document.querySelectorAll(".tool-tab").forEach((button) => {
   button.addEventListener("click", () => setTool(button.dataset.tool));
+});
+
+duplexFronts.addEventListener("change", () => handleDuplexFileChange(duplexFronts, "fronts"));
+duplexBacks.addEventListener("change", () => handleDuplexFileChange(duplexBacks, "backs"));
+duplexReverseBack.addEventListener("change", () => {
+  duplexRevision += 1;
+  if (duplexInfo) renderDuplexPairs(selectedDuplexPairs());
 });
 
 document.querySelectorAll('input[name="position"], input[name="format"]').forEach((input) => {
@@ -422,5 +574,33 @@ saveOutline.addEventListener("click", async () => {
     status.textContent = error.message;
   } finally {
     saveOutline.disabled = false;
+  }
+});
+
+duplexDownload.addEventListener("click", async () => {
+  if (!duplexInfo || duplexDownload.disabled) return;
+  const revision = duplexRevision;
+  duplexDownloading = true;
+  updateDuplexDownload();
+  duplexStatus.textContent = "正在生成整理后的 PDF…";
+  try {
+    const response = await fetch("/api/duplex-scan/download", { method: "POST", body: duplexFormData() });
+    if (!response.ok) return await readError(response, "PDF 导出失败。");
+    const pdf = await response.blob();
+    if (revision !== duplexRevision) return;
+    const url = URL.createObjectURL(pdf);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "双面扫描整理.pdf";
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    duplexStatus.textContent = "已下载整理后的 PDF，原始文件保持不变。";
+  } catch (error) {
+    if (revision === duplexRevision) duplexStatus.textContent = error.message;
+  } finally {
+    duplexDownloading = false;
+    if (revision === duplexRevision) updateDuplexDownload();
   }
 });

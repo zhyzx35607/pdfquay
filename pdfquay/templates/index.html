@@ -4,7 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f5f7fa">
-  <title>PDF 页码与章节书签 · pdfquay</title>
+  <link rel="icon" href="data:,">
+  <title>PDF 页码、章节书签与双面扫描整理 · pdfquay</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
 </head>
 <body>
@@ -17,15 +18,16 @@
     <section class="intro">
       <p class="eyebrow">PDF 工具 <span>/</span> 页面整理</p>
       <h1>整理 PDF 页面与章节</h1>
-      <p class="lede">添加页码，或为长 PDF 创建可点击的章节书签。文件只在本机处理。</p>
+      <p class="lede">添加页码、创建章节书签，或将分两次扫描的正反面还原为一份 PDF。</p>
     </section>
 
     <nav class="tool-tabs" aria-label="PDF 工具">
       <button class="tool-tab active" type="button" data-tool="numbers" aria-pressed="true">添加页码</button>
       <button class="tool-tab" type="button" data-tool="outline" aria-pressed="false">章节书签</button>
+      <button class="tool-tab" type="button" data-tool="duplex" aria-pressed="false">双面扫描整理</button>
     </nav>
 
-    <section class="upload-panel panel" aria-label="选择 PDF 文件">
+    <section class="upload-panel panel" data-standard-tools aria-label="选择 PDF 文件">
       <div class="section-title"><span class="step">01</span><div><h2>选择文件</h2><p>支持不超过 50 MiB 的 PDF</p></div></div>
       <label class="upload" id="upload-area" for="file-input">
         <input id="file-input" type="file" accept="application/pdf,.pdf">
@@ -35,7 +37,7 @@
       </label>
     </section>
 
-    <section class="workspace" aria-label="PDF 工具和页面预览">
+    <section class="workspace" data-standard-tools aria-label="PDF 工具和页面预览">
       <div class="settings panel tool-panel" data-tool-panel="numbers">
         <div class="section-title options-heading"><span class="step">02</span><div><h2>设置页码</h2><p>修改选项后，预览会自动更新</p></div></div>
 
@@ -86,7 +88,35 @@
         <p class="preview-foot">预览采用所选页面的实际尺寸与方向</p>
       </div>
     </section>
-    <p id="status" class="status" aria-live="polite">选择文件后即可预览。</p>
+    <section class="duplex-panel" data-tool-panel="duplex" aria-label="双面扫描整理" hidden>
+      <div class="duplex-settings panel">
+        <div class="section-title"><span class="step">01</span><div><h2>选择正面与背面 PDF</h2><p>每个文件最多 50 MiB；正面页可比背面多一页</p></div></div>
+        <label class="duplex-file" for="duplex-fronts">
+          <input id="duplex-fronts" type="file" accept="application/pdf,.pdf">
+          <span class="duplex-file-side">正面</span>
+          <span class="duplex-file-copy"><strong data-duplex-name="fronts">选择正面 PDF</strong><small data-duplex-size="fronts">扫描文件中的正面页</small></span>
+          <span class="browse">浏览文件</span>
+        </label>
+        <label class="duplex-file" for="duplex-backs">
+          <input id="duplex-backs" type="file" accept="application/pdf,.pdf">
+          <span class="duplex-file-side">背面</span>
+          <span class="duplex-file-copy"><strong data-duplex-name="backs">选择背面 PDF</strong><small data-duplex-size="backs">扫描文件中的背面页</small></span>
+          <span class="browse">浏览文件</span>
+        </label>
+        <label class="duplex-reverse"><input id="duplex-reverse-back" type="checkbox"><span><strong>反转背面页顺序</strong><small>背面扫描顺序为 6、4、2 时勾选；为 2、4、6 时留空。</small></span></label>
+        <div id="duplex-counts" class="duplex-counts" aria-live="polite">选择两份 PDF 后检查页数与配对关系。</div>
+        <button id="duplex-download" class="download" type="button" disabled><span aria-hidden="true">↓</span> 下载整理后的 PDF</button>
+      </div>
+      <div class="duplex-preview panel">
+        <div class="preview-head"><div><span class="preview-kicker">页面配对预览</span><h2>正面与背面顺序</h2></div><span class="page-count">最多显示前 6 组</span></div>
+        <div id="duplex-preview" class="duplex-pairs" aria-live="polite">
+          <div class="empty-state"><span class="empty-icon" aria-hidden="true">▤</span><strong>配对关系将在这里显示</strong><span>选择正面和背面 PDF 开始</span></div>
+        </div>
+        <p class="preview-foot">页码指各自扫描文件中的位置。每组先放正面，再放背面。</p>
+      </div>
+      <p id="duplex-status" class="status" aria-live="polite">选择正面和背面 PDF 以开始整理。</p>
+    </section>
+    <p id="status" class="status" data-standard-tools aria-live="polite">选择文件后即可预览。</p>
     <footer>pdfquay <span>·</span> 在本机处理，文件不会上传至云端</footer>
   </main>
   <script src="{{ url_for('static', filename='app.js') }}" defer></script>
