@@ -89,12 +89,15 @@ def preview_page(
     options: NumberingOptions | None = None,
     page_index: int = 0,
     max_width: int = 1000,
+    *,
+    original: bool = False,
 ) -> bytes:
-    """渲染已编号结果中的指定页面，返回 PNG；页索引从 0 开始。"""
+    """渲染原文或已编号结果中的指定页面，返回 PNG；页索引从 0 开始。"""
     if type(max_width) is not int or max_width < 1:
         raise ValueError("预览宽度必须是正整数。")
-    numbered_pdf = number_pages(pdf_bytes, options)
-    with _open_pdf(numbered_pdf) as document:
+    if not original:
+        pdf_bytes = number_pages(pdf_bytes, options)
+    with _open_pdf(pdf_bytes) as document:
         if type(page_index) is not int or not 0 <= page_index < document.page_count:
             raise ValueError("预览页超出 PDF 页面范围。")
         page = document[page_index]

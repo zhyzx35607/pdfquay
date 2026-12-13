@@ -46,6 +46,23 @@ def create_pdf(path: Path) -> None:
         document.save(path)
 
 
+def create_extract_pdf(path: Path) -> None:
+    with pymupdf.open() as document:
+        for number in range(1, 5):
+            page = document.new_page(width=500 + number, height=700 + number)
+            page.insert_text((72, 72), f"EXTRACT-PAGE-{number}")
+        document.save(path)
+
+
+def assert_extracted_pdf(contents: bytes, expected_numbers: list[int]) -> None:
+    with pymupdf.open(stream=contents, filetype="pdf") as document:
+        assert document.page_count == len(expected_numbers)
+        for page, number in zip(document, expected_numbers, strict=True):
+            assert f"EXTRACT-PAGE-{number}" in page.get_text()
+            assert page.rect.width == 500 + number
+            assert page.rect.height == 700 + number
+
+
 def run_cli(*arguments: str, env: dict[str, str]) -> None:
     result = subprocess.run(
         [*CLI, *arguments],
@@ -87,6 +104,7 @@ def request_form(
     filename: str,
     contents: bytes,
     fields: dict[str, str] | None = None,
+    expected_status: int = 200,
 ) -> tuple[bytes, object]:
     boundary = "pdfquay-number-pages-smoke-boundary"
     chunks = [
@@ -116,9 +134,15 @@ def request_form(
     )
     try:
         with urllib.request.urlopen(request, timeout=15) as response:
+            if response.status != expected_status:
+                raise AssertionError(
+                    f"{endpoint} returned HTTP {response.status}, expected {expected_status}"
+                )
             return response.read(), response.headers
     except urllib.error.HTTPError as error:
         detail = error.read().decode(errors="replace")
+        if error.code == expected_status:
+            return detail.encode(), error.headers
         raise AssertionError(f"{endpoint} returned HTTP {error.code}: {detail}") from error
 
 
@@ -176,6 +200,21 @@ def main() -> None:
         root = Path(temporary)
         source = root / "source.pdf"
         create_pdf(source)
+        extract_source = root / "four-page-source.pdf"
+        create_extract_pdf(extract_source)
+        extract_source_bytes = extract_source.read_bytes()
+        cli_extract = root / "cli-extract.pdf"
+        run_cli(
+            "extract",
+            str(extract_source),
+            "--pages",
+            "1,3-4",
+            "--output",
+            str(cli_extract),
+            env=os.environ.copy(),
+        )
+        assert_extracted_pdf(cli_extract.read_bytes(), [1, 3, 4])
+        assert extract_source.read_bytes() == extract_source_bytes
         source_bytes = source.read_bytes()
         source_hash = hashlib.sha256(source_bytes).digest()
         temporary_root = root / "server-temp"
@@ -221,14 +260,110 @@ def main() -> None:
                 interface = response.read().decode("utf-8")
                 assert "给 PDF 加上页码" in interface
                 assert "/static/app.js" in interface
+                assert 'id="page-selection"' in interface
+                assert 'id="selection-list"' in interface
+                assert 'id="extract-download"' in interface
             with urllib.request.urlopen(f"{url}/static/app.js", timeout=10) as response:
                 frontend_script = response.read().decode("utf-8")
                 assert "/api/preview" in frontend_script
                 assert "/api/number-pages" in frontend_script
+                assert 'data.append("pages", pageSpec)' in frontend_script
 
             info_bytes, info_headers = request_form(url, "/api/info", source.name, source_bytes)
             assert "application/json" in info_headers.get("Content-Type", "")
             assert json.loads(info_bytes) == {"pages": 5}
+
+            extracted, extracted_headers = request_form(
+                url,
+                "/api/extract",
+                extract_source.name,
+                extract_source_bytes,
+                {"pages": "1,3-4"},
+            )
+            assert extracted_headers.get_content_type() == "application/pdf"
+            assert extracted_headers.get("X-Page-Count") == "3"
+            assert_extracted_pdf(extracted, [1, 3, 4])
+
+            duplicated, duplicate_headers = request_form(
+                url,
+                "/api/extract",
+                extract_source.name,
+                extract_source_bytes,
+                {"pages": "4,1-2,1"},
+            )
+            assert duplicate_headers.get("X-Page-Count") == "4"
+            assert_extracted_pdf(duplicated, [4, 1, 2, 1])
+
+            bounds_error, bounds_headers = request_form(
+                url,
+                "/api/extract",
+                extract_source.name,
+                extract_source_bytes,
+                {"pages": "5"},
+                expected_status=400,
+            )
+            assert bounds_headers.get_content_type() == "application/json"
+            assert "超出 PDF 的总页数 4" in json.loads(bounds_error)["error"]
+
+            ui_extract = root / "web-ui-extract.pdf"
+            result = subprocess.run(
+                [
+                    "node",
+                    str(ROOT / "tests" / "web_ui_extract_smoke.mjs"),
+                    url,
+                    str(extract_source),
+                    str(ui_extract),
+                ],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                timeout=30,
+                check=False,
+            )
+            if result.returncode:
+                raise AssertionError(f"Web UI extract smoke failed:\n{result.stdout}\n{result.stderr}")
+            assert_extracted_pdf(ui_extract.read_bytes(), [1, 4, 3])
+
+            selected_pages = "3,1,3-4"
+            extracted, extracted_headers = request_form(
+                url, "/api/extract", source.name, source_bytes, {"pages": selected_pages}
+            )
+            assert extracted_headers.get_content_type() == "application/pdf"
+            assert extracted_headers.get("X-Page-Count") == "4"
+            expected_markers = ["BODY-PAGE-3", "BODY-PAGE-1", "BODY-PAGE-3", "BODY-PAGE-4"]
+            with pymupdf.open(stream=extracted, filetype="pdf") as selected_document:
+                assert selected_document.page_count == len(expected_markers)
+                for page, marker in zip(selected_document, expected_markers, strict=True):
+                    assert marker in page.get_text()
+
+            for invalid_pages in ("6", "4-2"):
+                error_body, error_headers = request_form(
+                    url,
+                    "/api/extract",
+                    source.name,
+                    source_bytes,
+                    {"pages": invalid_pages},
+                    expected_status=400,
+                )
+                assert error_headers.get_content_type() == "application/json"
+                assert json.loads(error_body).get("error")
+
+            original_preview, original_preview_headers = request_form(
+                url,
+                "/api/preview",
+                source.name,
+                source_bytes,
+                {"page": "2", "original": "1"},
+            )
+            assert original_preview_headers.get_content_type() == "image/png"
+            assert original_preview.startswith(b"\x89PNG\r\n\x1a\n")
+            with pymupdf.open(stream=source_bytes, filetype="pdf") as original_document:
+                page = original_document[2]
+                scale = 1200 / page.rect.width
+                expected_original_preview = page.get_pixmap(
+                    matrix=pymupdf.Matrix(scale, scale), alpha=False
+                ).tobytes("png")
+            assert original_preview == expected_original_preview
 
             for position in POSITIONS:
                 for number_format in FORMATS:
@@ -275,7 +410,7 @@ def main() -> None:
             if process.stdout:
                 process.stdout.close()
 
-    print("PDFQuay number-pages CLI and local web smoke test passed")
+    print("PDFQuay number-pages, page-extract CLI and web smoke tests passed")
 
 
 if __name__ == "__main__":

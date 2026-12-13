@@ -9,8 +9,9 @@ from flask import Flask, jsonify, render_template, request, send_file
 from werkzeug.exceptions import RequestEntityTooLarge
 from werkzeug.utils import secure_filename
 
-from .page_numbers import NumberingOptions, number_pages, preview_page
 from .outline_editor import read_outline, write_outline
+from .page_extract import extract_pages
+from .page_numbers import NumberingOptions, number_pages, preview_page
 
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 
@@ -35,6 +36,17 @@ def create_app() -> Flask:
         if len(data) > MAX_UPLOAD_BYTES:
             raise ValueError("文件超过 50 MiB 上传限制。")
         return data, uploaded.filename
+
+    def pdf_download(result: bytes, original_name: str, prefix: str):
+        safe_name = secure_filename(Path(original_name).name) or "文档.pdf"
+        if not safe_name.lower().endswith(".pdf"):
+            safe_name += ".pdf"
+        return send_file(
+            io.BytesIO(result),
+            mimetype="application/pdf",
+            as_attachment=True,
+            download_name=f"{prefix}_{safe_name}",
+        )
 
     def options_from_form() -> NumberingOptions:
         try:
@@ -95,32 +107,40 @@ def create_app() -> Flask:
     def api_preview():
         try:
             data, _name = uploaded_pdf()
-            options = options_from_form()
+            original = request.form.get("original") == "1"
+            options = None if original else options_from_form()
             try:
                 page_index = int(request.form.get("page", "0"))
             except ValueError as error:
                 raise ValueError("预览页码无效。") from error
-            png = preview_page(data, options, page_index=page_index, max_width=1200)
+            png = preview_page(data, options, page_index=page_index, max_width=1200, original=original)
             return app.response_class(png, mimetype="image/png")
         except ValueError as error:
             return jsonify(error=str(error)), 400
         except Exception:
             return jsonify(error="无法生成预览，请检查 PDF 文件。"), 400
 
+    @app.post("/api/extract")
+    def api_extract():
+        try:
+            data, original_name = uploaded_pdf()
+            result, count = extract_pages(data, request.form.get("pages", ""))
+            response = pdf_download(result, original_name, "已提取")
+            response.headers["X-Page-Count"] = str(count)
+            return response
+        except ValueError as error:
+            return jsonify(error=str(error)), 400
+        except RequestEntityTooLarge:
+            raise
+        except Exception:
+            return jsonify(error="无法提取页面，请检查 PDF 文件并重试。"), 400
+
     @app.post("/api/number-pages")
     def api_number_pages():
         try:
             data, original_name = uploaded_pdf()
             result = number_pages(data, options_from_form())
-            safe_name = secure_filename(Path(original_name).name) or "文档.pdf"
-            if not safe_name.lower().endswith(".pdf"):
-                safe_name += ".pdf"
-            return send_file(
-                io.BytesIO(result),
-                mimetype="application/pdf",
-                as_attachment=True,
-                download_name=f"已编号_{safe_name}",
-            )
+            return pdf_download(result, original_name, "已编号")
         except ValueError as error:
             return jsonify(error=str(error)), 400
         except Exception:
@@ -145,15 +165,7 @@ def create_app() -> Flask:
             except (TypeError, json.JSONDecodeError) as error:
                 raise ValueError("书签目录格式无效。") from error
             result = write_outline(data, outline_entries(tree))
-            safe_name = secure_filename(Path(original_name).name) or "文档.pdf"
-            if not safe_name.lower().endswith(".pdf"):
-                safe_name += ".pdf"
-            return send_file(
-                io.BytesIO(result),
-                mimetype="application/pdf",
-                as_attachment=True,
-                download_name=f"已添加书签_{safe_name}",
-            )
+            return pdf_download(result, original_name, "已添加书签")
         except ValueError as error:
             return jsonify(error=str(error)), 400
         except Exception:

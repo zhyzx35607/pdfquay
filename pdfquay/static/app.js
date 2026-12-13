@@ -12,6 +12,11 @@ const download = document.querySelector("#download");
 const addOutlineRoot = document.querySelector("#add-outline-root");
 const saveOutline = document.querySelector("#save-outline");
 const outlineList = document.querySelector("#outline-list");
+const pageSelection = document.querySelector("#page-selection");
+const selectionError = document.querySelector("#selection-error");
+const selectionCount = document.querySelector("#selection-count");
+const selectionList = document.querySelector("#selection-list");
+const extractDownload = document.querySelector("#extract-download");
 const status = document.querySelector("#status");
 
 let sourceFile = null;
@@ -19,11 +24,21 @@ let totalPages = 0;
 let pageIndex = 0;
 let activeTool = "numbers";
 let outline = [];
+let selectedPages = [];
+let extractionPosition = 0;
+let extracting = false;
 let previewSequence = 0;
+let fileSequence = 0;
+let extractSequence = 0;
 let previewTimer = null;
 let previewUrl = null;
 
 function updatePager() {
+  if (activeTool === "extract") {
+    previous.disabled = extractionPosition <= 0;
+    next.disabled = !selectedPages.length || extractionPosition + 1 >= selectedPages.length;
+    return;
+  }
   previous.disabled = !totalPages || pageIndex === 0;
   next.disabled = !totalPages || pageIndex + 1 >= totalPages;
 }
@@ -76,15 +91,13 @@ function normalizeOutline(items) {
   }));
 }
 
-async function loadOutline() {
+async function loadOutline(file) {
   const data = new FormData();
-  data.append("file", sourceFile);
+  data.append("file", file);
   const response = await fetch("/api/outline", { method: "POST", body: data });
   if (!response.ok) return readError(response, "无法读取 PDF 书签。");
   const result = await response.json();
-  outline = normalizeOutline(result.outline);
-  renderOutline();
-  return outline.length;
+  return normalizeOutline(result.outline);
 }
 
 async function loadFile(file) {
@@ -97,6 +110,8 @@ async function loadFile(file) {
     status.textContent = "文件超过 50 MiB 上传限制。";
     return;
   }
+  const sequence = ++fileSequence;
+  extractSequence += 1;
   clearTimeout(previewTimer);
   previewSequence += 1;
   if (previewUrl) {
@@ -104,54 +119,86 @@ async function loadFile(file) {
     previewUrl = null;
   }
   sourceFile = file;
-  outline = [];
   totalPages = 0;
   pageIndex = 0;
+  selectedPages = [];
+  extractionPosition = 0;
+  extracting = false;
+  pageSelection.value = "";
+  pageSelection.disabled = true;
+  pageSelection.removeAttribute("aria-invalid");
+  selectionError.textContent = "";
+  renderSelection();
+  outline = [];
   fileLabel.textContent = file.name;
   fileSubtitle.textContent = (file.size / 1024 / 1024).toFixed(2) + " MiB";
   pageCount.textContent = "读取中";
+  pageLabel.textContent = "—";
   download.disabled = true;
-  addOutlineRoot.disabled = true;
-  saveOutline.disabled = true;
   renderOutline();
-  updatePager();
   setEmpty("正在读取 PDF", "请稍候");
   status.textContent = "正在读取页面信息…";
   try {
-    const response = await fetch("/api/info", { method: "POST", body: formData() });
+    const data = new FormData();
+    data.append("file", file);
+    const response = await fetch("/api/info", { method: "POST", body: data });
     if (!response.ok) return await readError(response, "无法读取这个 PDF。");
     const result = await response.json();
+    if (sequence !== fileSequence) return;
     totalPages = result.pages;
     if (!totalPages) throw new Error("该 PDF 没有页面。");
+    pageSelection.disabled = false;
     pageCount.textContent = totalPages + " 页";
     pageLabel.textContent = "第 1 页，共 " + totalPages + " 页";
     download.disabled = false;
-    addOutlineRoot.disabled = false;
-    saveOutline.disabled = false;
-    updatePager();
     status.textContent = "PDF 已就绪，正在生成预览…";
     renderPreview();
-    const existing = await loadOutline();
-    status.textContent = existing
-      ? "已读取 " + existing + " 个一级书签，可直接编辑。"
-      : "PDF 已就绪，可添加章节书签。";
   } catch (error) {
-    totalPages = 0;
+    if (sequence !== fileSequence) return;
     pageCount.textContent = "无法读取";
-    addOutlineRoot.disabled = true;
-    saveOutline.disabled = true;
     setEmpty("无法读取这个 PDF", "请检查文件是否完整且未加密");
     status.textContent = error.message;
+    return;
+  }
+  try {
+    const existing = await loadOutline(file);
+    if (sequence !== fileSequence) return;
+    outline = existing;
+    renderOutline();
+    if (activeTool === "outline") {
+      status.textContent = outline.length
+        ? "已读取 " + outline.length + " 个一级书签，可直接编辑。"
+        : "PDF 已就绪，可添加章节书签。";
+    }
+  } catch (error) {
+    if (sequence !== fileSequence) return;
+    outlineList.textContent = error.message;
   }
 }
 
 async function renderPreview() {
   if (!sourceFile || !totalPages) return;
-  updatePager();
+  clearTimeout(previewTimer);
   const sequence = ++previewSequence;
-  if (previewUrl) URL.revokeObjectURL(previewUrl);
+  if (previewUrl) {
+    URL.revokeObjectURL(previewUrl);
+    previewUrl = null;
+  }
+  updatePager();
+  if (activeTool === "extract" && !selectedPages.length) {
+    pageLabel.textContent = "—";
+    setEmpty("选择要提取的页面", "输入页码范围后即可预览");
+    status.textContent = selectionError.textContent || "请输入要提取的页码。";
+    return;
+  }
   setEmpty("正在生成预览", "第 " + (pageIndex + 1) + " 页");
-  const data = formData(true);
+  const data = activeTool === "extract" ? new FormData() : formData(true);
+  if (activeTool === "extract") {
+    data.append("file", sourceFile);
+    data.append("page", String(pageIndex));
+    data.append("original", "1");
+    status.textContent = `已选择 ${selectedPages.length} 页，顺序和重复页均会保留。`;
+  }
   try {
     const response = await fetch("/api/preview", { method: "POST", body: data });
     if (!response.ok) return await readError(response, "预览生成失败。");
@@ -163,10 +210,12 @@ async function renderPreview() {
     previewImage.alt = "第 " + (pageIndex + 1) + " 页预览";
     previewImage.src = previewUrl;
     pageWrap.replaceChildren(previewImage);
-    pageLabel.textContent = "第 " + (pageIndex + 1) + " 页，共 " + totalPages + " 页";
+    pageLabel.textContent = activeTool === "extract"
+      ? `提取顺序第 ${extractionPosition + 1} 项（原第 ${pageIndex + 1} 页）`
+      : "第 " + (pageIndex + 1) + " 页，共 " + totalPages + " 页";
     if (activeTool === "outline") {
       status.textContent = "已定位到第 " + (pageIndex + 1) + " 页，可将书签指向此页。";
-    } else {
+    } else if (activeTool === "numbers") {
       status.textContent = pageIndex < Number(document.querySelector("#skip").value)
         ? "当前显示的是跳过页，此页不会添加页码。"
         : "预览已更新，可继续调整或下载。";
@@ -188,6 +237,102 @@ function schedulePreview() {
   }
   clearTimeout(previewTimer);
   previewTimer = setTimeout(renderPreview, 180);
+}
+
+function parseSelection(spec) {
+  if (!spec.trim()) return { pages: [], error: "请输入要提取的页码。" };
+  const pages = [];
+  for (const rawPart of spec.split(",")) {
+    const part = rawPart.trim();
+    if (!part) return { pages: [], error: "逗号之间或末尾不能留空。" };
+    const match = /^(\d+)(?:\s*-\s*(\d+))?$/.exec(part);
+    if (!match) return { pages: [], error: `“${part}”格式无效，请使用 1 或 2-4。` };
+    const first = Number(match[1]);
+    const last = Number(match[2] || match[1]);
+    if (first < 1 || last < 1) return { pages: [], error: "页码必须从 1 开始。" };
+    if (first > last) return { pages: [], error: `页码范围“${part}”不能倒序。` };
+    if (last > totalPages) return { pages: [], error: `页码 ${last} 超出 PDF 总页数 ${totalPages}。` };
+    for (let page = first; page <= last; page += 1) pages.push(page - 1);
+  }
+  return { pages, error: "" };
+}
+
+function selectedPageSpec() {
+  return selectedPages.map((page) => page + 1).join(",");
+}
+
+function updateExtractDownload() {
+  extractDownload.disabled = extracting || !sourceFile || !totalPages || !selectedPages.length;
+}
+
+function renderSelection() {
+  selectionCount.textContent = selectedPages.length
+    ? `已选择 ${selectedPages.length} 页`
+    : "尚未选择页面";
+  updateExtractDownload();
+  if (!selectedPages.length) {
+    selectionList.innerHTML = '<li class="selection-empty">输入页码范围以生成页面列表。</li>';
+    return;
+  }
+  const entries = document.createDocumentFragment();
+  selectedPages.forEach((page, index) => {
+    const entry = document.createElement("li");
+    entry.className = "selection-entry";
+    const preview = document.createElement("button");
+    preview.className = "selection-preview";
+    preview.type = "button";
+    preview.dataset.action = "preview";
+    preview.dataset.position = String(index);
+    preview.setAttribute("aria-label", `预览提取顺序第 ${index + 1} 项，原 PDF 第 ${page + 1} 页`);
+    const order = document.createElement("span");
+    order.className = "selection-order";
+    order.textContent = String(index + 1);
+    const label = document.createElement("span");
+    label.className = "selection-page";
+    label.textContent = `原 PDF 第 ${page + 1} 页`;
+    preview.append(order, label);
+    const actions = document.createElement("div");
+    actions.className = "selection-actions";
+    for (const [action, icon, title, disabled] of [
+      ["up", "↑", "上移", index === 0],
+      ["down", "↓", "下移", index === selectedPages.length - 1],
+      ["remove", "×", "移除", false],
+    ]) {
+      const button = document.createElement("button");
+      button.className = "selection-control";
+      button.type = "button";
+      button.dataset.action = action;
+      button.dataset.position = String(index);
+      button.setAttribute("aria-label", `${title}第 ${index + 1} 项，原 PDF 第 ${page + 1} 页`);
+      button.title = title;
+      button.textContent = icon;
+      button.disabled = disabled || extracting;
+      actions.append(button);
+    }
+    entry.append(preview, actions);
+    entries.append(entry);
+  });
+  selectionList.replaceChildren(entries);
+}
+
+function previewSelection(position) {
+  selectionList.children[extractionPosition]?.classList.remove("current");
+  extractionPosition = position;
+  selectionList.children[position]?.classList.add("current");
+  pageIndex = selectedPages[position] ?? 0;
+  renderPreview();
+}
+
+function updateSelection() {
+  const parsed = parseSelection(pageSelection.value);
+  if (parsed.error === selectionError.textContent && parsed.pages.length === selectedPages.length &&
+      parsed.pages.every((page, index) => page === selectedPages[index])) return;
+  selectedPages = parsed.pages;
+  selectionError.textContent = parsed.error;
+  pageSelection.setAttribute("aria-invalid", String(Boolean(parsed.error)));
+  renderSelection();
+  selectionList.scrollTop = 0;
+  previewSelection(0);
 }
 
 function escapeHtml(value) {
@@ -250,7 +395,14 @@ function setTool(tool) {
   document.querySelectorAll("[data-tool-panel]").forEach((panel) => {
     panel.hidden = panel.dataset.toolPanel !== tool;
   });
-  previewTitle.textContent = tool === "outline" ? "检查章节目标页" : "检查页码位置";
+  if (tool === "extract") {
+    extractionPosition = Math.min(extractionPosition, Math.max(0, selectedPages.length - 1));
+    pageIndex = selectedPages[extractionPosition] ?? 0;
+    previewTitle.textContent = "检查提取页面";
+  } else {
+    previewTitle.textContent = tool === "outline" ? "检查章节目标页" : "检查页码位置";
+  }
+  updatePager();
   if (sourceFile) renderPreview();
 }
 
@@ -281,7 +433,41 @@ document.querySelectorAll('input[name="position"], input[name="format"]').forEac
 document.querySelectorAll("#start, #skip").forEach((input) => {
   input.addEventListener("input", schedulePreview);
 });
+pageSelection.addEventListener("input", updateSelection);
+pageSelection.addEventListener("change", updateSelection);
+selectionList.addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-action]");
+  if (!button || button.disabled || extracting) return;
+  const position = Number(button.dataset.position);
+  if (!Number.isInteger(position) || position < 0 || position >= selectedPages.length) return;
+  const { action } = button.dataset;
+  if (action === "preview") {
+    previewSelection(position);
+    return;
+  }
+  if (action === "up" || action === "down") {
+    const target = position + (action === "up" ? -1 : 1);
+    if (target < 0 || target >= selectedPages.length) return;
+    [selectedPages[position], selectedPages[target]] = [selectedPages[target], selectedPages[position]];
+    if (extractionPosition === position) extractionPosition = target;
+    else if (extractionPosition === target) extractionPosition = position;
+  } else if (action === "remove") {
+    selectedPages.splice(position, 1);
+    if (position < extractionPosition) extractionPosition -= 1;
+    else if (position === extractionPosition) extractionPosition = Math.min(position, selectedPages.length - 1);
+    if (extractionPosition < 0) extractionPosition = 0;
+  } else {
+    return;
+  }
+  pageSelection.value = selectedPageSpec();
+  renderSelection();
+  previewSelection(extractionPosition);
+});
 previous.addEventListener("click", () => {
+  if (activeTool === "extract") {
+    if (extractionPosition > 0) previewSelection(extractionPosition - 1);
+    return;
+  }
   if (pageIndex > 0) {
     pageIndex -= 1;
     updatePager();
@@ -289,6 +475,10 @@ previous.addEventListener("click", () => {
   }
 });
 next.addEventListener("click", () => {
+  if (activeTool === "extract") {
+    if (extractionPosition + 1 < selectedPages.length) previewSelection(extractionPosition + 1);
+    return;
+  }
   if (pageIndex + 1 < totalPages) {
     pageIndex += 1;
     updatePager();
@@ -387,6 +577,45 @@ download.addEventListener("click", async () => {
     status.textContent = error.message;
   } finally {
     download.disabled = false;
+  }
+});
+
+extractDownload.addEventListener("click", async () => {
+  if (!sourceFile || !totalPages || !selectedPages.length || extracting) return;
+  const file = sourceFile;
+  const fileToken = fileSequence;
+  const requestToken = ++extractSequence;
+  const pageSpec = selectedPageSpec();
+  extracting = true;
+  pageSelection.disabled = true;
+  renderSelection();
+  status.textContent = "正在提取页面并生成 PDF…";
+  try {
+    const data = new FormData();
+    data.append("file", file);
+    data.append("pages", pageSpec);
+    const response = await fetch("/api/extract", { method: "POST", body: data });
+    if (!response.ok) return await readError(response, "PDF 页面提取失败。");
+    const pdf = await response.blob();
+    if (fileToken !== fileSequence || requestToken !== extractSequence) return;
+    const pageCount = response.headers.get("X-Page-Count") || String(selectedPages.length);
+    const url = URL.createObjectURL(pdf);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "已提取_" + file.name;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    status.textContent = `已下载提取后的 PDF，共 ${pageCount} 页，原文件保持不变。`;
+  } catch (error) {
+    if (fileToken === fileSequence && requestToken === extractSequence) status.textContent = error.message;
+  } finally {
+    if (requestToken === extractSequence) {
+      extracting = false;
+      pageSelection.disabled = !sourceFile || !totalPages;
+      renderSelection();
+    }
   }
 });
 

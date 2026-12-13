@@ -7,6 +7,7 @@ import re
 import tempfile
 from collections.abc import Iterable, Sequence
 from contextlib import ExitStack
+from io import BytesIO
 from pathlib import Path
 
 from pypdf import PdfReader, PdfWriter
@@ -79,13 +80,10 @@ def extract_pages(
     destination = Path(output)
     _ensure_output_is_not_input(destination, [source_path])
 
-    writer = PdfWriter()
     with ExitStack() as stack:
         reader = _open_pdf(stack, source_path)
         indexes = _validate_indexes(pages, len(reader.pages))
-        for index in indexes:
-            writer.add_page(reader.pages[index])
-        _write_pdf(writer, destination)
+        _write_pdf(_copy_pages(reader, indexes), destination)
     return destination
 
 
@@ -112,10 +110,7 @@ def split_pdf(
             page_count = len(reader.pages)
             for result, page_indexes in zip(results, ranges, strict=True):
                 indexes = _validate_indexes(page_indexes, page_count)
-                writer = PdfWriter()
-                for index in indexes:
-                    writer.add_page(reader.pages[index])
-                _write_pdf(writer, result)
+                _write_pdf(_copy_pages(reader, indexes), result)
                 written.append(result)
     except Exception:
         for result in written:
@@ -180,19 +175,22 @@ def create_demo_pdf(output: str | Path) -> Path:
     return destination
 
 
-def _open_pdf(stack: ExitStack, source: Path) -> PdfReader:
+def _open_pdf(stack: ExitStack, source: Path | bytes) -> PdfReader:
+    label = f"：{source}" if isinstance(source, Path) else ""
     try:
-        stream = stack.enter_context(source.open("rb"))
+        stream = stack.enter_context(
+            source.open("rb") if isinstance(source, Path) else BytesIO(source)
+        )
         reader = PdfReader(stream, strict=False)
         if reader.is_encrypted:
-            raise ValueError(f"不支持加密 PDF：{source}。请先解除密码保护。")
+            raise ValueError(f"不支持加密 PDF{label}。请先解除密码保护。")
         if len(reader.pages) == 0:
-            raise ValueError(f"PDF 中没有可处理的页面：{source}。")
+            raise ValueError(f"PDF 中没有可处理的页面{label}。")
         return reader
     except ValueError:
         raise
     except (OSError, PdfReadError, EOFError) as error:
-        raise ValueError(f"无法读取 PDF：{source}。文件可能已损坏或格式不受支持。") from error
+        raise ValueError(f"无法读取 PDF{label}。文件可能已损坏或格式不受支持。") from error
 
 
 def _validate_indexes(pages: Iterable[int], page_count: int) -> list[int]:
@@ -205,6 +203,13 @@ def _validate_indexes(pages: Iterable[int], page_count: int) -> list[int]:
         if index < 0 or index >= page_count:
             raise ValueError(f"页面索引 {index} 超出 PDF 页数范围。")
     return indexes
+
+
+def _copy_pages(reader: PdfReader, indexes: Sequence[int]) -> PdfWriter:
+    writer = PdfWriter()
+    for index in indexes:
+        writer.add_page(reader.pages[index])
+    return writer
 
 
 def _ensure_output_is_not_input(output: Path, inputs: Sequence[Path]) -> None:

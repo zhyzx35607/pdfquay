@@ -4,6 +4,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from .page_extract import extract_pages
 from .page_numbers import NumberingOptions, number_pages
 
 
@@ -25,6 +26,19 @@ def _parser() -> argparse.ArgumentParser:
     numbering.add_argument("--start", type=int, default=1, help="跳过封面后的起始编号（默认：1）")
     numbering.add_argument("--skip", type=int, default=0, help="跳过开头页数，不添加页码（默认：0）")
 
+    extract = commands.add_parser(
+        "extract", help="按指定顺序提取 PDF 页面", add_help=False
+    )
+    extract.add_argument("-h", "--help", action="help", help="显示帮助并退出")
+    extract.add_argument("input", type=Path, metavar="INPUT", help="原始 PDF 文件")
+    extract.add_argument(
+        "--pages", required=True,
+        help="从 1 开始的页码或升序范围，用逗号分隔（如 1,3-4）。保留输入顺序和重复页。",
+    )
+    extract.add_argument(
+        "-o", "--output", required=True, type=Path, help="输出文件（不会覆盖已有文件）"
+    )
+
     server = commands.add_parser("serve", help="启动本机网页工具", add_help=False)
     server.add_argument("-h", "--help", action="help", help="显示帮助并退出")
     server.add_argument("--host", default="127.0.0.1", help="监听地址（默认：127.0.0.1）")
@@ -32,27 +46,33 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _number_pages(args: argparse.Namespace) -> int:
+def _process_pdf(args: argparse.Namespace) -> int:
     source = args.input
     output = args.output
     try:
         if not source.is_file():
             raise ValueError(f"找不到输入文件：{source}")
-        if output.exists():
-            raise ValueError(f"输出文件已存在，为保护原文件不会覆盖：{output}")
         if source.resolve() == output.resolve():
             raise ValueError("输入文件与输出文件相同；请另选输出路径。")
+        if output.exists():
+            raise ValueError(f"输出文件已存在，为保护原文件不会覆盖：{output}")
         if not output.parent.is_dir():
             raise ValueError(f"输出目录不存在：{output.parent}")
 
-        options = NumberingOptions(
-            position=args.position,
-            number_format=args.format,
-            start=args.start,
-            skip=args.skip,
-        )
-        result = number_pages(source.read_bytes(), options)
-        output.write_bytes(result)
+        if args.command == "extract":
+            result, count = extract_pages(source.read_bytes(), args.pages)
+            message = f"已提取 {count} 页并保存至：{output}"
+        else:
+            options = NumberingOptions(
+                position=args.position,
+                number_format=args.format,
+                start=args.start,
+                skip=args.skip,
+            )
+            result = number_pages(source.read_bytes(), options)
+            message = f"已保存带页码的文件：{output}"
+        with output.open("xb") as stream:
+            stream.write(result)
     except (ValueError, OSError) as error:
         print(f"错误：{error}", file=sys.stderr)
         return 2
@@ -60,14 +80,14 @@ def _number_pages(args: argparse.Namespace) -> int:
         print(f"无法处理 PDF：{error}", file=sys.stderr)
         return 2
 
-    print(f"已保存带页码的文件：{output}")
+    print(message)
     return 0
 
 
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
-    if args.command == "number-pages":
-        return _number_pages(args)
+    if args.command in ("number-pages", "extract"):
+        return _process_pdf(args)
 
     from .web import create_app
 
