@@ -219,7 +219,14 @@ def main() -> None:
             url = read_server_url(process)
             with urllib.request.urlopen(f"{url}/", timeout=10) as response:
                 interface = response.read().decode("utf-8")
-                assert "添加页码" in interface
+                assert (
+                    'data-tool="numbers" aria-pressed="true">添加页码</button>'
+                    in interface
+                )
+                assert (
+                    'data-tool="duplex" aria-pressed="false">双面扫描整理</button>'
+                    in interface
+                )
                 assert "/static/app.js" in interface
             with urllib.request.urlopen(f"{url}/static/app.js", timeout=10) as response:
                 frontend_script = response.read().decode("utf-8")
