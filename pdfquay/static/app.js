@@ -124,7 +124,7 @@ async function loadFile(file) {
     totalPages = result.pages;
     if (!totalPages) throw new Error("该 PDF 没有页面。");
     pageCount.textContent = totalPages + " 页";
-    pageLabel.textContent = "第 1 页，共 " + totalPages + " 页";
+    pageLabel.textContent = "文件第 1 页，共 " + totalPages + " 页";
     download.disabled = false;
     addOutlineRoot.disabled = false;
     saveOutline.disabled = false;
@@ -150,7 +150,7 @@ async function renderPreview() {
   updatePager();
   const sequence = ++previewSequence;
   if (previewUrl) URL.revokeObjectURL(previewUrl);
-  setEmpty("正在生成预览", "第 " + (pageIndex + 1) + " 页");
+  setEmpty("正在生成预览", "PDF 文件第 " + (pageIndex + 1) + " 页");
   const data = formData(true);
   try {
     const response = await fetch("/api/preview", { method: "POST", body: data });
@@ -160,12 +160,12 @@ async function renderPreview() {
     previewUrl = URL.createObjectURL(image);
     const previewImage = document.createElement("img");
     previewImage.className = "preview-image";
-    previewImage.alt = "第 " + (pageIndex + 1) + " 页预览";
+    previewImage.alt = "PDF 文件第 " + (pageIndex + 1) + " 页预览";
     previewImage.src = previewUrl;
     pageWrap.replaceChildren(previewImage);
-    pageLabel.textContent = "第 " + (pageIndex + 1) + " 页，共 " + totalPages + " 页";
+    pageLabel.textContent = "文件第 " + (pageIndex + 1) + " 页，共 " + totalPages + " 页";
     if (activeTool === "outline") {
-      status.textContent = "已定位到第 " + (pageIndex + 1) + " 页，可将书签指向此页。";
+      status.textContent = "已定位到 PDF 文件第 " + (pageIndex + 1) + " 页，可将书签指向此页。";
     } else {
       status.textContent = pageIndex < Number(document.querySelector("#skip").value)
         ? "当前显示的是跳过页，此页不会添加页码。"
@@ -222,9 +222,9 @@ function renderEntry(item, path, level, position, count) {
   controls.push(actionButton("delete", path, "删除书签", false, "×"));
   return `<li class="outline-entry level-${level}">
     <div class="outline-row">
-      <button class="outline-target" type="button" data-action="jump" data-path="${path}" title="跳转到第 ${page} 页"><span class="outline-level">${level === 1 ? "一级" : "二级"}</span><strong>${escapeHtml(item.title)}</strong><span>第 ${page} 页</span></button>
-      <label class="outline-input title-input"><span>标题</span><input type="text" value="${escapeHtml(item.title)}" data-edit="title" data-path="${path}" aria-label="书签标题"></label>
-      <label class="outline-input page-input"><span>页码</span><input type="number" min="1" max="${totalPages}" step="1" value="${page}" data-edit="page" data-path="${path}" aria-label="书签目标页"></label>
+      <button class="outline-target" type="button" data-action="jump" data-path="${path}" title="预览 PDF 文件第 ${page} 页"><span class="outline-level">${level === 1 ? "一级" : "二级"}</span><strong>${escapeHtml(item.title)}</strong><span>文件第 ${page} 页</span></button>
+      <label class="outline-input title-input"><span>标题（简体中文）</span><input type="text" value="${escapeHtml(item.title)}" placeholder="例如：第一章 绪论" data-edit="title" data-path="${path}" aria-label="书签标题（简体中文）"></label>
+      <label class="outline-input page-input"><span>文件页序</span><input type="number" min="1" max="${totalPages}" step="1" value="${page}" data-edit="page" data-path="${path}" aria-label="书签目标 PDF 文件页序（从 1 开始，不是页面上印刷的页码）"></label>
       <div class="outline-controls">${controls.join("")}</div>
     </div>${children ? `<ol class="outline-children">${children}</ol>` : ""}
   </li>`;
@@ -308,7 +308,9 @@ outlineList.addEventListener("input", (event) => {
   if (!input) return;
   const item = getNode(input.dataset.path);
   if (!item) return;
-  item[input.dataset.edit] = input.value;
+  item[input.dataset.edit] = input.dataset.edit === "page"
+    ? Number(input.value)
+    : input.value;
 });
 
 outlineList.addEventListener("change", (event) => {
