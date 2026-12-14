@@ -1,0 +1,3 @@
+网页上传、处理、下载成功：/tmp/pdfquay-smoke-ci-round2-20261214/pdfquay-smoke-recovery.isIhtG/artifacts/downloaded.pdf
+pypdf 回读：2 页，样例文字与页脚页码均符合预期。
+浏览器 console.error、pageerror、HTTP 5xx：0

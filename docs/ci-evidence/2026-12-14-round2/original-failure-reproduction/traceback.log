@@ -1,0 +1,7 @@
+Traceback (most recent call last):
+  File "/tmp/pdfquay-original-e2e.py", line 282, in <module>
+    main()
+  File "/tmp/pdfquay-original-e2e.py", line 222, in main
+    assert "给 PDF 加上页码" in interface
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError

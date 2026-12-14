@@ -9,6 +9,9 @@ description = "本地 PDF 整理工具"
 requires-python = ">=3.10"
 dependencies = ["Flask>=3.0", "PyMuPDF>=1.24,<2", "pypdf>=4"]
 
+[project.optional-dependencies]
+smoke = ["playwright>=1.50,<2"]
+
 [project.scripts]
 pdfquay = "pdfquay.cli:main"
 

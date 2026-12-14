@@ -1,0 +1,11 @@
+usage: pdfquay [-h] {number-pages,serve} ...
+
+在本机整理 PDF 文件。
+
+positional arguments:
+  {number-pages,serve}
+    number-pages        为 PDF 页面添加页码
+    serve               启动本机网页工具
+
+options:
+  -h, --help            显示帮助并退出

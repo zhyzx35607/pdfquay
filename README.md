@@ -65,7 +65,18 @@ pdfquay number-pages input.pdf -o numbered.pdf \
 
 ```bash
 python -m unittest discover -s tests -v
+python tests/e2e_smoke.py
 ```
+
+## 验证网页上传与下载
+
+在已安装 Playwright Chromium 的环境中，从仓库根目录运行：
+
+```bash
+bash scripts/smoke_pdf_ci_recovery.sh
+```
+
+脚本会在临时虚拟环境安装项目与浏览器测试依赖，启动本机网页服务，并用自动生成的脱敏样例 PDF 实际完成网页选择、处理和下载。随后用 pypdf 核对下载文件的页数与样例文字，并保存服务日志、命令输出、下载 PDF 和页面截图。产物路径会在脚本结束时打印；脚本只使用本机生成的样例文件，不会访问或覆盖你的文档。
 
 查看命令行帮助：
 

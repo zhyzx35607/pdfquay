@@ -1,0 +1,64 @@
+产物目录：/tmp/pdfquay-smoke-ci-round2-20261214/pdfquay-smoke-recovery.isIhtG/artifacts
++ python3 -m venv /tmp/pdfquay-smoke-ci-round2-20261214/pdfquay-smoke-recovery.isIhtG/work/venv
+exit_code=0
++ /tmp/pdfquay-smoke-ci-round2-20261214/pdfquay-smoke-recovery.isIhtG/work/venv/bin/python -m pip install /data/factory-workspaces/auto-20280315-pdfquay-e2e-ci-recovery\[smoke\]
+Looking in indexes: https://mirrors.aliyun.com/pypi/simple/
+Processing ./.
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Getting requirements to build wheel: started
+  Getting requirements to build wheel: finished with status 'done'
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Collecting Flask>=3.0 (from pdfquay==0.1.0)
+  Using cached flask-3.1.3-py3-none-any.whl (103 kB)
+Collecting PyMuPDF<2,>=1.24 (from pdfquay==0.1.0)
+  Using cached pymupdf-1.28.2-cp310-abi3-manylinux_2_28_x86_64.whl (25.8 MB)
+Collecting pypdf>=4 (from pdfquay==0.1.0)
+  Using cached pypdf-7.3.1-py3-none-any.whl (437 kB)
+Collecting playwright<2,>=1.50 (from pdfquay==0.1.0)
+  Using cached playwright-1.66.0-py3-none-manylinux1_x86_64.whl (54.5 MB)
+Collecting greenlet<4.0.0,>=3.1.1 (from playwright<2,>=1.50->pdfquay==0.1.0)
+  Using cached greenlet-3.5.6-cp311-cp311-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl (624 kB)
+Collecting blinker>=1.9.0 (from Flask>=3.0->pdfquay==0.1.0)
+  Using cached blinker-1.9.0-py3-none-any.whl (8.5 kB)
+Collecting click>=8.1.3 (from Flask>=3.0->pdfquay==0.1.0)
+  Using cached click-8.5.1-py3-none-any.whl (126 kB)
+Collecting itsdangerous>=2.2.0 (from Flask>=3.0->pdfquay==0.1.0)
+  Using cached itsdangerous-2.2.0-py3-none-any.whl (16 kB)
+Collecting jinja2>=3.1.2 (from Flask>=3.0->pdfquay==0.1.0)
+  Using cached jinja2-3.1.6-py3-none-any.whl (134 kB)
+Collecting markupsafe>=2.1.1 (from Flask>=3.0->pdfquay==0.1.0)
+  Using cached markupsafe-3.0.4-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (22 kB)
+Collecting werkzeug>=3.1.0 (from Flask>=3.0->pdfquay==0.1.0)
+  Using cached werkzeug-3.1.9-py3-none-any.whl (228 kB)
+Building wheels for collected packages: pdfquay
+  Building wheel for pdfquay (pyproject.toml): started
+  Building wheel for pdfquay (pyproject.toml): finished with status 'done'
+  Created wheel for pdfquay: filename=pdfquay-0.1.0-py3-none-any.whl size=23217 sha256=994479034cf85cf76929508cedc0acf881e275e1841395def17d9bab4dfbce38
+  Stored in directory: /tmp/pdfquay-smoke-ci-round2-20261214/pip-ephem-wheel-cache-1h4xrlqy/wheels/48/c3/f8/f9ebacf29971d53144a4b56f23458814b815f9e801568f7248
+Successfully built pdfquay
+Installing collected packages: pypdf, PyMuPDF, markupsafe, itsdangerous, greenlet, click, blinker, werkzeug, playwright, jinja2, Flask, pdfquay
+
+Successfully installed Flask-3.1.3 PyMuPDF-1.28.2 blinker-1.9.0 click-8.5.1 greenlet-3.5.6 itsdangerous-2.2.0 jinja2-3.1.6 markupsafe-3.0.4 pdfquay-0.1.0 playwright-1.66.0 pypdf-7.3.1 werkzeug-3.1.9
+
+[notice] A new release of pip is available: 26.3 -> 26.3.1
+[notice] To update, run: /tmp/pdfquay-smoke-ci-round2-20261214/pdfquay-smoke-recovery.isIhtG/work/venv/bin/python -m pip install --upgrade pip
+exit_code=0
++ /tmp/pdfquay-smoke-ci-round2-20261214/pdfquay-smoke-recovery.isIhtG/work/venv/bin/python /tmp/pdfquay-smoke-ci-round2-20261214/pdfquay-smoke-recovery.isIhtG/work/create_fixture.py /tmp/pdfquay-smoke-ci-round2-20261214/pdfquay-smoke-recovery.isIhtG/artifacts/source-sanitized.pdf
+已生成两页脱敏样例：/tmp/pdfquay-smoke-ci-round2-20261214/pdfquay-smoke-recovery.isIhtG/artifacts/source-sanitized.pdf
+exit_code=0
++ cd /data/factory-workspaces/auto-20280315-pdfquay-e2e-ci-recovery && TMPDIR=/tmp/pdfquay-smoke-ci-round2-20261214/pdfquay-smoke-recovery.isIhtG/work/tmp PYTHONUNBUFFERED=1 /tmp/pdfquay-smoke-ci-round2-20261214/pdfquay-smoke-recovery.isIhtG/work/venv/bin/python -m pdfquay serve --host 127.0.0.1 --port 0
+Web service URL: http://127.0.0.1:41025
++ TMPDIR=/tmp/pdfquay-smoke-ci-round2-20261214 /tmp/pdfquay-smoke-ci-round2-20261214/pdfquay-smoke-recovery.isIhtG/work/venv/bin/python /tmp/pdfquay-smoke-ci-round2-20261214/pdfquay-smoke-recovery.isIhtG/work/browser_smoke.py http://127.0.0.1:41025 /tmp/pdfquay-smoke-ci-round2-20261214/pdfquay-smoke-recovery.isIhtG/artifacts/source-sanitized.pdf /tmp/pdfquay-smoke-ci-round2-20261214/pdfquay-smoke-recovery.isIhtG/artifacts/downloaded.pdf /tmp/pdfquay-smoke-ci-round2-20261214/pdfquay-smoke-recovery.isIhtG/artifacts
++ env TMPDIR=/tmp/pdfquay-smoke-ci-round2-20261214 /tmp/pdfquay-smoke-ci-round2-20261214/pdfquay-smoke-recovery.isIhtG/work/venv/bin/python /tmp/pdfquay-smoke-ci-round2-20261214/pdfquay-smoke-recovery.isIhtG/work/browser_smoke.py http://127.0.0.1:41025 /tmp/pdfquay-smoke-ci-round2-20261214/pdfquay-smoke-recovery.isIhtG/artifacts/source-sanitized.pdf /tmp/pdfquay-smoke-ci-round2-20261214/pdfquay-smoke-recovery.isIhtG/artifacts/downloaded.pdf /tmp/pdfquay-smoke-ci-round2-20261214/pdfquay-smoke-recovery.isIhtG/artifacts
+网页上传、处理、下载成功：/tmp/pdfquay-smoke-ci-round2-20261214/pdfquay-smoke-recovery.isIhtG/artifacts/downloaded.pdf
+pypdf 回读：2 页，样例文字与页脚页码均符合预期。
+浏览器 console.error、pageerror、HTTP 5xx：0
+exit_code=0
+application log: /tmp/pdfquay-smoke-ci-round2-20261214/pdfquay-smoke-recovery.isIhtG/artifacts/application.log
+browser log: /tmp/pdfquay-smoke-ci-round2-20261214/pdfquay-smoke-recovery.isIhtG/artifacts/browser.log
+downloaded PDF: /tmp/pdfquay-smoke-ci-round2-20261214/pdfquay-smoke-recovery.isIhtG/artifacts/downloaded.pdf
+screenshots: /tmp/pdfquay-smoke-ci-round2-20261214/pdfquay-smoke-recovery.isIhtG/artifacts/page-before-download.png, /tmp/pdfquay-smoke-ci-round2-20261214/pdfquay-smoke-recovery.isIhtG/artifacts/page-after-download.png
+command log: /tmp/pdfquay-smoke-ci-round2-20261214/pdfquay-smoke-recovery.isIhtG/artifacts/commands.log
+smoke_exit_code=0

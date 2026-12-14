@@ -1,0 +1,1 @@
+git show 3b323bc1d0881b78acc7ffed26f26a298179f135:tests/e2e_smoke.py > /tmp/pdfquay-original-e2e.py && PATH="/tmp/pdfquay-ci-recovery-round2-20261214/venv/bin:$PATH" PYTHONPATH="$PWD" python /tmp/pdfquay-original-e2e.py

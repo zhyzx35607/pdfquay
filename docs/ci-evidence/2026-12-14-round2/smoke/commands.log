@@ -1,0 +1,12 @@
++ python3 -m venv /tmp/pdfquay-smoke-ci-round2-20261214/pdfquay-smoke-recovery.isIhtG/work/venv
+exit_code=0
++ /tmp/pdfquay-smoke-ci-round2-20261214/pdfquay-smoke-recovery.isIhtG/work/venv/bin/python -m pip install /data/factory-workspaces/auto-20280315-pdfquay-e2e-ci-recovery\[smoke\]
+exit_code=0
++ /tmp/pdfquay-smoke-ci-round2-20261214/pdfquay-smoke-recovery.isIhtG/work/venv/bin/python /tmp/pdfquay-smoke-ci-round2-20261214/pdfquay-smoke-recovery.isIhtG/work/create_fixture.py /tmp/pdfquay-smoke-ci-round2-20261214/pdfquay-smoke-recovery.isIhtG/artifacts/source-sanitized.pdf
+exit_code=0
++ cd /data/factory-workspaces/auto-20280315-pdfquay-e2e-ci-recovery && TMPDIR=/tmp/pdfquay-smoke-ci-round2-20261214/pdfquay-smoke-recovery.isIhtG/work/tmp PYTHONUNBUFFERED=1 /tmp/pdfquay-smoke-ci-round2-20261214/pdfquay-smoke-recovery.isIhtG/work/venv/bin/python -m pdfquay serve --host 127.0.0.1 --port 0
+Web service URL: http://127.0.0.1:41025
++ TMPDIR=/tmp/pdfquay-smoke-ci-round2-20261214 /tmp/pdfquay-smoke-ci-round2-20261214/pdfquay-smoke-recovery.isIhtG/work/venv/bin/python /tmp/pdfquay-smoke-ci-round2-20261214/pdfquay-smoke-recovery.isIhtG/work/browser_smoke.py http://127.0.0.1:41025 /tmp/pdfquay-smoke-ci-round2-20261214/pdfquay-smoke-recovery.isIhtG/artifacts/source-sanitized.pdf /tmp/pdfquay-smoke-ci-round2-20261214/pdfquay-smoke-recovery.isIhtG/artifacts/downloaded.pdf /tmp/pdfquay-smoke-ci-round2-20261214/pdfquay-smoke-recovery.isIhtG/artifacts
++ env TMPDIR=/tmp/pdfquay-smoke-ci-round2-20261214 /tmp/pdfquay-smoke-ci-round2-20261214/pdfquay-smoke-recovery.isIhtG/work/venv/bin/python /tmp/pdfquay-smoke-ci-round2-20261214/pdfquay-smoke-recovery.isIhtG/work/browser_smoke.py http://127.0.0.1:41025 /tmp/pdfquay-smoke-ci-round2-20261214/pdfquay-smoke-recovery.isIhtG/artifacts/source-sanitized.pdf /tmp/pdfquay-smoke-ci-round2-20261214/pdfquay-smoke-recovery.isIhtG/artifacts/downloaded.pdf /tmp/pdfquay-smoke-ci-round2-20261214/pdfquay-smoke-recovery.isIhtG/artifacts
+exit_code=0
+smoke_exit_code=0

@@ -219,7 +219,7 @@ def main() -> None:
             url = read_server_url(process)
             with urllib.request.urlopen(f"{url}/", timeout=10) as response:
                 interface = response.read().decode("utf-8")
-                assert "给 PDF 加上页码" in interface
+                assert "整理 PDF 页面与章节" in interface
                 assert "/static/app.js" in interface
             with urllib.request.urlopen(f"{url}/static/app.js", timeout=10) as response:
                 frontend_script = response.read().decode("utf-8")
