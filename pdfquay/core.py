@@ -24,6 +24,8 @@ def parse_page_ranges(spec: str, page_count: int) -> list[int]:
     """
     if not isinstance(spec, str) or not spec.strip():
         raise ValueError("请至少指定一个页码或页码范围。")
+    if isinstance(page_count, bool) or not isinstance(page_count, int):
+        raise ValueError("PDF 总页数必须是整数。")
     if page_count < 1:
         raise ValueError("PDF 中没有可处理的页面。")
 
@@ -34,8 +36,13 @@ def parse_page_ranges(spec: str, page_count: int) -> list[int]:
         if not match:
             raise ValueError(f"无效的页码范围：{piece!r}。请使用 1、2-4 这样的格式。")
 
-        first = int(match.group(1))
-        last = int(match.group(2) or first)
+        try:
+            first = int(match.group(1))
+            last = int(match.group(2) or first)
+        except ValueError as error:
+            # Python limits the number of digits accepted by ``int``. Keep
+            # that implementation detail out of the user-facing error.
+            raise ValueError(f"页码数值过大：{piece!r}。") from error
         if first < 1 or last < 1:
             raise ValueError("页码必须从 1 开始。")
         if first > last:
@@ -196,7 +203,10 @@ def _open_pdf(stack: ExitStack, source: Path) -> PdfReader:
 
 
 def _validate_indexes(pages: Iterable[int], page_count: int) -> list[int]:
-    indexes = list(pages)
+    try:
+        indexes = list(pages)
+    except TypeError as error:
+        raise ValueError("页面索引必须是可迭代的整数序列。") from error
     if not indexes:
         raise ValueError("请至少选择一个页面。")
     for index in indexes:

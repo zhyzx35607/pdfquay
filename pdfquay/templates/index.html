@@ -23,6 +23,7 @@
     <nav class="tool-tabs" aria-label="PDF 工具">
       <button class="tool-tab active" type="button" data-tool="numbers" aria-pressed="true">添加页码</button>
       <button class="tool-tab" type="button" data-tool="outline" aria-pressed="false">章节书签</button>
+      <button class="tool-tab" type="button" data-tool="extract" aria-pressed="false">提取页面</button>
     </nav>
 
     <section class="upload-panel panel" aria-label="选择 PDF 文件">
@@ -63,6 +64,18 @@
 
         <div class="note"><span aria-hidden="true">ⓘ</span><p>跳过的页面保持原样，后续页从起始编号开始。分数格式的总页数包含封面。</p></div>
         <button id="download" class="download" type="button" disabled><span aria-hidden="true">↓</span> 下载已编号 PDF</button>
+      </div>
+
+      <div class="extract-settings panel tool-panel" data-tool-panel="extract" hidden>
+        <div class="section-title options-heading"><span class="step">02</span><div><h2>提取页面</h2><p>输入页码或连续页码范围，顺序会按输入保留</p></div></div>
+        <label class="range-field" for="page-ranges"><span>页码范围</span><input id="page-ranges" name="pages" type="text" inputmode="text" autocomplete="off" placeholder="例如 1-3, 5, 8-10" aria-describedby="range-help"></label>
+        <p id="range-help" class="range-help">使用英文逗号分隔页码，页码从 1 开始。</p>
+        <div class="extract-summary" aria-live="polite">
+          <div><span>原 PDF</span><strong id="extract-total-pages">等待文件</strong></div>
+          <div><span>将提取</span><strong id="extract-selected-pages">—</strong></div>
+        </div>
+        <p id="extract-range-error" class="extract-range-error" role="status"></p>
+        <button id="extract-download" class="download" type="button" disabled><span aria-hidden="true">↓</span> 下载提取后的 PDF</button>
       </div>
 
       <div class="outline-settings panel tool-panel" data-tool-panel="outline" hidden>

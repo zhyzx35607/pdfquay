@@ -2,6 +2,7 @@
 
 import io
 import json
+import tempfile
 from pathlib import Path
 
 import pymupdf
@@ -9,6 +10,7 @@ from flask import Flask, jsonify, render_template, request, send_file
 from werkzeug.exceptions import RequestEntityTooLarge
 from werkzeug.utils import secure_filename
 
+from .core import extract_pages, parse_page_ranges
 from .page_numbers import NumberingOptions, number_pages, preview_page
 from .outline_editor import read_outline, write_outline
 
@@ -125,6 +127,41 @@ def create_app() -> Flask:
             return jsonify(error=str(error)), 400
         except Exception:
             return jsonify(error="无法导出 PDF，请检查文件并重试。"), 400
+
+    @app.post("/api/extract-pages")
+    def api_extract_pages():
+        """Extract the requested 1-based page ranges into a downloadable PDF."""
+        try:
+            data, original_name = uploaded_pdf()
+            page_spec = request.form.get("pages")
+            if page_spec is None:
+                page_spec = request.form.get("ranges", "")
+
+            with pymupdf.open(stream=data, filetype="pdf") as document:
+                if document.needs_pass:
+                    raise ValueError("该 PDF 有密码保护，暂不支持处理。")
+                page_indexes = parse_page_ranges(page_spec, document.page_count)
+
+            with tempfile.TemporaryDirectory(prefix="pdfquay-extract-") as temporary:
+                source_path = Path(temporary) / "source.pdf"
+                output_path = Path(temporary) / "extracted.pdf"
+                source_path.write_bytes(data)
+                extract_pages(source_path, output_path, page_indexes)
+                result = output_path.read_bytes()
+
+            safe_name = secure_filename(Path(original_name).name) or "文档.pdf"
+            if not safe_name.lower().endswith(".pdf"):
+                safe_name += ".pdf"
+            return send_file(
+                io.BytesIO(result),
+                mimetype="application/pdf",
+                as_attachment=True,
+                download_name=f"已提取_{safe_name}",
+            )
+        except ValueError as error:
+            return jsonify(error=str(error)), 400
+        except Exception:
+            return jsonify(error="无法提取 PDF 页面，请检查文件并重试。"), 400
 
     @app.post("/api/outline")
     def api_outline():

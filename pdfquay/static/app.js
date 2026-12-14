@@ -9,6 +9,11 @@ const previewTitle = document.querySelector("#preview-title");
 const previous = document.querySelector("#prev");
 const next = document.querySelector("#next");
 const download = document.querySelector("#download");
+const pageRanges = document.querySelector("#page-ranges");
+const extractTotalPages = document.querySelector("#extract-total-pages");
+const extractSelectedPages = document.querySelector("#extract-selected-pages");
+const extractRangeError = document.querySelector("#extract-range-error");
+const extractDownload = document.querySelector("#extract-download");
 const addOutlineRoot = document.querySelector("#add-outline-root");
 const saveOutline = document.querySelector("#save-outline");
 const outlineList = document.querySelector("#outline-list");
@@ -37,6 +42,49 @@ function formData(includePage = false) {
   data.append("skip", activeTool === "outline" ? String(totalPages) : document.querySelector("#skip").value);
   if (includePage) data.append("page", String(pageIndex));
   return data;
+}
+
+function parsePageRanges(spec) {
+  if (!spec || !spec.trim()) {
+    return { pages: [], error: "请至少指定一个页码或页码范围。" };
+  }
+  if (!totalPages) {
+    return { pages: [], error: "请先选择 PDF 文件。" };
+  }
+  const pages = [];
+  for (const rawPiece of spec.split(",")) {
+    const piece = rawPiece.trim();
+    const match = /^(\d+)(?:\s*-\s*(\d+))?$/.exec(piece);
+    if (!match) {
+      return { pages: [], error: `无效的页码范围：“${piece}”。请使用 1、2-4 这样的格式。` };
+    }
+    const first = Number(match[1]);
+    const last = Number(match[2] || match[1]);
+    if (!Number.isSafeInteger(first) || !Number.isSafeInteger(last)) {
+      return { pages: [], error: `无效的页码范围：“${piece}”。` };
+    }
+    if (first < 1 || last < 1) {
+      return { pages: [], error: "页码必须从 1 开始。" };
+    }
+    if (first > last) {
+      return { pages: [], error: `页码范围不能倒序：“${piece}”。` };
+    }
+    if (totalPages && last > totalPages) {
+      return { pages: [], error: `页码 ${last} 超出 PDF 的总页数 ${totalPages}。` };
+    }
+    for (let page = first; page <= last; page += 1) pages.push(page);
+  }
+  return { pages, error: "" };
+}
+
+function updateExtractionSummary() {
+  if (!extractTotalPages || !extractSelectedPages || !extractDownload) return;
+  extractTotalPages.textContent = totalPages ? `${totalPages} 页` : "等待文件";
+  const result = parsePageRanges(pageRanges?.value || "");
+  const valid = Boolean(sourceFile && totalPages && !result.error && result.pages.length);
+  extractSelectedPages.textContent = result.error ? "—" : `${result.pages.length} 页`;
+  if (extractRangeError) extractRangeError.textContent = result.error;
+  extractDownload.disabled = !valid;
 }
 
 function setEmpty(message, detail = "") {
