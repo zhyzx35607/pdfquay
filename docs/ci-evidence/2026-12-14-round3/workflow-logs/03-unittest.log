@@ -1,0 +1,13 @@
+test_extract_preserves_source_and_requested_page_order (test_core.CoreSmokeTest.test_extract_preserves_source_and_requested_page_order) ... ok
+test_page_ranges_preserve_requested_order (test_core.CoreSmokeTest.test_page_ranges_preserve_requested_order) ... ok
+test_page_ranges_reject_invalid_input (test_core.CoreSmokeTest.test_page_ranges_reject_invalid_input) ... ok
+test_read_and_write_two_level_outline_preserves_original_pages (test_outline_editor.OutlineEditorSmokeTest.test_read_and_write_two_level_outline_preserves_original_pages) ... ok
+test_cli_outputs_new_file_and_rejects_overwriting_source (test_page_numbers.PageNumbersSmokeTest.test_cli_outputs_new_file_and_rejects_overwriting_source) ... ok
+test_numbering_preserves_mixed_page_geometry_and_content (test_page_numbers.PageNumbersSmokeTest.test_numbering_preserves_mixed_page_geometry_and_content) ... ok
+test_three_footer_positions_render_in_their_visual_regions (test_page_numbers.PageNumbersSmokeTest.test_three_footer_positions_render_in_their_visual_regions) ... ok
+test_web_preview_and_download_process_uploaded_pdf (test_page_numbers.PageNumbersSmokeTest.test_web_preview_and_download_process_uploaded_pdf) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 9.486s
+
+OK
