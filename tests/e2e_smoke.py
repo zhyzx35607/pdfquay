@@ -173,6 +173,18 @@ def assert_numbered_pdf(
             else:
                 assert abs(box.x1 - (width - 24)) < 0.1, (index, box)
 
+    reader = PdfReader(io.BytesIO(output_bytes))
+    assert len(reader.pages) == 5
+    page_markers = [f"BODY-PAGE-{index}" for index in range(1, 6)]
+    page_text = [page.extract_text() or "" for page in reader.pages]
+    assert [
+        next((marker for marker in page_markers if marker in text), None)
+        for text in page_text
+    ] == page_markers
+    assert all(
+        sum(marker in text for marker in page_markers) == 1 for text in page_text
+    )
+
 
 def main() -> None:
     with tempfile.TemporaryDirectory(prefix="pdfquay-number-pages-") as temporary:
