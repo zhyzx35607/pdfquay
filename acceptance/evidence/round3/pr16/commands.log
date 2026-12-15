@@ -1,0 +1,12 @@
++ python3 -m venv <TEMP_DIR>/work/venv
+exit_code=0
++ <TEMP_DIR>/work/venv/bin/python -m pip install <WORKSPACE>/<PR16_CHECKOUT>\[smoke\]
+exit_code=0
++ <TEMP_DIR>/work/venv/bin/python <TEMP_DIR>/work/create_fixture.py <TEMP_DIR>/artifacts/source-sanitized.pdf
+exit_code=0
++ cd <WORKSPACE>/<PR16_CHECKOUT> && TMPDIR=<TEMP_DIR>/work/tmp PYTHONUNBUFFERED=1 <TEMP_DIR>/work/venv/bin/python -m pdfquay serve --host 127.0.0.1 --port 0
+Web service URL: http://127.0.0.1:33593
++ TMPDIR=/tmp/pq16-round3-1797368348 <TEMP_DIR>/work/venv/bin/python <TEMP_DIR>/work/browser_smoke.py http://127.0.0.1:33593 <TEMP_DIR>/artifacts/source-sanitized.pdf <TEMP_DIR>/artifacts/downloaded.pdf <TEMP_DIR>/artifacts
++ env TMPDIR=/tmp/pq16-round3-1797368348 <TEMP_DIR>/work/venv/bin/python <TEMP_DIR>/work/browser_smoke.py http://127.0.0.1:33593 <TEMP_DIR>/artifacts/source-sanitized.pdf <TEMP_DIR>/artifacts/downloaded.pdf <TEMP_DIR>/artifacts
+exit_code=0
+smoke_exit_code=0

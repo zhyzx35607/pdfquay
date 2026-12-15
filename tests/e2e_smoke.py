@@ -80,7 +80,8 @@ def read_server_url(process: subprocess.Popen[bytes]) -> str:
         if process.poll() is not None:
             break
     raise AssertionError(
-        f"The local service did not report its URL: {output}"
+        "The local service did not report its URL "
+        f"(exit code: {process.poll()}): {output}"
     )
 
 
@@ -131,6 +132,7 @@ def assert_numbered_pdf(
     *,
     position: str,
     number_format: str,
+    output_path: Path | None = None,
     start: int = START,
     skip: int = SKIP,
 ) -> None:
@@ -173,6 +175,18 @@ def assert_numbered_pdf(
             else:
                 assert abs(box.x1 - (width - 24)) < 0.1, (index, box)
 
+    reader = PdfReader(output_path if output_path is not None else io.BytesIO(output_bytes))
+    assert len(reader.pages) == 5
+    page_markers = [f"BODY-PAGE-{index}" for index in range(1, 6)]
+    page_text = [page.extract_text() or "" for page in reader.pages]
+    assert [
+        next((marker for marker in page_markers if marker in text), None)
+        for text in page_text
+    ] == page_markers
+    assert all(
+        sum(marker in text for marker in page_markers) == 1 for text in page_text
+    )
+
 
 def main() -> None:
     with tempfile.TemporaryDirectory(prefix="pdfquay-number-pages-") as temporary:
@@ -209,6 +223,7 @@ def main() -> None:
                     output.read_bytes(),
                     position=position,
                     number_format=number_format,
+                    output_path=output,
                 )
 
         process = subprocess.Popen(
@@ -222,6 +237,7 @@ def main() -> None:
             url = read_server_url(process)
             with urllib.request.urlopen(f"{url}/", timeout=10) as response:
                 interface = response.read().decode("utf-8")
+                assert "给 PDF 加上页码" in interface
                 assert 'data-tool="organizer"' in interface
                 assert "页面整理" in interface
                 assert "/static/app.js" in interface
@@ -255,11 +271,14 @@ def main() -> None:
                         url, "/api/number-pages", source.name, source_bytes, options
                     )
                     assert download_headers.get_content_type() == "application/pdf"
+                    download_path = root / f"web-{position}-{number_format}.pdf"
+                    download_path.write_bytes(download)
                     assert_numbered_pdf(
                         source_bytes,
                         download,
                         position=position,
                         number_format=number_format,
+                        output_path=download_path,
                     )
                     with pymupdf.open(stream=download, filetype="pdf") as numbered:
                         scale = 1200 / numbered[1].rect.width
@@ -301,7 +320,9 @@ def main() -> None:
                 organizer_fields,
             )
             assert organized_headers.get_content_type() == "application/pdf"
-            reader = PdfReader(io.BytesIO(organized_bytes))
+            organized_path = root / "web-organized.pdf"
+            organized_path.write_bytes(organized_bytes)
+            reader = PdfReader(organized_path)
             assert len(reader.pages) == 3
             assert [page.extract_text().splitlines()[0] for page in reader.pages] == [
                 "ORGANIZE-PAGE-3",
@@ -324,7 +345,9 @@ def main() -> None:
                 organizer_source,
                 rotated_removed_fields,
             )
-            rotated_removed = PdfReader(io.BytesIO(rotated_removed_bytes))
+            rotated_removed_path = root / "web-organized-removed.pdf"
+            rotated_removed_path.write_bytes(rotated_removed_bytes)
+            rotated_removed = PdfReader(rotated_removed_path)
             assert len(rotated_removed.pages) == 2
             assert [page.extract_text().splitlines()[0] for page in rotated_removed.pages] == [
                 "ORGANIZE-PAGE-3",
@@ -346,6 +369,10 @@ def main() -> None:
             if process.stdout:
                 process.stdout.close()
 
+    print(
+        "pypdf reopened saved CLI and HTTP downloads: 5 numbered pages in "
+        "BODY-PAGE-1..5 order; organizer download order verified"
+    )
     print("PDFQuay CLI and local web smoke tests passed")
 
 
