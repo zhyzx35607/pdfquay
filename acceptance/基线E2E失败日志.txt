@@ -1,0 +1,28 @@
+BASELINE_HEAD_SHA=862f1db60dfa875dbc2c2b75f780f032a1fd8108
+FIRST_FAILED_WORKFLOW_COMMAND=python -m pip install --no-cache-dir .
+FIRST_FAILED_WORKFLOW_EXIT_CODE=1
+FIRST_FAILED_WORKFLOW_REASON=PEP 668 externally-managed-environment; project dependencies were not installed
+E2E_COMMAND=python tests/e2e_smoke.py
+E2E_SERVICE_ENTRY_EXIT_CODE=1
+
+Traceback (most recent call last):
+  File "<仓库根目录>/tests/e2e_smoke.py", line 370, in <module>
+    main()
+  File "<仓库根目录>/tests/e2e_smoke.py", line 235, in main
+    url = read_server_url(process)
+          ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<仓库根目录>/tests/e2e_smoke.py", line 82, in read_server_url
+    raise AssertionError(
+AssertionError: The local service did not report its URL (exit code: 1): Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "<仓库根目录>/pdfquay/__main__.py", line 4, in <module>
+    raise SystemExit(main())
+                     ^^^^^^
+  File "<仓库根目录>/pdfquay/cli.py", line 169, in main
+    from .web import create_app
+  File "<仓库根目录>/pdfquay/web.py", line 8, in <module>
+    from flask import Flask, jsonify, render_template, request, send_file
+ModuleNotFoundError: No module named 'flask'
+
+EXIT_CODE=1
