@@ -80,7 +80,8 @@ def read_server_url(process: subprocess.Popen[bytes]) -> str:
         if process.poll() is not None:
             break
     raise AssertionError(
-        f"The local service did not report its URL: {output}"
+        "The local service did not report its URL "
+        f"(exit code: {process.poll()}): {output}"
     )
 
 
@@ -358,6 +359,10 @@ def main() -> None:
             if process.stdout:
                 process.stdout.close()
 
+    print(
+        "pypdf verified 5 numbered pages in BODY-PAGE-1..5 order "
+        "for CLI and HTTP downloads; organizer download order verified"
+    )
     print("PDFQuay CLI and local web smoke tests passed")
 
 

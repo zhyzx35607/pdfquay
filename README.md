@@ -107,7 +107,10 @@ pdfquay organize input.pdf -o organized.pdf \
 
 ```bash
 python -m unittest discover -s tests -v
+python tests/e2e_smoke.py
 ```
+
+端到端冒烟检查会生成包含 5 页正文标记的 PDF，实际调用命令行及本机网页服务进行预览、处理和下载。检查使用 `pypdf` 核对下载文件的页数、页面顺序和正文内容，并确认页面整理下载结果及原始文件未被意外改动。
 
 查看命令行帮助：
 
