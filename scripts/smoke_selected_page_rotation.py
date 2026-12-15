@@ -83,6 +83,7 @@ def validate_download(
             f"Downloaded PDF has {len(output_reader.pages)} pages, expected {len(expected_rotations)}"
         )
 
+    actual_rotations = []
     for index, (source_page, output_page, initial_rotation, expected_rotation, marker) in enumerate(
         zip(
             source_reader.pages,
@@ -105,15 +106,24 @@ def validate_download(
             raise AssertionError(
                 f"page {index} rotation is {actual_rotation}, expected {expected_rotation % 360}"
             )
+        actual_rotations.append(actual_rotation)
+        source_text = source_page.extract_text() or ""
+        output_text = output_page.extract_text() or ""
+        if output_text != source_text:
+            raise AssertionError(f"page {index} text content changed during rotation")
         for label, page in (("source", source_page), ("downloaded", output_page)):
-            text = page.extract_text() or ""
-            if marker not in text:
+            if marker not in (page.extract_text() or ""):
                 raise AssertionError(f"page {index} {label} PDF lost marker {marker!r}")
         for box_name in ("mediabox", "cropbox"):
             source_box = tuple(float(value) for value in getattr(source_page, box_name))
             output_box = tuple(float(value) for value in getattr(output_page, box_name))
             if source_box != output_box:
                 raise AssertionError(f"page {index} {box_name} changed during rotation")
+
+    print(
+        f"pypdf verified {output.name}: pages={len(output_reader.pages)}, "
+        f"rotations={actual_rotations}, text/order/page boxes unchanged"
+    )
 
 
 def free_port() -> int:
@@ -193,7 +203,7 @@ def set_rotation_options(page: object, pages: str, angle: str = "90") -> None:
 
     page.locator("#rotate-pages").fill(pages)  # type: ignore[union-attr]
     angle_control = page.locator(f'input[name="rotate-angle"][value="{angle}"]')  # type: ignore[union-attr]
-    angle_control.check()
+    angle_control.locator("xpath=..").click()
 
 
 def navigate_to_page(page: object, page_number: int) -> None:
@@ -250,14 +260,14 @@ def download_case(
           const image = document.querySelector('#page-wrap img.preview-image');
           return status.includes(expectedStatus) && image?.complete && image.naturalWidth > 0;
         }""",
-        arg=f"预览已旋转 {angle}°",
+        arg=f"第 {first_page} 页预览已顺时针旋转 {angle}°",
     )
     screenshot(page, screenshots, f"options-{case_name}")
     download_button = page.locator("#rotate-download")
     download_button.wait_for(state="visible")
     if download_button.is_disabled():
         raise AssertionError("rotation download button stayed disabled after selecting pages")
-    with page.expect_download(timeout=20) as download_info:  # type: ignore[union-attr]
+    with page.expect_download(timeout=20_000) as download_info:  # type: ignore[union-attr]
         download_button.click()
     download = download_info.value
     download.save_as(str(destination))
@@ -317,6 +327,7 @@ def run_browser(base_url: str, fixture: Path, work_dir: Path, screenshots: Path,
         raise AssertionError("the source PDF bytes changed during browser operations")
     if hashlib.sha256(fixture.read_bytes()).digest() != source_hash:
         raise AssertionError("the source PDF hash changed during browser operations")
+    print("source PDF bytes and SHA-256 unchanged")
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:

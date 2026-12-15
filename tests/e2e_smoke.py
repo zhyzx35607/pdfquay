@@ -219,7 +219,11 @@ def main() -> None:
             url = read_server_url(process)
             with urllib.request.urlopen(f"{url}/", timeout=10) as response:
                 interface = response.read().decode("utf-8")
-                assert "给 PDF 加上页码" in interface
+                assert "<h1>整理 PDF 页面与章节</h1>" in interface
+                assert "添加页码、旋转指定页面" in interface
+                assert 'data-tool="rotate"' in interface
+                assert 'id="rotate-pages"' in interface
+                assert 'id="rotate-download"' in interface
                 assert "/static/app.js" in interface
             with urllib.request.urlopen(f"{url}/static/app.js", timeout=10) as response:
                 frontend_script = response.read().decode("utf-8")
