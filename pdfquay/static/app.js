@@ -9,6 +9,8 @@ const previewTitle = document.querySelector("#preview-title");
 const previous = document.querySelector("#prev");
 const next = document.querySelector("#next");
 const download = document.querySelector("#download");
+const rotatePages = document.querySelector("#rotate-pages");
+const rotateDownload = document.querySelector("#rotate-download");
 const addOutlineRoot = document.querySelector("#add-outline-root");
 const saveOutline = document.querySelector("#save-outline");
 const outlineList = document.querySelector("#outline-list");
@@ -28,6 +30,48 @@ function updatePager() {
   next.disabled = !totalPages || pageIndex + 1 >= totalPages;
 }
 
+function selectedRotationAngle() {
+  return document.querySelector('input[name="rotate-angle"]:checked')?.value || "90";
+}
+
+function rotationPageSelection() {
+  if (!sourceFile || !totalPages) {
+    return { ranges: null, error: "请先选择 PDF 文件。" };
+  }
+  const specification = rotatePages.value.trim();
+  if (!specification) {
+    return { ranges: null, error: "请输入要旋转的页面，例如 1, 3-5。" };
+  }
+
+  const ranges = [];
+  for (const piece of specification.split(",")) {
+    const match = piece.trim().match(/^(\d+)(?:\s*-\s*(\d+))?$/);
+    if (!match) {
+      return { ranges: null, error: `页码范围“${piece.trim()}”无效，请使用 1、2-4 这样的格式。` };
+    }
+    const first = Number(match[1]);
+    const last = Number(match[2] || match[1]);
+    if (first < 1 || first > last || last > totalPages) {
+      return { ranges: null, error: `页码须在 1 到 ${totalPages} 之间，且范围不能倒序。` };
+    }
+    ranges.push([first, last]);
+  }
+
+  const sortedRanges = [...ranges].sort((first, second) => first[0] - second[0]);
+  for (let index = 1; index < sortedRanges.length; index += 1) {
+    if (sortedRanges[index][0] <= sortedRanges[index - 1][1]) {
+      return { ranges: null, error: "页面范围有重叠，请移除重复指定的页面。" };
+    }
+  }
+  return { ranges, error: "" };
+}
+
+function updateRotationControls() {
+  const selection = rotationPageSelection();
+  rotateDownload.disabled = !selection.ranges;
+  return selection;
+}
+
 function formData(includePage = false) {
   const data = new FormData();
   data.append("file", sourceFile);
@@ -35,6 +79,11 @@ function formData(includePage = false) {
   data.append("format", document.querySelector('input[name="format"]:checked').value);
   data.append("start", document.querySelector("#start").value);
   data.append("skip", activeTool === "outline" ? String(totalPages) : document.querySelector("#skip").value);
+  if (activeTool === "rotate") {
+    data.append("mode", "rotate");
+    data.append("pages", rotatePages.value.trim());
+    data.append("angle", selectedRotationAngle());
+  }
   if (includePage) data.append("page", String(pageIndex));
   return data;
 }
@@ -111,6 +160,7 @@ async function loadFile(file) {
   fileSubtitle.textContent = (file.size / 1024 / 1024).toFixed(2) + " MiB";
   pageCount.textContent = "读取中";
   download.disabled = true;
+  rotateDownload.disabled = true;
   addOutlineRoot.disabled = true;
   saveOutline.disabled = true;
   renderOutline();
@@ -126,6 +176,7 @@ async function loadFile(file) {
     pageCount.textContent = totalPages + " 页";
     pageLabel.textContent = "第 1 页，共 " + totalPages + " 页";
     download.disabled = false;
+    updateRotationControls();
     addOutlineRoot.disabled = false;
     saveOutline.disabled = false;
     updatePager();
@@ -150,6 +201,16 @@ async function renderPreview() {
   updatePager();
   const sequence = ++previewSequence;
   if (previewUrl) URL.revokeObjectURL(previewUrl);
+  previewUrl = null;
+  let rotationSelection = null;
+  if (activeTool === "rotate") {
+    rotationSelection = updateRotationControls();
+    if (!rotationSelection.ranges) {
+      setEmpty("检查旋转页面设置", rotationSelection.error);
+      status.textContent = rotationSelection.error;
+      return;
+    }
+  }
   setEmpty("正在生成预览", "第 " + (pageIndex + 1) + " 页");
   const data = formData(true);
   try {
@@ -166,6 +227,12 @@ async function renderPreview() {
     pageLabel.textContent = "第 " + (pageIndex + 1) + " 页，共 " + totalPages + " 页";
     if (activeTool === "outline") {
       status.textContent = "已定位到第 " + (pageIndex + 1) + " 页，可将书签指向此页。";
+    } else if (activeTool === "rotate") {
+      const currentPageSelected = rotationSelection.ranges.some(([first, last]) => pageIndex + 1 >= first && pageIndex + 1 <= last);
+      const previewState = currentPageSelected
+        ? `预览已顺时针旋转 ${selectedRotationAngle()}°`
+        : "未选中，预览保持原方向";
+      status.textContent = `指定页面 ${rotatePages.value.trim()} 顺时针旋转 ${selectedRotationAngle()}°。第 ${pageIndex + 1} 页${previewState}。`;
     } else {
       status.textContent = pageIndex < Number(document.querySelector("#skip").value)
         ? "当前显示的是跳过页，此页不会添加页码。"
@@ -180,6 +247,12 @@ async function renderPreview() {
 
 function schedulePreview() {
   if (!sourceFile || !totalPages) return;
+  if (activeTool === "rotate") {
+    updateRotationControls();
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(renderPreview, 180);
+    return;
+  }
   const start = document.querySelector("#start");
   const skip = document.querySelector("#skip");
   if (!start.value || !skip.value || !Number.isInteger(Number(start.value)) || !Number.isInteger(Number(skip.value))) {
@@ -250,7 +323,10 @@ function setTool(tool) {
   document.querySelectorAll("[data-tool-panel]").forEach((panel) => {
     panel.hidden = panel.dataset.toolPanel !== tool;
   });
-  previewTitle.textContent = tool === "outline" ? "检查章节目标页" : "检查页码位置";
+  previewTitle.textContent = tool === "outline"
+    ? "检查章节目标页"
+    : tool === "rotate" ? "检查旋转方向" : "检查页码位置";
+  if (tool === "rotate") updateRotationControls();
   if (sourceFile) renderPreview();
 }
 
@@ -280,6 +356,10 @@ document.querySelectorAll('input[name="position"], input[name="format"]').forEac
 });
 document.querySelectorAll("#start, #skip").forEach((input) => {
   input.addEventListener("input", schedulePreview);
+});
+rotatePages.addEventListener("input", schedulePreview);
+document.querySelectorAll('input[name="rotate-angle"]').forEach((input) => {
+  input.addEventListener("change", schedulePreview);
 });
 previous.addEventListener("click", () => {
   if (pageIndex > 0) {
@@ -387,6 +467,37 @@ download.addEventListener("click", async () => {
     status.textContent = error.message;
   } finally {
     download.disabled = false;
+  }
+});
+
+rotateDownload.addEventListener("click", async () => {
+  if (!sourceFile || !totalPages) return;
+  const selection = updateRotationControls();
+  if (!selection.ranges) {
+    status.textContent = selection.error;
+    return;
+  }
+  const pageSpecification = rotatePages.value.trim();
+  const angle = selectedRotationAngle();
+  rotateDownload.disabled = true;
+  status.textContent = `正在旋转页面 ${pageSpecification}，顺时针 ${angle}°…`;
+  try {
+    const response = await fetch("/api/rotate", { method: "POST", body: formData() });
+    if (!response.ok) return await readError(response, "PDF 旋转失败。");
+    const pdf = await response.blob();
+    const url = URL.createObjectURL(pdf);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "已旋转_" + sourceFile.name;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    status.textContent = `已下载旋转 PDF。页面 ${pageSpecification} 已顺时针旋转 ${angle}°，原文件保持不变。`;
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    updateRotationControls();
   }
 });
 

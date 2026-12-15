@@ -2,6 +2,7 @@
 
 import io
 import json
+import tempfile
 from pathlib import Path
 
 import pymupdf
@@ -9,6 +10,7 @@ from flask import Flask, jsonify, render_template, request, send_file
 from werkzeug.exceptions import RequestEntityTooLarge
 from werkzeug.utils import secure_filename
 
+from .core import parse_page_ranges, rotate_pdf
 from .page_numbers import NumberingOptions, number_pages, preview_page
 from .outline_editor import read_outline, write_outline
 
@@ -95,11 +97,33 @@ def create_app() -> Flask:
     def api_preview():
         try:
             data, _name = uploaded_pdf()
-            options = options_from_form()
             try:
                 page_index = int(request.form.get("page", "0"))
             except ValueError as error:
                 raise ValueError("预览页码无效。") from error
+
+            if request.form.get("mode") == "rotate":
+                try:
+                    angle = int(request.form.get("angle", ""))
+                except (TypeError, ValueError) as error:
+                    raise ValueError("旋转角度仅支持 90、180 或 270 度。") from error
+                with pymupdf.open(stream=data, filetype="pdf") as document:
+                    if document.needs_pass:
+                        raise ValueError("该 PDF 有密码保护，暂不支持处理。")
+                    pages = parse_page_ranges(request.form.get("pages", ""), document.page_count)
+                    if not 0 <= page_index < document.page_count:
+                        raise ValueError("预览页码超出 PDF 页面范围。")
+                    if page_index in pages:
+                        page = document[page_index]
+                        page.set_rotation((page.rotation + angle) % 360)
+                    page = document[page_index]
+                    scale = 1200 / page.rect.width
+                    png = page.get_pixmap(
+                        matrix=pymupdf.Matrix(scale, scale), alpha=False
+                    ).tobytes("png")
+                return app.response_class(png, mimetype="image/png")
+
+            options = options_from_form()
             png = preview_page(data, options, page_index=page_index, max_width=1200)
             return app.response_class(png, mimetype="image/png")
         except ValueError as error:
@@ -125,6 +149,42 @@ def create_app() -> Flask:
             return jsonify(error=str(error)), 400
         except Exception:
             return jsonify(error="无法导出 PDF，请检查文件并重试。"), 400
+
+    @app.post("/api/rotate")
+    def api_rotate():
+        try:
+            data, original_name = uploaded_pdf()
+            try:
+                angle = int(request.form.get("angle", ""))
+            except (TypeError, ValueError) as error:
+                raise ValueError("旋转角度仅支持 90、180 或 270 度。") from error
+
+            with pymupdf.open(stream=data, filetype="pdf") as document:
+                if document.needs_pass:
+                    raise ValueError("该 PDF 有密码保护，暂不支持处理。")
+                pages = parse_page_ranges(request.form.get("pages", ""), document.page_count)
+
+            with tempfile.TemporaryDirectory(prefix="pdfquay-rotate-") as temporary:
+                directory = Path(temporary)
+                source = directory / "source.pdf"
+                output = directory / "rotated.pdf"
+                source.write_bytes(data)
+                rotate_pdf(source, output, pages, angle)
+                result = output.read_bytes()
+
+            safe_name = secure_filename(Path(original_name).name) or "文档.pdf"
+            if not safe_name.lower().endswith(".pdf"):
+                safe_name += ".pdf"
+            return send_file(
+                io.BytesIO(result),
+                mimetype="application/pdf",
+                as_attachment=True,
+                download_name=f"已旋转_{safe_name}",
+            )
+        except ValueError as error:
+            return jsonify(error=str(error)), 400
+        except Exception:
+            return jsonify(error="无法旋转 PDF，请检查文件并重试。"), 400
 
     @app.post("/api/outline")
     def api_outline():
