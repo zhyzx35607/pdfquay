@@ -1,0 +1,171 @@
+Preparing worktree (detached HEAD 789a11c)
+HEAD is now at 789a11c 修复：让 CI 在所有分支和 PR 上触发
+TESTED_HEAD_SHA=789a11ca90298faebe1f7ffd892f9103f78b4546
+UTC_START=2026-12-15T20:56:50Z
+SOURCE=unmodified detached git worktree
+
+GIT_STATUS_BEFORE:
+GIT_STATUS_BEFORE_EXIT_CODE=0
+
+PLATFORM:
+PRETTY_NAME="Ubuntu 24.04.1 LTS"
+NAME="Ubuntu"
+VERSION_ID="24.04"
+VERSION="24.04.1 LTS (Noble Numbat)"
+VERSION_CODENAME=noble
+ID=ubuntu
+ID_LIKE=debian
+HOME_URL="https://www.ubuntu.com/"
+SUPPORT_URL="https://help.ubuntu.com/"
+BUG_REPORT_URL="https://bugs.launchpad.net/ubuntu/"
+PRIVACY_POLICY_URL="https://www.ubuntu.com/legal/terms-and-policies/privacy-policy"
+UBUNTU_CODENAME=noble
+LOGO=ubuntu-logo
+Python 3.11.18
+PYTHON_EXECUTABLE=<WORKSPACE>/.tmp/round3/pr18/venv/bin/python
+
+CLEAN_ENV_INITIAL_PACKAGES:
+pip==26.3
+setuptools==79.0.1
+
+WORKFLOW_SOURCE:
+name: Python CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install --no-cache-dir .
+      - run: python -m compileall -q pdfquay
+      - run: python -m unittest discover -s tests -v
+      - run: python tests/e2e_smoke.py
+      - run: python scripts/smoke_pdf_page_range_split.py
+      - run: python -m pdfquay --help
+186d3784d1810952135f8b75cce41388d7e3494cfeb6a345fbf0c5611bc2e733  .github/workflows/ci.yml
+90e9ee57a9d26c5b43a91f588e18522702380322a890c2ef3e48b7c27d718016  tests/e2e_smoke.py
+
+$ python -m pip install --no-cache-dir .
+Looking in indexes: https://mirrors.aliyun.com/pypi/simple/
+Processing ./.
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Getting requirements to build wheel: started
+  Getting requirements to build wheel: finished with status 'done'
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Collecting Flask>=3.0 (from pdfquay==0.1.0)
+  Downloading flask-3.1.3-py3-none-any.whl (103 kB)
+Collecting PyMuPDF<2,>=1.24 (from pdfquay==0.1.0)
+  Downloading pymupdf-1.28.2-cp310-abi3-manylinux_2_28_x86_64.whl (25.8 MB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 25.8/25.8 MB 2.5 MB/s  0:00:10
+Collecting pypdf>=4 (from pdfquay==0.1.0)
+  Downloading pypdf-7.4.0-py3-none-any.whl (439 kB)
+Collecting blinker>=1.9.0 (from Flask>=3.0->pdfquay==0.1.0)
+  Downloading blinker-1.9.0-py3-none-any.whl (8.5 kB)
+Collecting click>=8.1.3 (from Flask>=3.0->pdfquay==0.1.0)
+  Downloading click-8.5.1-py3-none-any.whl (126 kB)
+Collecting itsdangerous>=2.2.0 (from Flask>=3.0->pdfquay==0.1.0)
+  Downloading itsdangerous-2.2.0-py3-none-any.whl (16 kB)
+Collecting jinja2>=3.1.2 (from Flask>=3.0->pdfquay==0.1.0)
+  Downloading jinja2-3.1.6-py3-none-any.whl (134 kB)
+Collecting markupsafe>=2.1.1 (from Flask>=3.0->pdfquay==0.1.0)
+  Downloading markupsafe-3.0.4-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (22 kB)
+Collecting werkzeug>=3.1.0 (from Flask>=3.0->pdfquay==0.1.0)
+  Downloading werkzeug-3.1.9-py3-none-any.whl (228 kB)
+Building wheels for collected packages: pdfquay
+  Building wheel for pdfquay (pyproject.toml): started
+  Building wheel for pdfquay (pyproject.toml): finished with status 'done'
+  Created wheel for pdfquay: filename=pdfquay-0.1.0-py3-none-any.whl size=26741 sha256=5c02ef1086750fe696588920e5060977154386d84b115586c658800e13951100
+  Stored in directory: <WORKSPACE>/.tmp/round3/pr18/tmp/pip-ephem-wheel-cache-i_yqfzmp/wheels/8a/50/17/51131c8d92ff18c1bb56b1be35cd15f92716ec866fc524eb11
+Successfully built pdfquay
+Installing collected packages: pypdf, PyMuPDF, markupsafe, itsdangerous, click, blinker, werkzeug, jinja2, Flask, pdfquay
+
+Successfully installed Flask-3.1.3 PyMuPDF-1.28.2 blinker-1.9.0 click-8.5.1 itsdangerous-2.2.0 jinja2-3.1.6 markupsafe-3.0.4 pdfquay-0.1.0 pypdf-7.4.0 werkzeug-3.1.9
+
+[notice] A new release of pip is available: 26.3 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+ENTRY_EXIT_CODE=0
+
+$ python -m compileall -q pdfquay
+ENTRY_EXIT_CODE=0
+
+$ python -m unittest discover -s tests -v
+test_split_does_not_overwrite_existing_output (test_cli.SplitCliTest.test_split_does_not_overwrite_existing_output) ... ok
+test_split_writes_one_pdf_per_range_in_input_order (test_cli.SplitCliTest.test_split_writes_one_pdf_per_range_in_input_order) ... ok
+test_extract_preserves_source_and_requested_page_order (test_core.CoreSmokeTest.test_extract_preserves_source_and_requested_page_order) ... ok
+test_page_ranges_preserve_requested_order (test_core.CoreSmokeTest.test_page_ranges_preserve_requested_order) ... ok
+test_page_ranges_reject_invalid_input (test_core.CoreSmokeTest.test_page_ranges_reject_invalid_input) ... ok
+test_split_by_ranges_writes_groups_in_requested_order (test_core.CoreSmokeTest.test_split_by_ranges_writes_groups_in_requested_order) ... ok
+test_split_ranges_keep_each_comma_item_as_a_group (test_core.CoreSmokeTest.test_split_ranges_keep_each_comma_item_as_a_group) ... ok
+test_split_ranges_reject_invalid_input (test_core.CoreSmokeTest.test_split_ranges_reject_invalid_input) ... ok
+test_read_and_write_two_level_outline_preserves_original_pages (test_outline_editor.OutlineEditorSmokeTest.test_read_and_write_two_level_outline_preserves_original_pages) ... ok
+test_cli_outputs_new_file_and_rejects_overwriting_source (test_page_numbers.PageNumbersSmokeTest.test_cli_outputs_new_file_and_rejects_overwriting_source) ... ok
+test_numbering_preserves_mixed_page_geometry_and_content (test_page_numbers.PageNumbersSmokeTest.test_numbering_preserves_mixed_page_geometry_and_content) ... ok
+test_three_footer_positions_render_in_their_visual_regions (test_page_numbers.PageNumbersSmokeTest.test_three_footer_positions_render_in_their_visual_regions) ... ok
+test_web_preview_and_download_process_uploaded_pdf (test_page_numbers.PageNumbersSmokeTest.test_web_preview_and_download_process_uploaded_pdf) ... ok
+test_split_rejects_bad_pdf_with_json_error (test_web.SplitApiTest.test_split_rejects_bad_pdf_with_json_error) ... invalid pdf header: b'not a'
+EOF marker not found
+ok
+test_split_rejects_invalid_ranges_with_chinese_error (test_web.SplitApiTest.test_split_rejects_invalid_ranges_with_chinese_error) ... ok
+test_split_returns_zip_with_one_pdf_per_range (test_web.SplitApiTest.test_split_returns_zip_with_one_pdf_per_range) ... ok
+
+----------------------------------------------------------------------
+Ran 16 tests in 8.303s
+
+OK
+ENTRY_EXIT_CODE=0
+
+$ python tests/e2e_smoke.py
+PDFQuay number-pages CLI and local web smoke test passed
+ENTRY_EXIT_CODE=0
+
+$ python scripts/smoke_pdf_page_range_split.py
+PDFQuay page-range split HTTP smoke test passed
+ENTRY_EXIT_CODE=0
+
+$ python -m pdfquay --help
+usage: pdfquay [-h] {number-pages,split,serve} ...
+
+在本机整理 PDF 文件。
+
+positional arguments:
+  {number-pages,split,serve}
+    number-pages        为 PDF 页面添加页码
+    split               按页码范围拆分 PDF
+    serve               启动本机网页工具
+
+options:
+  -h, --help            显示帮助并退出
+ENTRY_EXIT_CODE=0
+
+INSTALLED_PACKAGES:
+blinker==1.9.0
+click==8.5.1
+Flask==3.1.3
+itsdangerous==2.2.0
+Jinja2==3.1.6
+MarkupSafe==3.0.4
+pdfquay==0.1.0
+pip==26.3
+pymupdf==1.28.2
+pypdf==7.4.0
+setuptools==79.0.1
+Werkzeug==3.1.9
+
+GIT_STATUS_AFTER:
+
+WORKFLOW_EXIT_CODE=0
+UTC_END=2026-12-15T20:58:08Z
+RUNNER_REAL_EXIT_CODE=0
