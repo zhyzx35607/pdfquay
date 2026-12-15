@@ -7,6 +7,7 @@ import re
 import tempfile
 from collections.abc import Iterable, Sequence
 from contextlib import ExitStack
+from io import BytesIO
 from pathlib import Path
 
 from pypdf import PdfReader, PdfWriter
@@ -87,6 +88,36 @@ def extract_pages(
             writer.add_page(reader.pages[index])
         _write_pdf(writer, destination)
     return destination
+
+
+def extract_pages_bytes(source: bytes, pages: Sequence[int]) -> bytes:
+    """Extract 0-based indexes into one PDF, preserving order and duplicates."""
+    if not isinstance(source, bytes):
+        raise ValueError("PDF 数据格式无效。")
+    try:
+        reader = PdfReader(BytesIO(source), strict=False)
+    except (OSError, PdfReadError, EOFError, ValueError) as error:
+        raise ValueError("无法读取 PDF，请选择有效的 PDF 文件。") from error
+
+    if reader.is_encrypted:
+        raise ValueError("不支持加密 PDF。请先解除密码保护。")
+    try:
+        page_count = len(reader.pages)
+    except (OSError, PdfReadError, EOFError, ValueError) as error:
+        raise ValueError("无法读取 PDF，请选择有效的 PDF 文件。") from error
+    if page_count < 1:
+        raise ValueError("PDF 中没有可处理的页面。")
+
+    indexes = _validate_indexes(pages, page_count)
+    writer = PdfWriter()
+    output = BytesIO()
+    try:
+        for index in indexes:
+            writer.add_page(reader.pages[index])
+        writer.write(output)
+    except (OSError, PdfReadError, EOFError, ValueError) as error:
+        raise ValueError("无法生成抽取后的 PDF，请检查源文件后重试。") from error
+    return output.getvalue()
 
 
 def split_pdf(
