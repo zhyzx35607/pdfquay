@@ -47,6 +47,27 @@ def parse_page_ranges(spec: str, page_count: int) -> list[int]:
     return pages
 
 
+def parse_split_ranges(spec: str, page_count: int) -> list[list[int]]:
+    """Parse comma-separated output ranges into 0-based page-index groups.
+
+    A comma separates output files for splitting.  Each item can be one
+    1-based page number or an inclusive range, such as ``"1-2,4,7-8"``.
+    Page order within each group is preserved.
+    """
+    if not isinstance(spec, str) or not spec.strip():
+        raise ValueError("请至少指定一个页码范围。")
+    if page_count < 1:
+        raise ValueError("PDF 中没有可处理的页面。")
+
+    groups: list[list[int]] = []
+    for piece in spec.split(","):
+        piece = piece.strip()
+        if not piece:
+            raise ValueError("页码范围不能为空。")
+        groups.append(parse_page_ranges(piece, page_count))
+    return groups
+
+
 def pdf_page_count(source: str | Path) -> int:
     """Read and validate a PDF before returning its number of pages."""
     with ExitStack() as stack:
@@ -97,31 +118,29 @@ def split_pdf(
     """Write one PDF per 0-based page-index group as ``split-01.pdf``, etc."""
     source_path = Path(source)
     directory = Path(output_dir)
-    if not ranges:
+    range_groups = list(ranges)
+    if not range_groups:
         raise ValueError("拆分至少需要指定一个页码范围。")
 
-    results = [directory / f"split-{number:02d}.pdf" for number in range(1, len(ranges) + 1)]
-    for result in results:
-        _ensure_output_is_not_input(result, [source_path])
+    with ExitStack() as stack:
+        reader = _open_pdf(stack, source_path)
+        return _split_pdf_reader(source_path, directory, reader, range_groups)
 
-    directory.mkdir(parents=True, exist_ok=True)
-    written: list[Path] = []
-    try:
-        with ExitStack() as stack:
-            reader = _open_pdf(stack, source_path)
-            page_count = len(reader.pages)
-            for result, page_indexes in zip(results, ranges, strict=True):
-                indexes = _validate_indexes(page_indexes, page_count)
-                writer = PdfWriter()
-                for index in indexes:
-                    writer.add_page(reader.pages[index])
-                _write_pdf(writer, result)
-                written.append(result)
-    except Exception:
-        for result in written:
-            result.unlink(missing_ok=True)
-        raise
-    return results
+
+def split_pdf_by_ranges(
+    source: str | Path, output_dir: str | Path, spec: str
+) -> list[Path]:
+    """Split a PDF using comma-separated 1-based ranges.
+
+    Each comma-separated item becomes one output PDF.  For example,
+    ``"1-2,4-5,6"`` writes three files containing pages 1-2, 4-5, and 6.
+    """
+    source_path = Path(source)
+    directory = Path(output_dir)
+    with ExitStack() as stack:
+        reader = _open_pdf(stack, source_path)
+        ranges = parse_split_ranges(spec, len(reader.pages))
+        return _split_pdf_reader(source_path, directory, reader, ranges)
 
 
 def rotate_pdf(
@@ -178,6 +197,36 @@ def create_demo_pdf(output: str | Path) -> Path:
     finally:
         buffer.close()
     return destination
+
+
+def _split_pdf_reader(
+    source: Path,
+    directory: Path,
+    reader: PdfReader,
+    ranges: Sequence[Sequence[int]],
+) -> list[Path]:
+    """Write validated page groups from an already-open reader."""
+    results = [directory / f"split-{number:02d}.pdf" for number in range(1, len(ranges) + 1)]
+    for result in results:
+        _ensure_output_is_not_input(result, [source])
+
+    # Validate every group before writing any output so a bad later range
+    # cannot leave an incomplete set of split files behind.
+    indexes_by_group = [_validate_indexes(page_indexes, len(reader.pages)) for page_indexes in ranges]
+    directory.mkdir(parents=True, exist_ok=True)
+    written: list[Path] = []
+    try:
+        for result, indexes in zip(results, indexes_by_group, strict=True):
+            writer = PdfWriter()
+            for index in indexes:
+                writer.add_page(reader.pages[index])
+            _write_pdf(writer, result)
+            written.append(result)
+    except Exception:
+        for result in written:
+            result.unlink(missing_ok=True)
+        raise
+    return results
 
 
 def _open_pdf(stack: ExitStack, source: Path) -> PdfReader:

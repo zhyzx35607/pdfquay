@@ -23,6 +23,7 @@
     <nav class="tool-tabs" aria-label="PDF 工具">
       <button class="tool-tab active" type="button" data-tool="numbers" aria-pressed="true">添加页码</button>
       <button class="tool-tab" type="button" data-tool="outline" aria-pressed="false">章节书签</button>
+      <button class="tool-tab" type="button" data-tool="split" aria-pressed="false">拆分 PDF</button>
     </nav>
 
     <section class="upload-panel panel" aria-label="选择 PDF 文件">
@@ -75,6 +76,33 @@
           <p class="outline-empty">选择 PDF 文件以读取现有书签。</p>
         </div>
         <button id="save-outline" class="download" type="button" disabled><span aria-hidden="true">↓</span> 下载带章节书签的 PDF</button>
+      </div>
+
+      <div class="split-settings panel tool-panel" data-tool-panel="split" hidden>
+        <div class="section-title"><span class="step">02</span><div><h2>按页码范围拆分</h2><p>每个范围会生成一个独立的 PDF 文件</p></div></div>
+        <div class="split-form">
+          <label class="field split-range-field" for="range-spec">
+            <span>页码范围</span>
+            <input id="range-spec" name="ranges" type="text" inputmode="text" autocomplete="off" placeholder="例如：1-3, 5-6" aria-describedby="range-help">
+            <small id="range-help">使用逗号分隔多个范围，页码从 1 开始。可输入单页，例如 4。</small>
+          </label>
+          <p id="range-count" class="range-count" aria-live="polite">选择文件后可查看总页数。</p>
+        </div>
+        <div class="note"><span aria-hidden="true">ⓘ</span><p>范围按输入顺序拆分，原始 PDF 不会被修改。下载内容是一个 ZIP 压缩包。</p></div>
+        <button id="split-download" class="download" type="button" disabled><span aria-hidden="true">↓</span> 拆分并下载 ZIP</button>
+
+        <section id="split-result" class="split-result" hidden aria-live="polite">
+          <div class="split-result-heading"><div><span class="preview-kicker">拆分结果</span><h3>已生成拆分文件</h3></div><span id="split-result-count" class="page-count"></span></div>
+          <p id="split-result-summary" class="split-result-summary"></p>
+          <ul id="split-file-list" class="split-file-list"></ul>
+          <button id="split-result-download" class="secondary-download" type="button" disabled>↓ 再次下载 ZIP</button>
+        </section>
+
+        <section class="local-example" aria-label="本地命令行示例">
+          <div class="local-example-heading"><div><span class="preview-kicker">本地操作</span><h3>命令行示例</h3></div><button id="copy-split-command" class="copy-button" type="button" disabled>复制</button></div>
+          <code id="split-command" class="command-example">pdfquay split input.pdf --ranges "1-3, 5-6" -o split-output</code>
+          <p>在终端运行同样的拆分操作，文件会保存在输出目录中。</p>
+        </section>
       </div>
 
       <div class="preview panel">

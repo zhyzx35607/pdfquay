@@ -12,6 +12,16 @@ const download = document.querySelector("#download");
 const addOutlineRoot = document.querySelector("#add-outline-root");
 const saveOutline = document.querySelector("#save-outline");
 const outlineList = document.querySelector("#outline-list");
+const rangeSpec = document.querySelector("#range-spec");
+const rangeCount = document.querySelector("#range-count");
+const splitDownload = document.querySelector("#split-download");
+const splitResult = document.querySelector("#split-result");
+const splitResultCount = document.querySelector("#split-result-count");
+const splitResultSummary = document.querySelector("#split-result-summary");
+const splitFileList = document.querySelector("#split-file-list");
+const splitResultDownload = document.querySelector("#split-result-download");
+const splitCommand = document.querySelector("#split-command");
+const copySplitCommand = document.querySelector("#copy-split-command");
 const status = document.querySelector("#status");
 
 let sourceFile = null;
@@ -22,6 +32,11 @@ let outline = [];
 let previewSequence = 0;
 let previewTimer = null;
 let previewUrl = null;
+let splitZipUrl = null;
+let splitZipName = "split.zip";
+let fileLoadSequence = 0;
+let splitRequestSequence = 0;
+let splitInProgress = false;
 
 function updatePager() {
   previous.disabled = !totalPages || pageIndex === 0;
@@ -34,9 +49,118 @@ function formData(includePage = false) {
   data.append("position", document.querySelector('input[name="position"]:checked').value);
   data.append("format", document.querySelector('input[name="format"]:checked').value);
   data.append("start", document.querySelector("#start").value);
-  data.append("skip", activeTool === "outline" ? String(totalPages) : document.querySelector("#skip").value);
+  data.append("skip", activeTool === "numbers" ? document.querySelector("#skip").value : String(totalPages));
   if (includePage) data.append("page", String(pageIndex));
   return data;
+}
+
+function splitFormData(file = sourceFile, ranges = rangeSpec.value.trim()) {
+  const data = new FormData();
+  data.append("file", file);
+  data.append("ranges", ranges);
+  return data;
+}
+
+function parseRangeSpec(spec) {
+  const pieces = String(spec || "").split(",").map((piece) => piece.trim());
+  if (!spec || !pieces.length || pieces.some((piece) => !piece)) {
+    throw new Error("请至少输入一个页码或页码范围。");
+  }
+  return pieces.map((piece) => {
+    const match = /^(\d+)(?:\s*-\s*(\d+))?$/.exec(piece);
+    if (!match) {
+      throw new Error(`无效的页码范围：${piece}。请使用 1、2-4 这样的格式。`);
+    }
+    const first = Number(match[1]);
+    const last = Number(match[2] || match[1]);
+    if (first < 1 || last < 1 || first > last) {
+      throw new Error(`页码范围不能倒序：${piece}。`);
+    }
+    if (totalPages && last > totalPages) {
+      throw new Error(`页码 ${last} 超出 PDF 的总页数 ${totalPages}。`);
+    }
+    return { label: piece, first, last };
+  });
+}
+
+function splitCommandText() {
+  const fileName = sourceFile ? sourceFile.name : "input.pdf";
+  const ranges = rangeSpec.value.trim() || "1-3, 5-6";
+  return `pdfquay split ${JSON.stringify(fileName)} --ranges ${JSON.stringify(ranges)} -o split-output`;
+}
+
+function clearSplitResult() {
+  splitResult.hidden = true;
+  splitResultCount.textContent = "";
+  splitResultSummary.textContent = "";
+  splitFileList.replaceChildren();
+  splitResultDownload.disabled = true;
+  if (splitZipUrl) {
+    URL.revokeObjectURL(splitZipUrl);
+    splitZipUrl = null;
+  }
+  splitZipName = "split.zip";
+}
+
+function updateSplitUi() {
+  splitCommand.textContent = splitCommandText();
+  const hasSource = Boolean(sourceFile && totalPages);
+  copySplitCommand.disabled = !hasSource;
+  if (!hasSource) {
+    rangeCount.textContent = "选择文件后可查看总页数。";
+    splitDownload.disabled = true;
+    return;
+  }
+  try {
+    const pieces = parseRangeSpec(rangeSpec.value.trim());
+    const selectedPages = pieces.reduce((count, piece) => count + piece.last - piece.first + 1, 0);
+    rangeCount.textContent = `${pieces.length} 个文件，共包含 ${selectedPages} 页（PDF 共 ${totalPages} 页）`;
+    splitDownload.disabled = splitInProgress;
+  } catch (error) {
+    rangeCount.textContent = error.message;
+    splitDownload.disabled = true;
+  }
+}
+
+function triggerDownload(url, name) {
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+}
+
+function renderSplitResult(pieces, zipUrl, zipName) {
+  splitResult.hidden = false;
+  splitResultCount.textContent = `${pieces.length} 个文件`;
+  splitResultSummary.textContent = `输入范围：${pieces.map((piece) => piece.label).join(", ")}`;
+  splitFileList.replaceChildren();
+  pieces.forEach((piece, index) => {
+    const item = document.createElement("li");
+    const name = document.createElement("strong");
+    name.textContent = `split-${String(index + 1).padStart(2, "0")}.pdf`;
+    const detail = document.createElement("span");
+    detail.textContent = `第 ${piece.label} 页`;
+    item.append(name, detail);
+    splitFileList.append(item);
+  });
+  splitZipUrl = zipUrl;
+  splitZipName = zipName;
+  splitResultDownload.disabled = false;
+}
+
+function responseDownloadName(response) {
+  const disposition = response.headers.get("Content-Disposition") || "";
+  const encodedName = disposition.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
+  if (encodedName) {
+    try {
+      return decodeURIComponent(encodedName);
+    } catch {
+      // Fall through to the regular filename or a safe default.
+    }
+  }
+  return disposition.match(/filename="?([^";]+)"?/i)?.[1] || "split.zip";
 }
 
 function setEmpty(message, detail = "") {
@@ -76,15 +200,13 @@ function normalizeOutline(items) {
   }));
 }
 
-async function loadOutline() {
+async function loadOutline(file) {
   const data = new FormData();
-  data.append("file", sourceFile);
+  data.append("file", file);
   const response = await fetch("/api/outline", { method: "POST", body: data });
   if (!response.ok) return readError(response, "无法读取 PDF 书签。");
   const result = await response.json();
-  outline = normalizeOutline(result.outline);
-  renderOutline();
-  return outline.length;
+  return normalizeOutline(result.outline);
 }
 
 async function loadFile(file) {
@@ -97,6 +219,10 @@ async function loadFile(file) {
     status.textContent = "文件超过 50 MiB 上传限制。";
     return;
   }
+  const loadSequence = ++fileLoadSequence;
+  splitRequestSequence += 1;
+  splitInProgress = false;
+  clearSplitResult();
   clearTimeout(previewTimer);
   previewSequence += 1;
   if (previewUrl) {
@@ -110,20 +236,26 @@ async function loadFile(file) {
   fileLabel.textContent = file.name;
   fileSubtitle.textContent = (file.size / 1024 / 1024).toFixed(2) + " MiB";
   pageCount.textContent = "读取中";
+  rangeCount.textContent = "正在读取 PDF 页数…";
   download.disabled = true;
   addOutlineRoot.disabled = true;
   saveOutline.disabled = true;
+  splitDownload.disabled = true;
+  copySplitCommand.disabled = true;
   renderOutline();
   updatePager();
   setEmpty("正在读取 PDF", "请稍候");
   status.textContent = "正在读取页面信息…";
   try {
     const response = await fetch("/api/info", { method: "POST", body: formData() });
+    if (loadSequence !== fileLoadSequence) return;
     if (!response.ok) return await readError(response, "无法读取这个 PDF。");
     const result = await response.json();
+    if (loadSequence !== fileLoadSequence) return;
     totalPages = result.pages;
     if (!totalPages) throw new Error("该 PDF 没有页面。");
     pageCount.textContent = totalPages + " 页";
+    updateSplitUi();
     pageLabel.textContent = "第 1 页，共 " + totalPages + " 页";
     download.disabled = false;
     addOutlineRoot.disabled = false;
@@ -131,15 +263,29 @@ async function loadFile(file) {
     updatePager();
     status.textContent = "PDF 已就绪，正在生成预览…";
     renderPreview();
-    const existing = await loadOutline();
-    status.textContent = existing
+    let outlineError = "";
+    try {
+      outline = await loadOutline(file);
+    } catch (error) {
+      outline = [];
+      addOutlineRoot.disabled = true;
+      saveOutline.disabled = true;
+      outlineError = `无法读取现有书签（${error.message}），页码和拆分功能仍可使用。`;
+    }
+    if (loadSequence !== fileLoadSequence) return;
+    renderOutline();
+    updateSplitUi();
+    const existing = outline.length;
+    status.textContent = outlineError || (existing
       ? "已读取 " + existing + " 个一级书签，可直接编辑。"
-      : "PDF 已就绪，可添加章节书签。";
+      : "PDF 已就绪，可添加章节书签。");
   } catch (error) {
+    if (loadSequence !== fileLoadSequence) return;
     totalPages = 0;
     pageCount.textContent = "无法读取";
     addOutlineRoot.disabled = true;
     saveOutline.disabled = true;
+    updateSplitUi();
     setEmpty("无法读取这个 PDF", "请检查文件是否完整且未加密");
     status.textContent = error.message;
   }
@@ -166,6 +312,8 @@ async function renderPreview() {
     pageLabel.textContent = "第 " + (pageIndex + 1) + " 页，共 " + totalPages + " 页";
     if (activeTool === "outline") {
       status.textContent = "已定位到第 " + (pageIndex + 1) + " 页，可将书签指向此页。";
+    } else if (activeTool === "split") {
+      status.textContent = "正在预览原始 PDF 第 " + (pageIndex + 1) + " 页。";
     } else {
       status.textContent = pageIndex < Number(document.querySelector("#skip").value)
         ? "当前显示的是跳过页，此页不会添加页码。"
@@ -250,7 +398,9 @@ function setTool(tool) {
   document.querySelectorAll("[data-tool-panel]").forEach((panel) => {
     panel.hidden = panel.dataset.toolPanel !== tool;
   });
-  previewTitle.textContent = tool === "outline" ? "检查章节目标页" : "检查页码位置";
+  if (tool === "outline") previewTitle.textContent = "检查章节目标页";
+  else if (tool === "split") previewTitle.textContent = "预览原始 PDF";
+  else previewTitle.textContent = "检查页码位置";
   if (sourceFile) renderPreview();
 }
 
@@ -273,6 +423,63 @@ uploadArea.addEventListener("drop", (event) => {
 
 document.querySelectorAll(".tool-tab").forEach((button) => {
   button.addEventListener("click", () => setTool(button.dataset.tool));
+});
+
+rangeSpec.addEventListener("input", () => {
+  splitRequestSequence += 1;
+  splitInProgress = false;
+  clearSplitResult();
+  updateSplitUi();
+});
+
+splitDownload.addEventListener("click", async () => {
+  if (!sourceFile || !totalPages || splitDownload.disabled) return;
+  const file = sourceFile;
+  const ranges = rangeSpec.value.trim();
+  const requestSequence = ++splitRequestSequence;
+  const pieces = parseRangeSpec(ranges);
+  splitInProgress = true;
+  clearSplitResult();
+  updateSplitUi();
+  status.textContent = "正在拆分 PDF 并生成 ZIP…";
+  try {
+    const response = await fetch("/api/split", {
+      method: "POST",
+      body: splitFormData(file, ranges),
+    });
+    if (requestSequence !== splitRequestSequence) return;
+    if (!response.ok) return await readError(response, "PDF 拆分失败。");
+    const zip = await response.blob();
+    if (requestSequence !== splitRequestSequence || sourceFile !== file) return;
+    const zipUrl = URL.createObjectURL(zip);
+    const zipName = responseDownloadName(response);
+    renderSplitResult(pieces, zipUrl, zipName);
+    triggerDownload(zipUrl, zipName);
+    status.textContent = "已生成并下载拆分 ZIP，原文件保持不变。";
+  } catch (error) {
+    if (requestSequence === splitRequestSequence) status.textContent = error.message;
+  } finally {
+    if (requestSequence === splitRequestSequence) {
+      splitInProgress = false;
+      updateSplitUi();
+    }
+  }
+});
+
+splitResultDownload.addEventListener("click", () => {
+  if (splitZipUrl) triggerDownload(splitZipUrl, splitZipName);
+});
+
+copySplitCommand.addEventListener("click", async () => {
+  if (!sourceFile) return;
+  try {
+    await navigator.clipboard.writeText(splitCommandText());
+    copySplitCommand.textContent = "已复制";
+    status.textContent = "命令行示例已复制。";
+    setTimeout(() => { copySplitCommand.textContent = "复制"; }, 1400);
+  } catch {
+    status.textContent = "无法访问剪贴板，请手动复制命令行示例。";
+  }
 });
 
 document.querySelectorAll('input[name="position"], input[name="format"]').forEach((input) => {

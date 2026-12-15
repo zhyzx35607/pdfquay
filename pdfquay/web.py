@@ -2,6 +2,8 @@
 
 import io
 import json
+import tempfile
+import zipfile
 from pathlib import Path
 
 import pymupdf
@@ -9,6 +11,7 @@ from flask import Flask, jsonify, render_template, request, send_file
 from werkzeug.exceptions import RequestEntityTooLarge
 from werkzeug.utils import secure_filename
 
+from .core import split_pdf_by_ranges
 from .page_numbers import NumberingOptions, number_pages, preview_page
 from .outline_editor import read_outline, write_outline
 
@@ -125,6 +128,42 @@ def create_app() -> Flask:
             return jsonify(error=str(error)), 400
         except Exception:
             return jsonify(error="无法导出 PDF，请检查文件并重试。"), 400
+
+    @app.post("/api/split")
+    def api_split():
+        try:
+            data, original_name = uploaded_pdf()
+            ranges_spec = request.form.get("ranges", "")
+
+            with tempfile.TemporaryDirectory(prefix="pdfquay-split-") as temporary:
+                temporary_path = Path(temporary)
+                source_path = temporary_path / "source.pdf"
+                output_dir = temporary_path / "parts"
+                source_path.write_bytes(data)
+
+                # Each comma-separated item becomes one output document.
+                output_paths = split_pdf_by_ranges(source_path, output_dir, ranges_spec)
+
+                archive = io.BytesIO()
+                with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as bundle:
+                    for output_path in output_paths:
+                        bundle.write(output_path, arcname=output_path.name)
+                archive.seek(0)
+
+            safe_name = secure_filename(Path(original_name).name) or "文档.pdf"
+            if not safe_name.lower().endswith(".pdf"):
+                safe_name += ".pdf"
+            download_stem = Path(safe_name).stem or "文档"
+            return send_file(
+                archive,
+                mimetype="application/zip",
+                as_attachment=True,
+                download_name=f"已拆分_{download_stem}.zip",
+            )
+        except ValueError as error:
+            return jsonify(error=str(error)), 400
+        except Exception:
+            return jsonify(error="无法拆分 PDF，请检查文件并重试。"), 400
 
     @app.post("/api/outline")
     def api_outline():
