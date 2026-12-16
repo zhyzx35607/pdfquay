@@ -92,21 +92,8 @@ def extract_pages(
 
 def extract_pages_bytes(source: bytes, pages: Sequence[int]) -> bytes:
     """Extract 0-based indexes into one PDF, preserving order and duplicates."""
-    if not isinstance(source, bytes):
-        raise ValueError("PDF 数据格式无效。")
-    try:
-        reader = PdfReader(BytesIO(source), strict=False)
-    except (OSError, PdfReadError, EOFError, ValueError) as error:
-        raise ValueError("无法读取 PDF，请选择有效的 PDF 文件。") from error
-
-    if reader.is_encrypted:
-        raise ValueError("不支持加密 PDF。请先解除密码保护。")
-    try:
-        page_count = len(reader.pages)
-    except (OSError, PdfReadError, EOFError, ValueError) as error:
-        raise ValueError("无法读取 PDF，请选择有效的 PDF 文件。") from error
-    if page_count < 1:
-        raise ValueError("PDF 中没有可处理的页面。")
+    reader = _open_pdf_bytes(source)
+    page_count = len(reader.pages)
 
     indexes = _validate_indexes(pages, page_count)
     writer = PdfWriter()
@@ -118,6 +105,11 @@ def extract_pages_bytes(source: bytes, pages: Sequence[int]) -> bytes:
     except (OSError, PdfReadError, EOFError, ValueError) as error:
         raise ValueError("无法生成抽取后的 PDF，请检查源文件后重试。") from error
     return output.getvalue()
+
+
+def pdf_page_count_bytes(source: bytes) -> int:
+    """Read and validate an uploaded PDF before returning its number of pages."""
+    return len(_open_pdf_bytes(source).pages)
 
 
 def split_pdf(
@@ -224,6 +216,22 @@ def _open_pdf(stack: ExitStack, source: Path) -> PdfReader:
         raise
     except (OSError, PdfReadError, EOFError) as error:
         raise ValueError(f"无法读取 PDF：{source}。文件可能已损坏或格式不受支持。") from error
+
+
+def _open_pdf_bytes(source: bytes) -> PdfReader:
+    if not isinstance(source, bytes):
+        raise ValueError("PDF 数据格式无效。")
+    try:
+        reader = PdfReader(BytesIO(source), strict=False)
+        if reader.is_encrypted:
+            raise ValueError("不支持加密 PDF。请先解除密码保护。")
+        if len(reader.pages) < 1:
+            raise ValueError("PDF 中没有可处理的页面。")
+        return reader
+    except ValueError:
+        raise
+    except (OSError, PdfReadError, EOFError) as error:
+        raise ValueError("无法读取 PDF，请选择有效的 PDF 文件。") from error
 
 
 def _validate_indexes(pages: Iterable[int], page_count: int) -> list[int]:
