@@ -9,6 +9,7 @@ from flask import Flask, jsonify, render_template, request, send_file
 from werkzeug.exceptions import RequestEntityTooLarge
 from werkzeug.utils import secure_filename
 
+from .core import extract_pages_bytes, parse_page_ranges, pdf_page_count_bytes
 from .page_numbers import NumberingOptions, number_pages, preview_page
 from .outline_editor import read_outline, write_outline
 from .page_organizer import organize_pages
@@ -36,6 +37,19 @@ def create_app() -> Flask:
         if len(data) > MAX_UPLOAD_BYTES:
             raise ValueError("文件超过 50 MiB 上传限制。")
         return data, uploaded.filename
+
+    def extraction_from_form(data: bytes) -> tuple[int, list[int]]:
+        try:
+            page_count = pdf_page_count_bytes(data)
+        except ValueError:
+            raise
+        except Exception as error:
+            raise ValueError("无法读取 PDF，请选择有效的 PDF 文件。") from error
+
+        ranges = request.form.get("ranges")
+        if ranges is None:
+            ranges = request.form.get("pages", "")
+        return page_count, parse_page_ranges(ranges, page_count)
 
     def organization_from_form(data: bytes) -> tuple[list[int], dict[int, int]]:
         try:
@@ -102,6 +116,66 @@ def create_app() -> Flask:
                     raise ValueError("二级书签格式无效。")
                 entries.append({"title": child.get("title"), "page": child.get("page"), "level": 2})
         return entries
+
+    @app.post("/api/extract/info")
+    def api_extract_info():
+        try:
+            data, _name = uploaded_pdf()
+            page_count, pages = extraction_from_form(data)
+            return jsonify(page_count=page_count, pages=[page + 1 for page in pages])
+        except ValueError as error:
+            return jsonify(error=str(error)), 400
+        except Exception:
+            return jsonify(error="无法读取 PDF，请检查文件是否完整且未加密。"), 400
+
+    @app.post("/api/extract/preview")
+    def api_extract_preview():
+        try:
+            data, _name = uploaded_pdf()
+            _page_count, pages = extraction_from_form(data)
+            try:
+                output_page = int(request.form.get("page", "1"))
+            except ValueError as error:
+                raise ValueError("预览页码无效。") from error
+            if output_page < 1 or output_page > len(pages):
+                raise ValueError("预览页码超出最终页面范围。")
+
+            with pymupdf.open(stream=data, filetype="pdf") as document:
+                page = document[pages[output_page - 1]]
+                scale = min(1200 / page.rect.width, 1200 / page.rect.height)
+                png = page.get_pixmap(
+                    matrix=pymupdf.Matrix(scale, scale), alpha=False
+                ).tobytes("png")
+            return app.response_class(
+                png,
+                mimetype="image/png",
+                headers={"X-Page": str(output_page)},
+            )
+        except ValueError as error:
+            return jsonify(error=str(error)), 400
+        except Exception:
+            return jsonify(error="无法生成预览，请检查 PDF 文件。"), 400
+
+    @app.post("/api/extract-pages")
+    @app.post("/api/extract/download")
+    def api_extract_download():
+        try:
+            data, original_name = uploaded_pdf()
+            _page_count, pages = extraction_from_form(data)
+            result = extract_pages_bytes(data, pages)
+            safe_name = secure_filename(Path(original_name).name) or "文档.pdf"
+            if not safe_name.lower().endswith(".pdf"):
+                safe_name += ".pdf"
+            return send_file(
+                io.BytesIO(result),
+                mimetype="application/pdf",
+                as_attachment=True,
+                download_name=f"已抽取_{safe_name}",
+            )
+        except ValueError as error:
+            return jsonify(error=str(error)), 400
+        except Exception:
+            return jsonify(error="无法导出抽取后的 PDF，请检查文件并重试。"), 400
 
     @app.post("/api/info")
     def api_info():

@@ -4,6 +4,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from .core import extract_pages_bytes, parse_page_ranges, pdf_page_count
 from .page_numbers import NumberingOptions, number_pages
 
 
@@ -41,6 +42,20 @@ def _parser() -> argparse.ArgumentParser:
     organizer.add_argument(
         "--rotate", action="append", default=[], metavar="页码:角度",
         help="按原页码顺时针旋转 90、180 或 270 度，可重复此参数或用逗号分隔",
+    )
+
+    extraction = commands.add_parser(
+        "extract-pages", help="按页码范围抽取页面到一个新 PDF", add_help=False
+    )
+    extraction.add_argument("-h", "--help", action="help", help="显示帮助并退出")
+    extraction.add_argument("input", type=Path, help="原始 PDF 文件")
+    extraction.add_argument(
+        "--pages", required=True, metavar="页码范围",
+        help="要抽取的页码，使用逗号分隔单页或连续范围，例如 2-4,7,10-12",
+    )
+    extraction.add_argument(
+        "-o", "--output", required=True, type=Path,
+        help="抽取后的新 PDF 文件（不会覆盖已有文件）",
     )
 
     server = commands.add_parser("serve", help="启动本机网页工具", add_help=False)
@@ -159,12 +174,50 @@ def _organize(args: argparse.Namespace) -> int:
     return 0
 
 
+def _extract_pages(args: argparse.Namespace) -> int:
+    source = args.input
+    output = args.output
+    try:
+        if not source.is_file():
+            raise ValueError(f"找不到输入文件：{source}")
+        if source.resolve() == output.resolve():
+            raise ValueError("输入文件与输出文件相同；请另选输出路径。")
+        if output.exists():
+            raise ValueError(f"输出文件已存在，为保护原文件不会覆盖：{output}")
+        if not output.parent.is_dir():
+            raise ValueError(f"输出目录不存在：{output.parent}")
+
+        pages = parse_page_ranges(args.pages, pdf_page_count(source))
+        result = extract_pages_bytes(source.read_bytes(), pages)
+        # 以独占方式创建，避免检查路径后被其他进程抢先创建而覆盖文件。
+        created = False
+        try:
+            with output.open("xb") as stream:
+                created = True
+                stream.write(result)
+        except Exception:
+            if created:
+                output.unlink(missing_ok=True)
+            raise
+    except (ValueError, OSError) as error:
+        print(f"错误：{error}", file=sys.stderr)
+        return 2
+    except Exception as error:
+        print(f"无法抽取 PDF 页面：{error}", file=sys.stderr)
+        return 2
+
+    print(f"已保存抽取后的 PDF：{output}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     if args.command == "number-pages":
         return _number_pages(args)
     if args.command == "organize":
         return _organize(args)
+    if args.command == "extract-pages":
+        return _extract_pages(args)
 
     from .web import create_app
 
