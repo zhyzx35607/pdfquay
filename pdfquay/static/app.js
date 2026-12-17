@@ -399,9 +399,10 @@ function addMergeFiles(files) {
   if (acceptedFiles.length) mergeFiles.push(...acceptedFiles);
   renderMergeFiles();
   updateUploadLabel();
-  if (rejectedFiles.length) status.textContent = rejectedFiles.join("；");
   if (acceptedFiles.length) {
-    status.textContent = "正在读取待合并 PDF 的页面信息…";
+    status.textContent = rejectedFiles.length
+      ? `已添加 ${acceptedFiles.length} 个文件；未添加：${rejectedFiles.join("；")}`
+      : "正在读取待合并 PDF 的页面信息…";
     refreshMergeInfo();
   } else if (rejectedFiles.length) {
     status.textContent = rejectedFiles.join("；");
