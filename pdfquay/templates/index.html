@@ -72,7 +72,8 @@
 
       <div class="extract-settings panel tool-panel" data-tool-panel="extract" hidden>
         <div class="section-title options-heading"><span class="step">02</span><div><h2>提取 PDF 页面</h2><p>输入页码或连续范围，可按任意顺序重复页面</p></div></div>
-        <label class="extract-field" for="extract-ranges"><span>页码范围</span><input id="extract-ranges" type="text" inputmode="text" placeholder="例如 1-3,5,5" autocomplete="off" disabled><small>用逗号分隔页码与范围，范围两端均包含</small></label>
+        <p id="extract-source-count" class="extract-source-count" aria-live="polite">选择 PDF 后显示原文页数。</p>
+        <label class="extract-field" for="extract-ranges"><span>页码范围</span><input id="extract-ranges" type="text" inputmode="text" placeholder="例如 1-3,5,5" autocomplete="off" aria-describedby="extract-range-help extract-range-error" disabled><small id="extract-range-help">用逗号分隔页码与范围，范围两端均包含</small><small id="extract-range-error" class="extract-range-error" aria-live="polite"></small></label>
         <div class="extract-order" aria-label="规范化后的提取顺序"><span>导出顺序</span><p id="extract-page-list" aria-live="polite">读取文件后显示</p></div>
         <button id="download-extracted" class="download" type="button" disabled><span aria-hidden="true">↓</span> 下载提取后的 PDF</button>
       </div>
