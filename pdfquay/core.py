@@ -65,11 +65,68 @@ def merge_pdfs(inputs: Sequence[str | Path], output: str | Path) -> Path:
     writer = PdfWriter()
     with ExitStack() as stack:
         for source in paths:
-            reader = _open_pdf(stack, source)
-            for page in reader.pages:
-                writer.add_page(page)
+            try:
+                reader = _open_pdf(stack, source)
+                for page in reader.pages:
+                    writer.add_page(page)
+            except ValueError:
+                raise
+            except Exception as error:
+                raise ValueError(
+                    f"无法读取 PDF：{source}。文件可能已损坏或格式不受支持。"
+                ) from error
         _write_pdf(writer, destination)
     return destination
+
+
+def merge_pdfs_bytes(
+    inputs: Sequence[bytes], names: Sequence[str] | None = None
+) -> bytes:
+    """Merge uploaded PDF bytes in order and return an independent PDF.
+
+    ``names`` is used only to make validation errors identify the upload that
+    caused them.  The source byte strings are never modified.
+    """
+    sources = list(inputs)
+    if len(sources) < 2:
+        raise ValueError("合并至少需要两个 PDF 文件。")
+
+    labels = (
+        list(names)
+        if names is not None
+        else [f"第 {index} 个文件" for index in range(1, len(sources) + 1)]
+    )
+    if len(labels) != len(sources):
+        raise ValueError("合并文件名称与文件数量不一致。")
+
+    writer = PdfWriter()
+    current_label = labels[0]
+    try:
+        for source, label in zip(sources, labels, strict=True):
+            current_label = label
+            try:
+                reader = _open_pdf_bytes(source)
+                for page in reader.pages:
+                    writer.add_page(page)
+            except ValueError as error:
+                raise ValueError(f"文件“{label}”：{error}") from error
+            except Exception as error:
+                raise ValueError(
+                    f"文件“{label}”：无法读取 PDF。文件可能已损坏或格式不受支持。"
+                ) from error
+
+        output = BytesIO()
+        try:
+            writer.write(output)
+        except (OSError, PdfReadError, EOFError, ValueError) as error:
+            raise ValueError("无法生成合并后的 PDF，请检查文件并重试。") from error
+        return output.getvalue()
+    except ValueError:
+        raise
+    except Exception as error:
+        raise ValueError(
+            f"文件“{current_label}”：无法生成合并后的 PDF，请检查文件并重试。"
+        ) from error
 
 
 def extract_pages(
@@ -231,15 +288,21 @@ def _open_pdf(stack: ExitStack, source: Path) -> PdfReader:
     try:
         stream = stack.enter_context(source.open("rb"))
         reader = PdfReader(stream, strict=False)
-        if reader.is_encrypted:
-            raise ValueError(f"不支持加密 PDF：{source}。请先解除密码保护。")
-        if len(reader.pages) == 0:
-            raise ValueError(f"PDF 中没有可处理的页面：{source}。")
-        return reader
-    except ValueError:
-        raise
-    except (OSError, PdfReadError, EOFError) as error:
+    except Exception as error:
         raise ValueError(f"无法读取 PDF：{source}。文件可能已损坏或格式不受支持。") from error
+    try:
+        encrypted = reader.is_encrypted
+    except Exception as error:
+        raise ValueError(f"无法读取 PDF：{source}。文件可能已损坏或格式不受支持。") from error
+    if encrypted:
+        raise ValueError(f"不支持加密 PDF：{source}。请先解除密码保护。")
+    try:
+        page_count = len(reader.pages)
+    except Exception as error:
+        raise ValueError(f"无法读取 PDF：{source}。文件可能已损坏或格式不受支持。") from error
+    if page_count == 0:
+        raise ValueError(f"PDF 中没有可处理的页面：{source}。")
+    return reader
 
 
 def _open_pdf_bytes(source: bytes) -> PdfReader:
@@ -247,15 +310,21 @@ def _open_pdf_bytes(source: bytes) -> PdfReader:
         raise ValueError("PDF 数据格式无效。")
     try:
         reader = PdfReader(BytesIO(source), strict=False)
-        if reader.is_encrypted:
-            raise ValueError("不支持加密 PDF。请先解除密码保护。")
-        if len(reader.pages) < 1:
-            raise ValueError("PDF 中没有可处理的页面。")
-        return reader
-    except ValueError:
-        raise
-    except (OSError, PdfReadError, EOFError) as error:
+    except Exception as error:
         raise ValueError("无法读取 PDF，请选择有效的 PDF 文件。") from error
+    try:
+        encrypted = reader.is_encrypted
+    except Exception as error:
+        raise ValueError("无法读取 PDF，请选择有效的 PDF 文件。") from error
+    if encrypted:
+        raise ValueError("不支持加密 PDF。请先解除密码保护。")
+    try:
+        page_count = len(reader.pages)
+    except Exception as error:
+        raise ValueError("无法读取 PDF，请选择有效的 PDF 文件。") from error
+    if page_count < 1:
+        raise ValueError("PDF 中没有可处理的页面。")
+    return reader
 
 
 def _validate_indexes(pages: Iterable[int], page_count: int) -> list[int]:

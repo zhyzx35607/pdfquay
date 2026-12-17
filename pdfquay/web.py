@@ -12,6 +12,7 @@ from werkzeug.utils import secure_filename
 
 from .core import (
     extract_pages_bytes,
+    merge_pdfs_bytes,
     parse_page_ranges,
     pdf_page_count_bytes,
     split_pages_bytes,
@@ -21,11 +22,12 @@ from .outline_editor import read_outline, write_outline
 from .page_organizer import organize_pages
 
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
+MULTIPART_OVERHEAD_BYTES = 1024 * 1024
 
 
 def create_app() -> Flask:
     app = Flask(__name__)
-    app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_BYTES
+    app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_BYTES + MULTIPART_OVERHEAD_BYTES
 
     @app.errorhandler(RequestEntityTooLarge)
     def too_large(_error):
@@ -44,6 +46,34 @@ def create_app() -> Flask:
             raise ValueError("文件超过 50 MiB 上传限制。")
         return data, uploaded.filename
 
+    def uploaded_merge_pdfs() -> tuple[list[bytes], list[str]]:
+        """Read repeated merge uploads while preserving their request order."""
+        uploads = request.files.getlist("files")
+        if not uploads:
+            uploads = request.files.getlist("file")
+        if len(uploads) < 2:
+            raise ValueError("合并至少需要选择两个 PDF 文件。")
+
+        sources: list[bytes] = []
+        names: list[str] = []
+        total_bytes = 0
+        for index, uploaded in enumerate(uploads, start=1):
+            filename = Path(uploaded.filename or "").name
+            if not filename:
+                raise ValueError(f"第 {index} 个文件未提供文件名，请重新选择。")
+            try:
+                data = uploaded.stream.read(MAX_UPLOAD_BYTES + 1)
+            except Exception as error:
+                raise ValueError(f"文件“{filename}”读取失败，请重试。") from error
+            if len(data) > MAX_UPLOAD_BYTES:
+                raise ValueError(f"文件“{filename}”超过 50 MiB 上传限制。")
+            total_bytes += len(data)
+            if total_bytes > MAX_UPLOAD_BYTES:
+                raise ValueError("合并文件总大小超过 50 MiB 上传限制，请移除部分文件后重试。")
+            sources.append(data)
+            names.append(filename)
+        return sources, names
+
     def extraction_from_form(data: bytes) -> tuple[int, list[int]]:
         try:
             page_count = pdf_page_count_bytes(data)
@@ -56,6 +86,16 @@ def create_app() -> Flask:
         if ranges is None:
             ranges = request.form.get("pages", "")
         return page_count, parse_page_ranges(ranges, page_count)
+
+    def merge_page_counts(sources: list[bytes], names: list[str]) -> list[dict[str, int | str]]:
+        details: list[dict[str, int | str]] = []
+        for source, name in zip(sources, names, strict=True):
+            try:
+                page_count = pdf_page_count_bytes(source)
+            except ValueError as error:
+                raise ValueError(f"文件“{name}”：{error}") from error
+            details.append({"name": name, "page_count": page_count})
+        return details
 
     def organization_from_form(data: bytes) -> tuple[list[int], dict[int, int]]:
         try:
@@ -215,6 +255,33 @@ def create_app() -> Flask:
             return jsonify(error=str(error)), 400
         except Exception:
             return jsonify(error="无法导出拆分后的 PDF，请检查文件并重试。"), 400
+
+    @app.post("/api/merge/info")
+    def api_merge_info():
+        try:
+            sources, names = uploaded_merge_pdfs()
+            files = merge_page_counts(sources, names)
+            return jsonify(files=files, total_pages=sum(item["page_count"] for item in files))
+        except ValueError as error:
+            return jsonify(error=str(error)), 400
+        except Exception:
+            return jsonify(error="无法读取待合并的 PDF，请检查文件并重试。"), 400
+
+    @app.post("/api/merge/download")
+    def api_merge_download():
+        try:
+            sources, names = uploaded_merge_pdfs()
+            result = merge_pdfs_bytes(sources, names)
+            return send_file(
+                io.BytesIO(result),
+                mimetype="application/pdf",
+                as_attachment=True,
+                download_name="已合并_合并文档.pdf",
+            )
+        except ValueError as error:
+            return jsonify(error=str(error)), 400
+        except Exception:
+            return jsonify(error="无法合并 PDF，请检查文件并重试。"), 400
 
     @app.post("/api/info")
     def api_info():

@@ -6,6 +6,9 @@ const pageWrap = document.querySelector("#page-wrap");
 const pageCount = document.querySelector("#page-count");
 const pageLabel = document.querySelector("#page-label");
 const previewTitle = document.querySelector("#preview-title");
+const introEyebrow = document.querySelector("#intro-eyebrow");
+const introTitle = document.querySelector("#intro-title");
+const introDescription = document.querySelector("#intro-description");
 const previous = document.querySelector("#prev");
 const next = document.querySelector("#next");
 const download = document.querySelector("#download");
@@ -23,6 +26,9 @@ const organizerSequence = document.querySelector("#organizer-sequence");
 const organizerCount = document.querySelector("#organizer-count");
 const undoPageRemoval = document.querySelector("#undo-page-removal");
 const downloadOrganized = document.querySelector("#download-organized");
+const mergeSummary = document.querySelector("#merge-summary");
+const mergeFilesList = document.querySelector("#merge-files");
+const downloadMerged = document.querySelector("#download-merged");
 const status = document.querySelector("#status");
 
 let sourceFile = null;
@@ -47,6 +53,12 @@ let organizerPreviewGeneration = 0;
 let previewSequence = 0;
 let previewTimer = null;
 let previewUrl = null;
+let mergeFiles = [];
+let mergeInfoSequence = 0;
+let mergeInfoStatus = "idle";
+let mergeInfoError = "";
+let mergeTotalPages = 0;
+let mergeDownloading = false;
 
 function updatePager() {
   const pageCountForTool = pageCountForActiveTool();
@@ -55,6 +67,7 @@ function updatePager() {
 }
 
 function pageCountForActiveTool() {
+  if (activeTool === "merge") return 0;
   if (activeTool === "organizer") return organizerPages.length;
   if (activeTool === "extract") return extractionValid ? extractedPages.length : 0;
   if (activeTool === "split") return splitPreviewPages().length;
@@ -208,6 +221,194 @@ function startDownload(pdf, filename) {
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function mergeFormData(files = mergeFiles) {
+  const data = new FormData();
+  files.forEach(({ file }) => data.append("files", file, file.name));
+  return data;
+}
+
+function formatFileSize(bytes) {
+  return `${(bytes / 1024 / 1024).toFixed(2)} MiB`;
+}
+
+function updateUploadLabel() {
+  if (activeTool === "merge") {
+    if (mergeFiles.length) {
+      const totalBytes = mergeFiles.reduce((total, item) => total + item.file.size, 0);
+      fileLabel.textContent = `${mergeFiles.length} 个 PDF 文件`;
+      fileSubtitle.textContent = `${formatFileSize(totalBytes)} · 可继续添加文件`;
+    } else {
+      fileLabel.textContent = "点击选择 PDF 文件";
+      fileSubtitle.textContent = "可多选文件，列表顺序就是合并顺序";
+    }
+    return;
+  }
+  fileLabel.textContent = sourceFile?.name || "点击选择 PDF 文件";
+  fileSubtitle.textContent = sourceFile
+    ? formatFileSize(sourceFile.size)
+    : "或将文件拖放到这里";
+}
+
+function updateMergeControls() {
+  const totalBytes = mergeFiles.reduce((total, item) => total + item.file.size, 0);
+  const exceedsLimit = totalBytes > 50 * 1024 * 1024;
+  const sizeLabel = formatFileSize(totalBytes);
+  if (!mergeFiles.length) {
+    mergeSummary.textContent = "选择至少两个 PDF 文件。";
+  } else if (exceedsLimit) {
+    mergeSummary.textContent = `总大小为 ${sizeLabel}，超过 50 MiB 限制。请移除文件后再合并。`;
+  } else if (mergeFiles.length < 2) {
+    mergeSummary.textContent = `已选择 1 个 PDF（${sizeLabel}），还需至少 1 个文件。`;
+  } else if (mergeInfoStatus === "loading") {
+    mergeSummary.textContent = `正在读取 ${mergeFiles.length} 个 PDF 的页面数…`;
+  } else if (mergeInfoStatus === "error") {
+    mergeSummary.textContent = mergeInfoError;
+  } else if (mergeInfoStatus === "ready") {
+    mergeSummary.textContent = `${mergeFiles.length} 个 PDF · 共 ${mergeTotalPages} 页 · ${sizeLabel}`;
+  } else {
+    mergeSummary.textContent = `${mergeFiles.length} 个 PDF · ${sizeLabel}`;
+  }
+
+  downloadMerged.disabled = mergeDownloading
+    || mergeFiles.length < 2
+    || exceedsLimit
+    || mergeInfoStatus !== "ready";
+  fileInput.disabled = mergeDownloading;
+  if (activeTool === "merge") {
+    pageCount.textContent = mergeInfoStatus === "ready"
+      ? `${mergeTotalPages} 页`
+      : mergeFiles.length ? "读取中" : "等待文件";
+    updatePager();
+    updateUploadLabel();
+  }
+}
+
+function renderMergeFiles() {
+  mergeFilesList.replaceChildren();
+  if (!mergeFiles.length) {
+    const empty = document.createElement("li");
+    empty.className = "merge-empty";
+    empty.textContent = "选择至少两个 PDF 文件后，可在此调整顺序。";
+    mergeFilesList.append(empty);
+    updateMergeControls();
+    return;
+  }
+
+  mergeFiles.forEach(({ file, pageCount: count }, index) => {
+    const row = document.createElement("li");
+    row.className = "merge-file-row";
+
+    const position = document.createElement("span");
+    position.className = "merge-position";
+    position.textContent = String(index + 1);
+    position.setAttribute("aria-hidden", "true");
+
+    const copy = document.createElement("div");
+    copy.className = "merge-file-copy";
+    const name = document.createElement("strong");
+    name.textContent = file.name;
+    name.title = file.name;
+    const details = document.createElement("small");
+    details.textContent = `${formatFileSize(file.size)} · ${count === null ? "页面数待读取" : `${count} 页`}`;
+    copy.append(name, details);
+
+    const controls = document.createElement("div");
+    controls.className = "merge-controls";
+    [
+      ["up", "上移", "↑", index === 0],
+      ["down", "下移", "↓", index === mergeFiles.length - 1],
+      ["remove", "移除", "×", false],
+    ].forEach(([action, label, icon, atBoundary]) => {
+      const button = document.createElement("button");
+      button.className = `merge-control${action === "remove" ? " remove-merge-file" : ""}`;
+      button.type = "button";
+      button.textContent = icon;
+      button.title = label;
+      button.setAttribute("aria-label", `${label} ${file.name}`);
+      button.dataset.mergeAction = action;
+      button.dataset.mergeIndex = String(index);
+      button.disabled = mergeDownloading || Boolean(atBoundary);
+      controls.append(button);
+    });
+    row.append(position, copy, controls);
+    mergeFilesList.append(row);
+  });
+  updateMergeControls();
+}
+
+async function refreshMergeInfo() {
+  const sequence = ++mergeInfoSequence;
+  mergeTotalPages = 0;
+  mergeInfoError = "";
+  const totalBytes = mergeFiles.reduce((total, item) => total + item.file.size, 0);
+  if (mergeFiles.length < 2 || totalBytes > 50 * 1024 * 1024) {
+    mergeInfoStatus = "idle";
+    mergeFiles.forEach((item) => { item.pageCount = null; });
+    renderMergeFiles();
+    return;
+  }
+
+  mergeInfoStatus = "loading";
+  mergeFiles.forEach((item) => { item.pageCount = null; });
+  renderMergeFiles();
+  try {
+    const response = await fetch("/api/merge/info", { method: "POST", body: mergeFormData() });
+    if (!response.ok) return await readError(response, "无法读取待合并的 PDF。");
+    const result = await response.json();
+    if (sequence !== mergeInfoSequence) return;
+    mergeFiles.forEach((item, index) => {
+      item.pageCount = Number(result.files?.[index]?.page_count) || 0;
+    });
+    mergeTotalPages = Number(result.total_pages) || 0;
+    mergeInfoStatus = "ready";
+    renderMergeFiles();
+  } catch (error) {
+    if (sequence !== mergeInfoSequence) return;
+    mergeInfoStatus = "error";
+    mergeInfoError = error.message;
+    renderMergeFiles();
+    status.textContent = error.message;
+  }
+}
+
+function addMergeFiles(files) {
+  const selectedFiles = Array.from(files);
+  if (!selectedFiles.length) return;
+  const acceptedFiles = [];
+  const rejectedFiles = [];
+  selectedFiles.forEach((file) => {
+    if (!(file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf"))) {
+      rejectedFiles.push(`${file.name} 不是 PDF 文件`);
+    } else if (file.size > 50 * 1024 * 1024) {
+      rejectedFiles.push(`${file.name} 超过 50 MiB 上传限制`);
+    } else {
+      acceptedFiles.push({ file, pageCount: null });
+    }
+  });
+  if (acceptedFiles.length) mergeFiles.push(...acceptedFiles);
+  renderMergeFiles();
+  updateUploadLabel();
+  if (rejectedFiles.length) status.textContent = rejectedFiles.join("；");
+  if (acceptedFiles.length) {
+    status.textContent = "正在读取待合并 PDF 的页面信息…";
+    refreshMergeInfo();
+  } else if (rejectedFiles.length) {
+    status.textContent = rejectedFiles.join("；");
+  }
+}
+
+function showMergePreview() {
+  ++previewSequence;
+  clearTimeout(previewTimer);
+  if (previewUrl) {
+    URL.revokeObjectURL(previewUrl);
+    previewUrl = null;
+  }
+  pageLabel.textContent = "—";
+  setEmpty("合并模式下不提供页面预览", "请在左侧检查文件并调整合并顺序。");
+  updateMergeControls();
 }
 
 function revokeOrganizerPreviews() {
@@ -751,6 +952,12 @@ function renderOutline() {
 
 function setTool(tool) {
   activeTool = tool;
+  fileInput.multiple = tool === "merge";
+  introEyebrow.lastChild.textContent = tool === "merge" ? " 合并 PDF" : " 页面整理";
+  introTitle.textContent = tool === "merge" ? "按顺序合并 PDF 文件" : "整理 PDF 页面顺序";
+  introDescription.textContent = tool === "merge"
+    ? "添加多个 PDF 并调整文件顺序，合并后一次下载。文件只在本机处理。"
+    : "拖动页面调整顺序，旋转方向或移除多余页面。文件只在本机处理。";
   document.querySelectorAll(".tool-tab").forEach((button) => {
     const active = button.dataset.tool === tool;
     button.classList.toggle("active", active);
@@ -763,14 +970,21 @@ function setTool(tool) {
     ? "检查章节目标页"
     : tool === "organizer" ? "检查整理后的页面"
       : tool === "extract" ? "检查提取页面顺序"
-        : tool === "split" ? "检查待拆分页面" : "检查页码位置";
+        : tool === "split" ? "检查待拆分页面"
+          : tool === "merge" ? "检查待合并文件" : "检查页码位置";
+  updateUploadLabel();
   if (sourceFile && tool === "organizer") renderOrganizer();
   updateExtractionControls();
   pageIndex = Math.min(pageIndex, Math.max(pageCountForActiveTool() - 1, 0));
   updatePager();
   if (sourceFile && tool !== "organizer" && tool !== "extract" && tool !== "split") pageCount.textContent = `${totalPages} 页`;
   if (tool === "split") updateSplitControls();
-  if (sourceFile) renderPreview();
+  if (tool === "merge") {
+    showMergePreview();
+    if (mergeFiles.length && mergeInfoStatus !== "ready") refreshMergeInfo();
+  } else if (sourceFile) {
+    renderPreview();
+  }
 }
 
 function siblingCollection(path) {
@@ -778,7 +992,12 @@ function siblingCollection(path) {
   return parts.length === 1 ? outline : outline[parts[0]].children;
 }
 
-fileInput.addEventListener("change", () => loadFile(fileInput.files[0]));
+fileInput.addEventListener("change", () => {
+  const selectedFiles = Array.from(fileInput.files);
+  fileInput.value = "";
+  if (activeTool === "merge") addMergeFiles(selectedFiles);
+  else loadFile(selectedFiles[0]);
+});
 uploadArea.addEventListener("dragover", (event) => {
   event.preventDefault();
   uploadArea.classList.add("dragging");
@@ -787,11 +1006,31 @@ uploadArea.addEventListener("dragleave", () => uploadArea.classList.remove("drag
 uploadArea.addEventListener("drop", (event) => {
   event.preventDefault();
   uploadArea.classList.remove("dragging");
-  loadFile(event.dataTransfer.files[0]);
+  if (activeTool === "merge") addMergeFiles(event.dataTransfer.files);
+  else loadFile(event.dataTransfer.files[0]);
 });
 
 document.querySelectorAll(".tool-tab").forEach((button) => {
   button.addEventListener("click", () => setTool(button.dataset.tool));
+});
+
+mergeFilesList.addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-merge-action]");
+  if (!button || mergeDownloading) return;
+  const index = Number(button.dataset.mergeIndex);
+  const action = button.dataset.mergeAction;
+  if (!Number.isInteger(index) || !mergeFiles[index]) return;
+  if (action === "remove") {
+    mergeFiles.splice(index, 1);
+  } else if (action === "up" && index > 0) {
+    [mergeFiles[index - 1], mergeFiles[index]] = [mergeFiles[index], mergeFiles[index - 1]];
+  } else if (action === "down" && index < mergeFiles.length - 1) {
+    [mergeFiles[index + 1], mergeFiles[index]] = [mergeFiles[index], mergeFiles[index + 1]];
+  } else {
+    return;
+  }
+  renderMergeFiles();
+  refreshMergeInfo();
 });
 
 addSplitRange.addEventListener("click", () => {
@@ -1097,5 +1336,30 @@ downloadOrganized.addEventListener("click", async () => {
     status.textContent = error.message;
   } finally {
     downloadOrganized.disabled = !organizerPages.length;
+  }
+});
+
+downloadMerged.addEventListener("click", async () => {
+  const files = [...mergeFiles];
+  if (files.length < 2 || mergeInfoStatus !== "ready") return;
+  const totalBytes = files.reduce((total, item) => total + item.file.size, 0);
+  if (totalBytes > 50 * 1024 * 1024) return;
+  mergeDownloading = true;
+  renderMergeFiles();
+  status.textContent = "正在按列表顺序合并 PDF…";
+  try {
+    const response = await fetch("/api/merge/download", {
+      method: "POST",
+      body: mergeFormData(files),
+    });
+    if (!response.ok) return await readError(response, "PDF 合并失败。");
+    const pdf = await response.blob();
+    startDownload(pdf, "已合并_合并文档.pdf");
+    status.textContent = "已下载合并后的 PDF。";
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    mergeDownloading = false;
+    renderMergeFiles();
   }
 });
