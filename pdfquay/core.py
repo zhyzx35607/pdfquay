@@ -107,6 +107,30 @@ def extract_pages_bytes(source: bytes, pages: Sequence[int]) -> bytes:
     return output.getvalue()
 
 
+def split_pages_bytes(
+    source: bytes, ranges: Sequence[Sequence[int]]
+) -> list[bytes]:
+    """Split 0-based page-index groups into separate PDFs in memory."""
+    if not ranges:
+        raise ValueError("拆分至少需要指定一个页码范围。")
+
+    reader = _open_pdf_bytes(source)
+    page_count = len(reader.pages)
+    results: list[bytes] = []
+    for page_indexes in ranges:
+        indexes = _validate_indexes(page_indexes, page_count)
+        writer = PdfWriter()
+        output = BytesIO()
+        try:
+            for index in indexes:
+                writer.add_page(reader.pages[index])
+            writer.write(output)
+        except (OSError, PdfReadError, EOFError, ValueError) as error:
+            raise ValueError("无法生成拆分后的 PDF，请检查源文件后重试。") from error
+        results.append(output.getvalue())
+    return results
+
+
 def pdf_page_count_bytes(source: bytes) -> int:
     """Read and validate an uploaded PDF before returning its number of pages."""
     return len(_open_pdf_bytes(source).pages)

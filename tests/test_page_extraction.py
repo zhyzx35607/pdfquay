@@ -8,12 +8,13 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 import pymupdf
 from pypdf import PdfReader, PdfWriter
 
-from pdfquay.core import extract_pages_bytes, parse_page_ranges
+from pdfquay.core import extract_pages_bytes, parse_page_ranges, split_pages_bytes
 from pdfquay.web import create_app
 
 
@@ -74,6 +75,19 @@ class PageExtractionCoreTest(ExtractionFixture):
         self.assert_extracted_pages(
             extract_pages_bytes(self.source_data, pages), [5, 2, 2, 1, 2]
         )
+
+    def test_split_bytes_writes_each_page_group_as_separate_pdf(self):
+        results = split_pages_bytes(self.source_data, [[0, 1], [3, 4]])
+
+        self.assertEqual(len(results), 2)
+        self.assert_extracted_pages(results[0], [1, 2])
+        self.assert_extracted_pages(results[1], [4, 5])
+
+    def test_split_bytes_rejects_empty_groups_and_out_of_range_indexes(self):
+        for ranges in ([], [[]], [[5]]):
+            with self.subTest(ranges=ranges), self.assertRaises(ValueError):
+                split_pages_bytes(self.source_data, ranges)
+        self.assert_source_unchanged()
 
     def test_bytes_reject_invalid_indexes(self):
         for pages in ([], [-1], [5], [True], [1.0], ["1"]):
@@ -168,6 +182,32 @@ class PageExtractionWebTest(ExtractionFixture):
                 self.assertIn("attachment", response.headers["Content-Disposition"])
                 self.assert_extracted_pages(response.data, [5, 2, 2, 1, 2])
 
+    def test_split_download_returns_zip_with_one_pdf_per_repeated_range(self):
+        response = self.post(
+            "/api/split/download", {"ranges": ["5,2,2,1-2", "4,5"]}
+        )
+
+        self.assertEqual(response.status_code, 200, response.get_json(silent=True))
+        self.assertEqual(response.mimetype, "application/zip")
+        self.assertIn("attachment", response.headers["Content-Disposition"])
+        with zipfile.ZipFile(io.BytesIO(response.data)) as archive:
+            self.assertEqual(archive.namelist(), ["source_01.pdf", "source_02.pdf"])
+            self.assert_extracted_pages(archive.read("source_01.pdf"), [5, 2, 2, 1, 2])
+            self.assert_extracted_pages(archive.read("source_02.pdf"), [4, 5])
+        self.assert_source_unchanged()
+
+    def test_split_download_rejects_missing_and_invalid_ranges_with_chinese_json(self):
+        for values in (
+            {}, {"ranges": "1,,2"}, {"ranges": "6"},
+            {"ranges": ["1-2", ""]},
+            {"ranges": ["1-2", "1,,2"]},
+            {"ranges": ["1-2", "6"]},
+        ):
+            with self.subTest(values=values):
+                response = self.post("/api/split/download", values)
+                self.assert_chinese_error(response)
+                self.assert_source_unchanged()
+
     def test_download_rejects_invalid_ranges_with_chinese_json(self):
         for endpoint, field in (
             ("/api/extract/download", "ranges"),
@@ -185,6 +225,7 @@ class PageExtractionWebTest(ExtractionFixture):
         for endpoint in (
             "/api/extract/info", "/api/extract/preview",
             "/api/extract/download", "/api/extract-pages",
+            "/api/split/download",
         ):
             with self.subTest(endpoint=endpoint, source="missing"):
                 self.assert_chinese_error(self.client.post(endpoint, data={"ranges": "1", "pages": "1"}))

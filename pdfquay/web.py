@@ -2,6 +2,7 @@
 
 import io
 import json
+import zipfile
 from pathlib import Path
 
 import pymupdf
@@ -9,7 +10,12 @@ from flask import Flask, jsonify, render_template, request, send_file
 from werkzeug.exceptions import RequestEntityTooLarge
 from werkzeug.utils import secure_filename
 
-from .core import extract_pages_bytes, parse_page_ranges, pdf_page_count_bytes
+from .core import (
+    extract_pages_bytes,
+    parse_page_ranges,
+    pdf_page_count_bytes,
+    split_pages_bytes,
+)
 from .page_numbers import NumberingOptions, number_pages, preview_page
 from .outline_editor import read_outline, write_outline
 from .page_organizer import organize_pages
@@ -176,6 +182,39 @@ def create_app() -> Flask:
             return jsonify(error=str(error)), 400
         except Exception:
             return jsonify(error="无法导出抽取后的 PDF，请检查文件并重试。"), 400
+
+    @app.post("/api/split/download")
+    def api_split_download():
+        try:
+            data, original_name = uploaded_pdf()
+            page_count = pdf_page_count_bytes(data)
+            range_specs = request.form.getlist("ranges")
+            if not range_specs:
+                raise ValueError("拆分至少需要指定一个页码范围。")
+            page_groups = [
+                parse_page_ranges(range_spec, page_count) for range_spec in range_specs
+            ]
+            split_pdfs = split_pages_bytes(data, page_groups)
+
+            safe_name = secure_filename(Path(original_name).name) or "文档.pdf"
+            if not safe_name.lower().endswith(".pdf"):
+                safe_name += ".pdf"
+            base_name = Path(safe_name).stem or "文档"
+            archive = io.BytesIO()
+            with zipfile.ZipFile(archive, mode="w", compression=zipfile.ZIP_DEFLATED) as bundle:
+                for index, pdf_bytes in enumerate(split_pdfs, start=1):
+                    bundle.writestr(f"{base_name}_{index:02d}.pdf", pdf_bytes)
+
+            return send_file(
+                io.BytesIO(archive.getvalue()),
+                mimetype="application/zip",
+                as_attachment=True,
+                download_name=f"已拆分_{base_name}.zip",
+            )
+        except ValueError as error:
+            return jsonify(error=str(error)), 400
+        except Exception:
+            return jsonify(error="无法导出拆分后的 PDF，请检查文件并重试。"), 400
 
     @app.post("/api/info")
     def api_info():
