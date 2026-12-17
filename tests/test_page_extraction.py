@@ -14,7 +14,12 @@ from pathlib import Path
 import pymupdf
 from pypdf import PdfReader, PdfWriter
 
-from pdfquay.core import extract_pages_bytes, parse_page_ranges, split_pages_bytes
+from pdfquay.core import (
+    extract_pages,
+    extract_pages_bytes,
+    parse_page_ranges,
+    split_pages_bytes,
+)
 from pdfquay.web import create_app
 
 
@@ -69,6 +74,28 @@ class ExtractionFixture(unittest.TestCase):
 
 
 class PageExtractionCoreTest(ExtractionFixture):
+    def test_file_extraction_preserves_order_duplicates_and_geometry(self):
+        output = self.directory / "extracted.pdf"
+        pages = parse_page_ranges("5,2,2,1-2", 5)
+
+        extract_pages(self.source, output, pages)
+
+        self.assert_extracted_pages(output.read_bytes(), [5, 2, 2, 1, 2])
+
+    def test_file_extraction_rejects_invalid_indexes_without_writing(self):
+        output = self.directory / "extracted.pdf"
+        for pages in ([], [-1], [5], [True], [1.0], ["1"]):
+            with self.subTest(pages=pages), self.assertRaises(ValueError):
+                extract_pages(self.source, output, pages)
+            self.assertFalse(output.exists())
+        self.assert_source_unchanged()
+
+    def test_file_extraction_refuses_to_overwrite_source(self):
+        with self.assertRaises(ValueError):
+            extract_pages(self.source, self.source, [0])
+
+        self.assert_source_unchanged()
+
     def test_ranges_and_bytes_preserve_order_duplicates_and_geometry(self):
         pages = parse_page_ranges(" 5, 2, 2, 1 - 2 ", 5)
         self.assertEqual(pages, [4, 1, 1, 0, 1])

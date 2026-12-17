@@ -272,6 +272,7 @@ python -m compileall -q pdfquay
 python -m unittest discover -s tests -v
 python tests/e2e_smoke.py
 python scripts/smoke_page_extract.py
+python scripts/smoke_pdf_page_extract.py
 python scripts/smoke_split_pdf_ranges.py
 python scripts/smoke_ordered_pdf_merge.py
 ```
@@ -279,6 +280,8 @@ python scripts/smoke_ordered_pdf_merge.py
 端到端冒烟检查会生成包含 5 页正文标记的 PDF，实际调用命令行及本机网页服务进行预览、处理和下载。检查使用 `pypdf` 核对下载文件的页数、页面顺序和正文内容，并确认页面整理下载结果及原始文件未被意外改动。
 
 `scripts/smoke_page_extract.py` 是页面抽取的 HTTP 冒烟检查：生成带有不同正文标记的 12 页 PDF，启动使用临时端口的本机服务，验证 PNG 预览及 `2-4,7,10-12` 抽取结果。检查会使用 `pypdf` 核对新 PDF 的 7 页内容和顺序，确认越界请求返回中文错误，并校验原始文件未被修改；运行结束后关闭临时服务并清理临时文件。
+
+`scripts/smoke_pdf_page_extract.py` 通过实际 HTTP 请求验证页数查询、页面提取下载和越界提示。检查会核对下载 PDF 的页数、页面顺序及正文标记，确保原始文件未被修改，并在结束后关闭服务、清理临时文件。
 
 `scripts/smoke_split_pdf_ranges.py` 是页面拆分的 HTTP 冒烟检查：通过重复的 `ranges` 表单字段请求拆分，验证 ZIP 中每个 PDF 的页面内容及顺序，并确认原始文件未被修改。
 

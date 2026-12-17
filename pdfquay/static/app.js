@@ -13,6 +13,8 @@ const previous = document.querySelector("#prev");
 const next = document.querySelector("#next");
 const download = document.querySelector("#download");
 const extractRanges = document.querySelector("#extract-ranges");
+const extractSourceCount = document.querySelector("#extract-source-count");
+const extractRangeError = document.querySelector("#extract-range-error");
 const extractPageList = document.querySelector("#extract-page-list");
 const downloadExtracted = document.querySelector("#download-extracted");
 const splitRangeList = document.querySelector("#split-ranges");
@@ -77,6 +79,13 @@ function pageCountForActiveTool() {
 function updateExtractionControls() {
   extractRanges.disabled = !sourceFile || !totalPages;
   downloadExtracted.disabled = !sourceFile || !extractionValid;
+  extractSourceCount.textContent = !sourceFile
+    ? "选择 PDF 后显示原文页数。"
+    : !totalPages
+      ? extractionError ? "无法读取原 PDF 页数。" : "正在读取原文页数…"
+      : `原 PDF 共 ${totalPages} 页，可输入 1-${totalPages}。`;
+  extractRangeError.textContent = sourceFile && totalPages ? extractionError : "";
+  extractRanges.setAttribute("aria-invalid", String(Boolean(sourceFile && totalPages && extractionError)));
   if (activeTool === "extract") {
     pageCount.textContent = !sourceFile
       ? "等待文件"
