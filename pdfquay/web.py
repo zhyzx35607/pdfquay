@@ -15,6 +15,7 @@ from .core import (
     merge_pdfs_bytes,
     parse_page_ranges,
     pdf_page_count_bytes,
+    rotate_pages_bytes,
     split_pages_bytes,
 )
 from .page_numbers import NumberingOptions, number_pages, preview_page
@@ -37,12 +38,14 @@ def create_app() -> Flask:
     def index():
         return render_template("index.html")
 
-    def uploaded_pdf() -> tuple[bytes, str]:
+    def uploaded_pdf(*, reject_oversize: bool = False) -> tuple[bytes, str]:
         uploaded = request.files.get("file")
         if uploaded is None or not uploaded.filename:
             raise ValueError("请先选择一个 PDF 文件。")
         data = uploaded.stream.read(MAX_UPLOAD_BYTES + 1)
         if len(data) > MAX_UPLOAD_BYTES:
+            if reject_oversize:
+                raise RequestEntityTooLarge()
             raise ValueError("文件超过 50 MiB 上传限制。")
         return data, uploaded.filename
 
@@ -255,6 +258,36 @@ def create_app() -> Flask:
             return jsonify(error=str(error)), 400
         except Exception:
             return jsonify(error="无法导出拆分后的 PDF，请检查文件并重试。"), 400
+
+    @app.post("/api/rotate/download")
+    def api_rotate_download():
+        try:
+            data, original_name = uploaded_pdf(reject_oversize=True)
+            page_count = pdf_page_count_bytes(data)
+            pages = parse_page_ranges(request.form.get("ranges", ""), page_count)
+            try:
+                angle = int(request.form.get("angle", ""))
+            except (TypeError, ValueError) as error:
+                raise ValueError("旋转角度无效，请选择 90、180 或 270 度。") from error
+            if angle not in {90, 180, 270}:
+                raise ValueError("旋转角度仅支持 90、180 或 270 度。")
+
+            result = rotate_pages_bytes(data, pages, angle)
+            safe_name = secure_filename(Path(original_name).name) or "文档.pdf"
+            if not safe_name.lower().endswith(".pdf"):
+                safe_name += ".pdf"
+            return send_file(
+                io.BytesIO(result),
+                mimetype="application/pdf",
+                as_attachment=True,
+                download_name=f"已旋转_{safe_name}",
+            )
+        except ValueError as error:
+            return jsonify(error=str(error)), 400
+        except RequestEntityTooLarge as error:
+            return too_large(error)
+        except Exception:
+            return jsonify(error="无法导出旋转后的 PDF，请检查文件并重试。"), 400
 
     @app.post("/api/merge/info")
     def api_merge_info():

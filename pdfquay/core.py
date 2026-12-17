@@ -257,6 +257,30 @@ def rotate_pdf(
     return destination
 
 
+def rotate_pages_bytes(source: bytes, pages: Sequence[int], angle: int) -> bytes:
+    """Rotate selected 0-based page indexes and return all pages as PDF bytes."""
+    if angle not in _ROTATIONS:
+        raise ValueError("旋转角度仅支持 90、180 或 270 度。")
+
+    reader = _open_pdf_bytes(source)
+    indexes = _validate_indexes(pages, len(reader.pages))
+    if len(set(indexes)) != len(indexes):
+        raise ValueError("旋转页面不能重复指定。")
+
+    selected = set(indexes)
+    writer = PdfWriter()
+    output = BytesIO()
+    try:
+        for index, page in enumerate(reader.pages):
+            copied_page = writer.add_page(page)
+            if index in selected:
+                copied_page.rotate(angle)
+        writer.write(output)
+    except (OSError, PdfReadError, EOFError, ValueError) as error:
+        raise ValueError("无法生成旋转后的 PDF，请检查源文件后重试。") from error
+    return output.getvalue()
+
+
 def create_demo_pdf(output: str | Path) -> Path:
     """Create a small, self-contained PDF with distinct searchable markers."""
     try:

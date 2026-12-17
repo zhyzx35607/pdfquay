@@ -5,12 +5,13 @@ from __future__ import annotations
 import hashlib
 import tempfile
 import unittest
+from io import BytesIO
 from pathlib import Path
 
 import pymupdf
-from pypdf import PdfReader
+from pypdf import PdfReader, PdfWriter
 
-from pdfquay.core import extract_pages, parse_page_ranges
+from pdfquay.core import extract_pages, parse_page_ranges, rotate_pages_bytes
 
 
 def create_pdf(path: Path, markers: list[str]) -> None:
@@ -45,3 +46,47 @@ class CoreSmokeTest(unittest.TestCase):
                 ["PAGE-THREE", "PAGE-ONE"],
             )
             self.assertEqual(hashlib.sha256(source.read_bytes()).digest(), source_hash)
+
+    def test_rotate_bytes_rotates_only_selected_pages_and_preserves_all_pages(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source_path = Path(directory) / "source.pdf"
+            create_pdf(source_path, ["PAGE-ONE", "PAGE-TWO", "PAGE-THREE"])
+            source_reader = PdfReader(str(source_path))
+            source_writer = PdfWriter()
+            for page in source_reader.pages:
+                source_writer.add_page(page)
+            source_writer.pages[0].rotate(90)
+            source_writer.pages[1].rotate(90)
+            source_stream = BytesIO()
+            source_writer.write(source_stream)
+            source = source_stream.getvalue()
+            source_hash = hashlib.sha256(source).digest()
+
+            for angle in (90, 180, 270):
+                with self.subTest(angle=angle):
+                    result = rotate_pages_bytes(source, [0, 2], angle)
+                    pages = PdfReader(BytesIO(result)).pages
+
+                    self.assertEqual(len(pages), 3)
+                    self.assertEqual(
+                        [page.rotation % 360 for page in pages],
+                        [(90 + angle) % 360, 90, angle],
+                    )
+                    self.assertEqual(
+                        [page.extract_text().strip() for page in pages],
+                        ["PAGE-ONE", "PAGE-TWO", "PAGE-THREE"],
+                    )
+            self.assertEqual(hashlib.sha256(source).digest(), source_hash)
+
+    def test_rotate_bytes_rejects_invalid_angles_and_page_indexes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source_path = Path(directory) / "source.pdf"
+            create_pdf(source_path, ["PAGE-ONE", "PAGE-TWO"])
+            source = source_path.read_bytes()
+
+            for angle in (0, 45, 360):
+                with self.subTest(angle=angle), self.assertRaises(ValueError):
+                    rotate_pages_bytes(source, [0], angle)
+            for pages in ([], [-1], [2], [0, 0]):
+                with self.subTest(pages=pages), self.assertRaises(ValueError):
+                    rotate_pages_bytes(source, pages, 90)
