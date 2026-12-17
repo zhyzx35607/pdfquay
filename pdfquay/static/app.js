@@ -12,6 +12,9 @@ const download = document.querySelector("#download");
 const extractRanges = document.querySelector("#extract-ranges");
 const extractPageList = document.querySelector("#extract-page-list");
 const downloadExtracted = document.querySelector("#download-extracted");
+const splitRangeList = document.querySelector("#split-ranges");
+const addSplitRange = document.querySelector("#add-split-range");
+const downloadSplit = document.querySelector("#download-split");
 const addOutlineRoot = document.querySelector("#add-outline-root");
 const saveOutline = document.querySelector("#save-outline");
 const outlineList = document.querySelector("#outline-list");
@@ -31,6 +34,7 @@ let extractionValid = false;
 let extractionError = "";
 let extractionSequence = 0;
 let extractionTimer = null;
+let splitRanges = [""];
 let fileLoadSequence = 0;
 let outline = [];
 let organizerPages = [];
@@ -53,6 +57,7 @@ function updatePager() {
 function pageCountForActiveTool() {
   if (activeTool === "organizer") return organizerPages.length;
   if (activeTool === "extract") return extractionValid ? extractedPages.length : 0;
+  if (activeTool === "split") return splitPreviewPages().length;
   return totalPages;
 }
 
@@ -66,6 +71,108 @@ function updateExtractionControls() {
         ? `${extractedPages.length} 个输出页面`
         : extractionError ? "范围无效" : "解析范围中";
   }
+}
+
+function splitRangeError(range) {
+  const spec = range.trim();
+  if (!spec) return "请输入页码范围。";
+  if (!totalPages) return "等待读取 PDF 页面总数。";
+
+  for (const rawPiece of spec.split(",")) {
+    const piece = rawPiece.trim();
+    const match = piece.match(/^(\d+)(?:\s*-\s*(\d+))?$/);
+    if (!match) return `“${piece}”格式无效，请使用 1 或 2-4。`;
+
+    const first = Number(match[1]);
+    const last = Number(match[2] || match[1]);
+    if (first < 1 || last < 1) return "页码必须从 1 开始。";
+    if (first > last) return `范围“${piece}”不能倒序。`;
+    if (!Number.isSafeInteger(first) || !Number.isSafeInteger(last) || last > totalPages) {
+      return `页码须在 1 到 ${totalPages} 之间。`;
+    }
+  }
+  return "";
+}
+
+function splitPreviewPages() {
+  if (!sourceFile || !totalPages || !splitRanges.length || splitRanges.some(splitRangeError)) return [];
+  return splitRanges.flatMap((range, rangeIndex) => {
+    let pagePosition = 0;
+    return range.trim().split(",").flatMap((rawPiece) => {
+      const match = rawPiece.trim().match(/^(\d+)(?:\s*-\s*(\d+))?$/);
+      const first = Number(match[1]);
+      const last = Number(match[2] || match[1]);
+      return Array.from({ length: last - first + 1 }, (_, offset) => ({
+        pdf: rangeIndex + 1,
+        page: ++pagePosition,
+        sourcePage: first + offset,
+      }));
+    });
+  });
+}
+
+function updateSplitControls() {
+  addSplitRange.disabled = !sourceFile || !totalPages;
+  const errors = splitRanges.map(splitRangeError);
+  const pages = splitPreviewPages();
+  splitRangeList.querySelectorAll(".split-range-row").forEach((row, index) => {
+    const input = row.querySelector("input");
+    const error = row.querySelector(".split-range-error");
+    const message = !sourceFile
+      ? "选择 PDF 后输入页码范围。"
+      : errors[index] || "页码范围有效。";
+    input.setAttribute("aria-describedby", error.id);
+    input.setAttribute("aria-invalid", String(Boolean(sourceFile && errors[index])));
+    error.textContent = message;
+    error.classList.toggle("is-valid", Boolean(sourceFile && !errors[index]));
+    error.classList.toggle("is-muted", !sourceFile);
+  });
+  downloadSplit.disabled = !sourceFile || !totalPages || !splitRanges.length || errors.some(Boolean);
+  if (activeTool === "split") {
+    pageIndex = pages.length ? Math.min(pageIndex, pages.length - 1) : pageIndex;
+    pageCount.textContent = !sourceFile
+      ? "等待文件"
+      : !totalPages ? "读取中" : errors.some(Boolean) || !splitRanges.length
+        ? "范围无效" : `${pages.length} 个拆分页面 · ${splitRanges.length} 个 PDF`;
+    updatePager();
+  }
+}
+
+function renderSplitRanges() {
+  splitRangeList.replaceChildren();
+  splitRanges.forEach((range, index) => {
+    const row = document.createElement("div");
+    row.className = "split-range-row";
+
+    const label = document.createElement("label");
+    label.className = "split-range-field";
+    const title = document.createElement("span");
+    title.textContent = `拆分范围 ${index + 1}`;
+    const input = document.createElement("input");
+    input.type = "text";
+    input.inputMode = "text";
+    input.autocomplete = "off";
+    input.placeholder = "例如 1-3,5";
+    input.value = range;
+    input.disabled = !sourceFile || !totalPages;
+    input.dataset.splitIndex = String(index);
+    label.append(title, input);
+
+    const remove = document.createElement("button");
+    remove.className = "split-remove";
+    remove.type = "button";
+    remove.textContent = "移除";
+    remove.setAttribute("aria-label", `移除拆分范围 ${index + 1}`);
+    remove.disabled = !sourceFile || !totalPages;
+    remove.dataset.splitRemove = String(index);
+
+    const error = document.createElement("small");
+    error.className = "split-range-error";
+    error.id = `split-range-error-${index}`;
+    row.append(label, remove, error);
+    splitRangeList.append(row);
+  });
+  updateSplitControls();
 }
 
 function organizerFormData(page, order = organizerPages.map((item) => item.page)) {
@@ -82,6 +189,13 @@ function extractionFormData(includePage = false, file = sourceFile, ranges = ext
   data.append("file", file);
   data.append("ranges", ranges);
   if (includePage) data.append("page", String(page));
+  return data;
+}
+
+function splitFormData(file, ranges) {
+  const data = new FormData();
+  data.append("file", file);
+  ranges.forEach((range) => data.append("ranges", range.trim()));
   return data;
 }
 
@@ -373,6 +487,9 @@ async function loadFile(file) {
   revokeOrganizerPreviews();
   if (organizerPreviewObserver) organizerPreviewObserver.disconnect();
   sourceFile = file;
+  totalPages = 0;
+  splitRanges = [""];
+  renderSplitRanges();
   extractedPages = [];
   extractionValid = false;
   extractionError = "";
@@ -382,7 +499,6 @@ async function loadFile(file) {
   organizerPages = [];
   removedOrganizerPages = [];
   organizerRotations = [];
-  totalPages = 0;
   pageIndex = 0;
   fileLabel.textContent = file.name;
   fileSubtitle.textContent = (file.size / 1024 / 1024).toFixed(2) + " MiB";
@@ -420,6 +536,7 @@ async function loadFile(file) {
     renderOrganizer();
     updatePager();
     updateExtractionControls();
+    renderSplitRanges();
     const extractionRequestSequence = ++extractionSequence;
     await loadExtractionInfo(extractionRequestSequence, sequence);
     if (sequence !== fileLoadSequence) return;
@@ -440,6 +557,7 @@ async function loadFile(file) {
     extractedPages = [];
     extractionError = error.message;
     updateExtractionControls();
+    updateSplitControls();
     setEmpty("无法读取这个 PDF", "请检查文件是否完整且未加密");
     status.textContent = error.message;
   }
@@ -486,9 +604,57 @@ async function renderExtractionPreview() {
   }
 }
 
+async function renderSplitPreview() {
+  const pages = splitPreviewPages();
+  if (!pages.length) {
+    ++previewSequence;
+    if (previewUrl) {
+      URL.revokeObjectURL(previewUrl);
+      previewUrl = null;
+    }
+    setEmpty("等待有效的拆分范围", "请填写一个或多个有效页码范围。");
+    pageLabel.textContent = "—";
+    updatePager();
+    return;
+  }
+
+  pageIndex = Math.min(pageIndex, pages.length - 1);
+  updatePager();
+  const sequence = ++previewSequence;
+  const file = sourceFile;
+  const selected = pages[pageIndex];
+  if (previewUrl) {
+    URL.revokeObjectURL(previewUrl);
+    previewUrl = null;
+  }
+  setEmpty("正在生成拆分预览", `ZIP 中第 ${selected.pdf} 个 PDF · 第 ${selected.page} 页 · 原 PDF 第 ${selected.sourcePage} 页`);
+  try {
+    const response = await fetch("/api/extract/preview", {
+      method: "POST",
+      body: extractionFormData(true, file, String(selected.sourcePage), 1),
+    });
+    if (!response.ok) return await readError(response, "拆分页面预览生成失败。");
+    const image = await response.blob();
+    if (sequence !== previewSequence || file !== sourceFile || activeTool !== "split") return;
+    previewUrl = URL.createObjectURL(image);
+    const previewImage = document.createElement("img");
+    previewImage.className = "preview-image";
+    previewImage.alt = `ZIP 中第 ${selected.pdf} 个 PDF，第 ${selected.page} 页，原 PDF 第 ${selected.sourcePage} 页预览`;
+    previewImage.src = previewUrl;
+    pageWrap.replaceChildren(previewImage);
+    pageLabel.textContent = `ZIP 中第 ${selected.pdf} 个 PDF · 第 ${selected.page} 页（原 PDF 第 ${selected.sourcePage} 页）`;
+    status.textContent = `正在预览原 PDF 第 ${selected.sourcePage} 页；这是 ZIP 中第 ${selected.pdf} 个 PDF 的第 ${selected.page} 页。`;
+  } catch (error) {
+    if (sequence !== previewSequence || activeTool !== "split") return;
+    setEmpty("预览暂不可用", error.message);
+    status.textContent = error.message;
+  }
+}
+
 async function renderPreview() {
   if (!sourceFile || !totalPages) return;
   if (activeTool === "extract") return renderExtractionPreview();
+  if (activeTool === "split") return renderSplitPreview();
   if (activeTool === "organizer") return renderOrganizerPreview();
   updatePager();
   const sequence = ++previewSequence;
@@ -596,11 +762,14 @@ function setTool(tool) {
   previewTitle.textContent = tool === "outline"
     ? "检查章节目标页"
     : tool === "organizer" ? "检查整理后的页面"
-      : tool === "extract" ? "检查提取页面顺序" : "检查页码位置";
+      : tool === "extract" ? "检查提取页面顺序"
+        : tool === "split" ? "检查待拆分页面" : "检查页码位置";
   if (sourceFile && tool === "organizer") renderOrganizer();
   updateExtractionControls();
+  pageIndex = Math.min(pageIndex, Math.max(pageCountForActiveTool() - 1, 0));
   updatePager();
-  if (sourceFile && tool !== "organizer" && tool !== "extract") pageCount.textContent = `${totalPages} 页`;
+  if (sourceFile && tool !== "organizer" && tool !== "extract" && tool !== "split") pageCount.textContent = `${totalPages} 页`;
+  if (tool === "split") updateSplitControls();
   if (sourceFile) renderPreview();
 }
 
@@ -623,6 +792,29 @@ uploadArea.addEventListener("drop", (event) => {
 
 document.querySelectorAll(".tool-tab").forEach((button) => {
   button.addEventListener("click", () => setTool(button.dataset.tool));
+});
+
+addSplitRange.addEventListener("click", () => {
+  splitRanges.push("");
+  renderSplitRanges();
+  if (activeTool === "split") renderPreview();
+  splitRangeList.querySelector(".split-range-row:last-child input")?.focus();
+});
+
+splitRangeList.addEventListener("input", (event) => {
+  const input = event.target.closest("input[data-split-index]");
+  if (!input) return;
+  splitRanges[Number(input.dataset.splitIndex)] = input.value;
+  updateSplitControls();
+  if (activeTool === "split") renderPreview();
+});
+
+splitRangeList.addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-split-remove]");
+  if (!button) return;
+  splitRanges.splice(Number(button.dataset.splitRemove), 1);
+  renderSplitRanges();
+  if (activeTool === "split") renderPreview();
 });
 
 document.querySelectorAll('input[name="position"], input[name="format"]').forEach((input) => {
@@ -832,6 +1024,31 @@ downloadExtracted.addEventListener("click", async () => {
     if (fileSequence === fileLoadSequence) status.textContent = error.message;
   } finally {
     if (fileSequence === fileLoadSequence) downloadExtracted.disabled = !extractionValid;
+  }
+});
+
+downloadSplit.addEventListener("click", async () => {
+  const errors = splitRanges.map(splitRangeError);
+  if (!sourceFile || !totalPages || !splitRanges.length || errors.some(Boolean)) return;
+  const file = sourceFile;
+  const ranges = [...splitRanges];
+  const fileSequence = fileLoadSequence;
+  downloadSplit.disabled = true;
+  status.textContent = "正在拆分 PDF 并打包 ZIP…";
+  try {
+    const response = await fetch("/api/split/download", {
+      method: "POST",
+      body: splitFormData(file, ranges),
+    });
+    if (!response.ok) return await readError(response, "PDF 拆分导出失败。");
+    const archive = await response.blob();
+    const baseName = file.name.replace(/\.pdf$/i, "") || "文档";
+    startDownload(archive, `已拆分_${baseName}.zip`);
+    if (fileSequence === fileLoadSequence) status.textContent = "已下载拆分后的 PDF ZIP，原文件保持不变。";
+  } catch (error) {
+    if (fileSequence === fileLoadSequence) status.textContent = error.message;
+  } finally {
+    if (fileSequence === fileLoadSequence) updateSplitControls();
   }
 });
 
