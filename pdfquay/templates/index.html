@@ -16,9 +16,9 @@
 
   <main class="layout">
     <section class="intro">
-      <p class="eyebrow">PDF 工具 <span>/</span> 页面整理</p>
-      <h1>整理 PDF 页面顺序</h1>
-      <p class="lede">拖动页面调整顺序，旋转方向或移除多余页面。文件只在本机处理。</p>
+      <p class="eyebrow" id="intro-eyebrow">PDF 工具 <span>/</span> 页面整理</p>
+      <h1 id="intro-title">整理 PDF 页面顺序</h1>
+      <p class="lede" id="intro-description">拖动页面调整顺序，旋转方向或移除多余页面。文件只在本机处理。</p>
     </section>
 
     <nav class="tool-tabs" aria-label="PDF 工具">
@@ -27,6 +27,7 @@
       <button class="tool-tab" type="button" data-tool="split" aria-pressed="false">拆分 PDF</button>
       <button class="tool-tab" type="button" data-tool="outline" aria-pressed="false">章节书签</button>
       <button class="tool-tab" type="button" data-tool="organizer" aria-pressed="false">页面整理</button>
+      <button class="tool-tab" type="button" data-tool="merge" aria-pressed="false">合并 PDF</button>
     </nav>
 
     <section class="upload-panel panel" aria-label="选择 PDF 文件">
@@ -114,6 +115,16 @@
           </ol>
         </div>
         <button id="download-organized" class="download" type="button" disabled><span aria-hidden="true">↓</span> 下载整理后的 PDF</button>
+      </div>
+
+      <div class="merge-settings panel tool-panel" data-tool-panel="merge" hidden>
+        <div class="section-title options-heading"><span class="step">02</span><div><h2>合并 PDF 文件</h2><p>使用上移和下移调整文件顺序，合并后一次下载</p></div></div>
+        <div class="merge-actions">
+          <p>至少选择两个 PDF，所有文件总大小不超过 50 MiB。列表顺序就是合并顺序。</p>
+          <p id="merge-summary" aria-live="polite">选择至少两个 PDF 文件。</p>
+        </div>
+        <ol id="merge-files" class="merge-files" aria-label="PDF 合并顺序"></ol>
+        <button id="download-merged" class="download" type="button" disabled><span aria-hidden="true">↓</span> 下载合并后的 PDF</button>
       </div>
 
       <div class="preview panel">

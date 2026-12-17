@@ -1,17 +1,18 @@
 # pdfquay
 
-pdfquay 是一款在本机运行的 PDF 整理工具。你可以按页码范围抽取页面并导出一个新 PDF，调整页面顺序、旋转或移除页面，为 PDF 添加页码，也可以为长文档创建可点击的章节书签。文件由本机处理，无需注册或上传到云端；导出时会生成新文件，保留原始文件。
+pdfquay 是一款在本机运行的 PDF 整理工具。你可以按指定顺序合并多个 PDF，按页码范围抽取页面并导出一个新 PDF，调整页面顺序、旋转或移除页面，为 PDF 添加页码，也可以为长文档创建可点击的章节书签。网页服务和 API 在运行服务的机器上处理文件，命令行在运行命令的机器上处理文件。无需注册或上传到云端，导出时会生成新文件并保留原始文件。
 
 ## 功能亮点
 
 - **章节书签：**读取并编辑 PDF 中已有的书签，新增、改名、删除、上下移动章节，并组织成两级目录。
+- **有序合并** 按文件列表顺序合并两个或更多 PDF，可先检查各文件页数并移除不需要的文件，再下载一个新的合并 PDF。
 - **章节导航：**为每个书签指定目标页；点击书签可定位到对应页面预览，导出的 PDF 可在常见阅读器中通过书签跳转。
 - **按页码抽取：**填写单页或页码范围，检查展开后的最终页序，按输出顺序逐页预览，再下载一个只含所选页面的新 PDF。
 - **页面拆分：**分别指定多个页码范围，将每个范围导出为独立 PDF，并打包成 ZIP 下载；原始文件保持不变。
 - **页面整理：**拖动页面卡片调整顺序，旋转倒置页面，移除多余页面并撤回本次移除；卡片显示原页码和当前输出顺序，导出前可检查最终顺序。
 - **页码：**在页脚左侧、居中或右侧添加纯数字，或“当前页/总页数”；可设置起始编号并跳过封面。
 - **页面预览：**切换页面查看实际效果，再下载处理后的 PDF。
-- **本机处理：**网页服务默认只监听本机地址；上传文件不会发送到云端。单个文件最大为 50 MiB。
+- **本机处理：**网页服务默认只监听本机地址；网页/API 上传内容在服务所在机器处理，不会发送到云端。每次网页/API 请求的上传总量上限为 50 MiB。
 
 ## 安装与启动
 
@@ -20,15 +21,68 @@ pdfquay 是一款在本机运行的 PDF 整理工具。你可以按页码范围�
 ```bash
 git clone https://github.com/zhyzx35607/pdfquay.git
 cd pdfquay
-export TMPDIR="${TMPDIR:-/tmp}/pdfquay"
-mkdir -p "$TMPDIR"
-python3 -m venv "$TMPDIR/venv"
-. "$TMPDIR/venv/bin/activate"
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
 python -m pip install .
 pdfquay serve --host 127.0.0.1 --port 8000
 ```
 
 打开 <http://127.0.0.1:8000> 即可使用。安装完成后，可以直接运行 `pdfquay serve` 启动网页工具；也可以运行 `python -m pdfquay serve`。
+
+## 按顺序合并多个 PDF
+
+### 网页合并
+
+1. 启动服务后，在浏览器中打开本机地址并选择“合并 PDF”。
+2. 选择或拖入至少两个 PDF。文件会按选择或拖入的顺序加入列表，列表中显示各文件的页数。
+3. 检查列表顺序，可使用“上移”和“下移”调整顺序，也可移除不需要的文件。合并结果会依次追加每个文件的页面，并保留各文件内部的原页序。
+4. 点击“下载合并后的 PDF”取得结果。
+
+下载结果是一个新 PDF，原始文件不会被覆盖。网页中的文件由运行 pdfquay 服务的机器处理。
+
+### HTTP 接口
+
+合并接口使用 `POST` 和 `multipart/form-data`。上传至少两个 PDF，并对每个文件重复提交 `files` 字段。字段在请求中出现的顺序就是合并顺序，单个文件内部的页面顺序保持不变。
+
+| 路径 | 成功响应 |
+| --- | --- |
+| `/api/merge/info` | JSON 对象，`files` 按上传顺序列出每个文件的 `name` 和 `page_count`，`total_pages` 是总页数 |
+| `/api/merge/download` | 一个新 PDF（`application/pdf`），以附件形式下载，文件名为 `已合并_合并文档.pdf` |
+
+可以先查询文件信息。
+
+```bash
+curl -f -X POST http://127.0.0.1:8000/api/merge/info \
+  -F 'files=@第一份.pdf' \
+  -F 'files=@第二份.pdf' \
+  -F 'files=@第三份.pdf'
+```
+
+响应示例如下。
+
+```json
+{
+  "files": [
+    { "name": "第一份.pdf", "page_count": 3 },
+    { "name": "第二份.pdf", "page_count": 5 },
+    { "name": "第三份.pdf", "page_count": 2 }
+  ],
+  "total_pages": 10
+}
+```
+
+按相同顺序下载合并结果。
+
+```bash
+curl -f -X POST http://127.0.0.1:8000/api/merge/download \
+  -F 'files=@第一份.pdf' \
+  -F 'files=@第二份.pdf' \
+  -F 'files=@第三份.pdf' \
+  -o 合并结果.pdf
+```
+
+请为 `curl -o` 指定不同于任何输入文件的路径，避免下载工具覆盖本地文件。缺少文件、只上传一个文件、文件损坏或加密时，接口返回 HTTP 400 和包含中文 `error` 字段的 JSON。超过上传限制时返回 HTTP 413。网页/API 由服务所在机器处理上传内容，合并文件不会发送到云端。
 
 ## 按页码范围抽取页面
 
@@ -206,7 +260,7 @@ pdfquay organize input.pdf -o organized.pdf \
 
 ## 使用限制
 
-- 只接受 PDF，单个上传文件最大为 50 MiB。
+- 只接受 PDF；网页/API 单次请求上传总量最大为 50 MiB。
 - 加密或需要密码的 PDF 暂不支持处理，请先解除密码保护。
 - 网页服务默认只监听 `127.0.0.1`。文件在服务进程所在的本机处理，不会发送到云端。
 - 预览和导出不会修改原始 PDF；处理结果另存为新文件。
@@ -214,10 +268,12 @@ pdfquay organize input.pdf -o organized.pdf \
 ## 运行检查
 
 ```bash
+python -m compileall -q pdfquay
 python -m unittest discover -s tests -v
 python tests/e2e_smoke.py
 python scripts/smoke_page_extract.py
 python scripts/smoke_split_pdf_ranges.py
+python scripts/smoke_ordered_pdf_merge.py
 ```
 
 端到端冒烟检查会生成包含 5 页正文标记的 PDF，实际调用命令行及本机网页服务进行预览、处理和下载。检查使用 `pypdf` 核对下载文件的页数、页面顺序和正文内容，并确认页面整理下载结果及原始文件未被意外改动。
@@ -225,6 +281,8 @@ python scripts/smoke_split_pdf_ranges.py
 `scripts/smoke_page_extract.py` 是页面抽取的 HTTP 冒烟检查：生成带有不同正文标记的 12 页 PDF，启动使用临时端口的本机服务，验证 PNG 预览及 `2-4,7,10-12` 抽取结果。检查会使用 `pypdf` 核对新 PDF 的 7 页内容和顺序，确认越界请求返回中文错误，并校验原始文件未被修改；运行结束后关闭临时服务并清理临时文件。
 
 `scripts/smoke_split_pdf_ranges.py` 是页面拆分的 HTTP 冒烟检查：通过重复的 `ranges` 表单字段请求拆分，验证 ZIP 中每个 PDF 的页面内容及顺序，并确认原始文件未被修改。
+
+`scripts/smoke_ordered_pdf_merge.py` 是有序合并的 HTTP 冒烟检查：通过重复的 `files` 表单字段按指定顺序上传多个 PDF，检查下载响应、合并后页面标记的顺序、无效文件的中文错误响应，以及原始文件是否保持不变。
 
 查看命令行帮助：
 
