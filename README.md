@@ -8,6 +8,7 @@ pdfquay 是一款在本机运行的 PDF 整理工具。你可以按指定顺序�
 - **有序合并** 按文件列表顺序合并两个或更多 PDF，可先检查各文件页数并移除不需要的文件，再下载一个新的合并 PDF。
 - **章节导航：**为每个书签指定目标页；点击书签可定位到对应页面预览，导出的 PDF 可在常见阅读器中通过书签跳转。
 - **按页码抽取：**填写单页或页码范围，检查展开后的最终页序，按输出顺序逐页预览，再下载一个只含所选页面的新 PDF。
+- **按页码旋转：**指定一个或多个页面或页码范围，按顺时针 90、180 或 270 度旋转，并下载保留全部页面的新 PDF。
 - **页面拆分：**分别指定多个页码范围，将每个范围导出为独立 PDF，并打包成 ZIP 下载；原始文件保持不变。
 - **页面整理：**拖动页面卡片调整顺序，旋转倒置页面，移除多余页面并撤回本次移除；卡片显示原页码和当前输出顺序，导出前可检查最终顺序。
 - **页码：**在页脚左侧、居中或右侧添加纯数字，或“当前页/总页数”；可设置起始编号并跳过封面。
@@ -157,6 +158,28 @@ pdfquay extract-pages input.pdf --pages "2-4,7,10-12" -o extracted.pdf
 
 `--pages` 使用与网页工具相同的单页和升序范围格式，重复页会保留；输出路径必须尚不存在。
 
+## 按页码范围旋转页面
+
+### HTTP 接口
+
+向 `/api/rotate/download` 发送 `POST` 和 `multipart/form-data` 请求，上传 `file`，并提供 `ranges` 与 `angle`：
+
+- `ranges` 使用从 1 开始的原 PDF 页码，可用逗号分隔单页和升序范围，例如 `2,4-6`。范围包含首尾页，不能倒序或重复指定页面。
+- 旋转全部页面时，范围填写 `1-总页数`；例如 12 页 PDF 使用 `1-12`。
+- `angle` 仅支持顺时针 `90`、`180` 或 `270` 度。
+
+例如，将 `input.pdf` 的第 2、4、5、6 页顺时针旋转 90 度：
+
+```bash
+curl -f -X POST http://127.0.0.1:8000/api/rotate/download \
+  -F 'file=@input.pdf' \
+  -F 'ranges=2,4-6' \
+  -F 'angle=90' \
+  -o rotated.pdf
+```
+
+接口直接返回一个新的完整 PDF（`application/pdf`）作为附件下载，文件名以“已旋转_”开头。指定页面会按所选角度旋转，其他页面及原有页面顺序保持不变；原始文件不会被修改。范围或角度无效时返回 HTTP 400 和包含中文 `error` 字段的 JSON；上传超过限制时返回 HTTP 413。请为 `curl -o` 选择不同于输入文件的新路径，避免下载工具覆盖本地文件。
+
 ## 按页码范围拆分 PDF
 
 ### 网页拆分
@@ -273,6 +296,7 @@ python -m unittest discover -s tests -v
 python tests/e2e_smoke.py
 python scripts/smoke_page_extract.py
 python scripts/smoke_pdf_page_extract.py
+python scripts/smoke_pdf_page_rotation.py
 python scripts/smoke_split_pdf_ranges.py
 python scripts/smoke_ordered_pdf_merge.py
 ```
@@ -282,6 +306,8 @@ python scripts/smoke_ordered_pdf_merge.py
 `scripts/smoke_page_extract.py` 是页面抽取的 HTTP 冒烟检查：生成带有不同正文标记的 12 页 PDF，启动使用临时端口的本机服务，验证 PNG 预览及 `2-4,7,10-12` 抽取结果。检查会使用 `pypdf` 核对新 PDF 的 7 页内容和顺序，确认越界请求返回中文错误，并校验原始文件未被修改；运行结束后关闭临时服务并清理临时文件。
 
 `scripts/smoke_pdf_page_extract.py` 通过实际 HTTP 请求验证页数查询、页面提取下载和越界提示。检查会核对下载 PDF 的页数、页面顺序及正文标记，确保原始文件未被修改，并在结束后关闭服务、清理临时文件。
+
+`scripts/smoke_pdf_page_rotation.py` 通过本机 HTTP 服务验证按页码范围旋转页面的下载结果、页面顺序、旋转角度及原始文件完整性，并确认临时文件已清理。
 
 `scripts/smoke_split_pdf_ranges.py` 是页面拆分的 HTTP 冒烟检查：通过重复的 `ranges` 表单字段请求拆分，验证 ZIP 中每个 PDF 的页面内容及顺序，并确认原始文件未被修改。
 
