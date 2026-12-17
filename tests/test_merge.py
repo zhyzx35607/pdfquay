@@ -89,14 +89,19 @@ class MergePdfsTest(MergeFixture):
             path.write_bytes(data)
         corrupt = self.directory / "corrupt.pdf"
 
-        for invalid in (corrupt, encrypted):
+        for invalid, expected_error in (
+            (corrupt, "无法读取 PDF"),
+            (encrypted, "不支持加密 PDF"),
+        ):
             with self.subTest(invalid=invalid.name):
                 output = self.directory / f"merged-{invalid.stem}.pdf"
                 before = self.contents([valid, invalid])
 
-                with self.assertRaises(ValueError):
+                with self.assertRaises(ValueError) as error:
                     merge_pdfs([valid, invalid], output)
 
+                self.assertIn(str(invalid), str(error.exception))
+                self.assertIn(expected_error, str(error.exception))
                 self.assertFalse(output.exists())
                 self.assert_files_unchanged(before)
 
@@ -104,9 +109,9 @@ class MergePdfsTest(MergeFixture):
         source = self.create_pdf("source.pdf", ["SOURCE-PAGE"])
         original = source.read_bytes()
 
-        with self.assertRaises(ValueError):
+        with self.assertRaisesRegex(ValueError, "合并至少需要一个 PDF 文件"):
             merge_pdfs([], self.directory / "empty.pdf")
-        with self.assertRaises(ValueError):
+        with self.assertRaisesRegex(ValueError, "输出路径不能覆盖原始 PDF 文件"):
             merge_pdfs([source], source)
 
         self.assertEqual(source.read_bytes(), original)

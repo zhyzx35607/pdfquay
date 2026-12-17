@@ -40,8 +40,10 @@ class OrderedMergeCoreTest(unittest.TestCase):
         result = merge_pdfs_bytes([first, second], ["first.pdf", "second.pdf"])
 
         self.assertTrue(result.startswith(b"%PDF-"))
+        merged_pages = PdfReader(io.BytesIO(result)).pages
+        self.assertEqual(len(merged_pages), 3)
         self.assertEqual(
-            [page.extract_text().strip() for page in PdfReader(io.BytesIO(result)).pages],
+            [page.extract_text().strip() for page in merged_pages],
             ["FIRST-ONE", "FIRST-TWO", "SECOND-ONE"],
         )
         self.assertEqual(
@@ -106,8 +108,10 @@ class OrderedMergeWebTest(unittest.TestCase):
         self.assertEqual(response.status_code, 200, response.get_json(silent=True))
         self.assertEqual(response.mimetype, "application/pdf")
         self.assertIn("attachment", response.headers["Content-Disposition"])
+        merged_pages = PdfReader(io.BytesIO(response.data)).pages
+        self.assertEqual(len(merged_pages), 3)
         self.assertEqual(
-            [page.extract_text().strip() for page in PdfReader(io.BytesIO(response.data)).pages],
+            [page.extract_text().strip() for page in merged_pages],
             ["SECOND-ONE", "FIRST-ONE", "FIRST-TWO"],
         )
 
