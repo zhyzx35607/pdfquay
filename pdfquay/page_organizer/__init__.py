@@ -8,7 +8,93 @@ from io import BytesIO
 from pypdf import PdfReader, PdfWriter
 from pypdf.errors import PdfReadError
 
-__all__ = ["organize_pages"]
+__all__ = ["duplex_page_mapping", "organize_pages", "reassemble_duplex_pages"]
+
+
+def duplex_page_mapping(
+    front_page_count: int, back_page_count: int, reverse_back: bool = False
+) -> list[dict[str, int | str]]:
+    """Return the output-page mapping for a duplex scan reassembly.
+
+    Back pages are interleaved with front pages.  When ``reverse_back`` is
+    true, the source back PDF is traversed from its last page to its first.
+    """
+    if type(front_page_count) is not int or type(back_page_count) is not int:
+        raise ValueError("正面和背面 PDF 页数必须是整数。")
+    if front_page_count < 1 or back_page_count < 1:
+        raise ValueError("正面和背面 PDF 都必须至少包含一页。")
+    if back_page_count not in (front_page_count, front_page_count - 1):
+        raise ValueError(
+            "正反面页数不匹配：背面页数须与正面相同，或比正面少 1 页。"
+        )
+    if type(reverse_back) is not bool:
+        raise ValueError("背面页序设置无效。")
+
+    mapping: list[dict[str, int | str]] = []
+    for front_page in range(1, front_page_count + 1):
+        mapping.append(
+            {"output_page": len(mapping) + 1, "side": "front", "source_page": front_page}
+        )
+        if front_page <= back_page_count:
+            back_page = back_page_count - front_page + 1 if reverse_back else front_page
+            mapping.append(
+                {"output_page": len(mapping) + 1, "side": "back", "source_page": back_page}
+            )
+    return mapping
+
+
+def reassemble_duplex_pages(
+    front_pdf: bytes,
+    back_pdf: bytes,
+    mapping: Sequence[Mapping[str, int | str]],
+) -> bytes:
+    """Reassemble duplex scans using a page mapping from ``duplex_page_mapping``."""
+    readers: dict[str, PdfReader] = {}
+    for side, data in (("front", front_pdf), ("back", back_pdf)):
+        if not isinstance(data, bytes):
+            raise ValueError(f"{side} PDF 数据格式无效。")
+        try:
+            reader = PdfReader(BytesIO(data), strict=False)
+            if reader.is_encrypted:
+                raise ValueError("此 PDF 有密码保护，请先解除密码后再重试。")
+            if not reader.pages:
+                raise ValueError("PDF 中没有可处理的页面。")
+            readers[side] = reader
+        except ValueError as error:
+            raise ValueError(f"{_side_name(side)} PDF：{error}") from error
+        except Exception as error:
+            raise ValueError(f"无法读取{_side_name(side)} PDF，请选择有效且未加密的文件。") from error
+
+    if not isinstance(mapping, Sequence) or isinstance(mapping, (str, bytes, bytearray)):
+        raise ValueError("页面映射格式无效。")
+
+    writer = PdfWriter()
+    for output_page, entry in enumerate(mapping, start=1):
+        if not isinstance(entry, Mapping):
+            raise ValueError("页面映射格式无效。")
+        side = entry.get("side")
+        source_page = entry.get("source_page")
+        if (
+            entry.get("output_page") != output_page
+            or side not in readers
+            or type(source_page) is not int
+            or not 1 <= source_page <= len(readers[side].pages)
+        ):
+            raise ValueError("页面映射与源 PDF 页数不一致，请重新预览。")
+        writer.add_page(readers[side].pages[source_page - 1])
+
+    if not mapping:
+        raise ValueError("页面映射中没有可导出的页面。")
+    output = BytesIO()
+    try:
+        writer.write(output)
+    except Exception as error:
+        raise ValueError("无法生成重组后的 PDF，请检查源文件后重试。") from error
+    return output.getvalue()
+
+
+def _side_name(side: str) -> str:
+    return "正面" if side == "front" else "背面"
 
 
 def organize_pages(

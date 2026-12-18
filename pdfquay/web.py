@@ -20,7 +20,11 @@ from .core import (
 )
 from .page_numbers import NumberingOptions, number_pages, preview_page
 from .outline_editor import read_outline, write_outline
-from .page_organizer import organize_pages
+from .page_organizer import (
+    duplex_page_mapping,
+    organize_pages,
+    reassemble_duplex_pages,
+)
 
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 MULTIPART_OVERHEAD_BYTES = 1024 * 1024
@@ -76,6 +80,48 @@ def create_app() -> Flask:
             sources.append(data)
             names.append(filename)
         return sources, names
+
+    def uploaded_duplex_pdfs() -> tuple[bytes, str, bytes, str, bool]:
+        uploads: list[tuple[bytes, str]] = []
+        total_bytes = 0
+        for side in ("front", "back"):
+            uploaded = request.files.get(side)
+            side_name = "正面" if side == "front" else "背面"
+            if uploaded is None or not uploaded.filename:
+                raise ValueError(f"请先选择{side_name} PDF 文件。")
+            filename = Path(uploaded.filename).name
+            try:
+                data = uploaded.stream.read(MAX_UPLOAD_BYTES + 1)
+            except Exception as error:
+                raise ValueError(f"{side_name} PDF“{filename}”读取失败，请重试。") from error
+            if len(data) > MAX_UPLOAD_BYTES:
+                raise ValueError(f"{side_name} PDF“{filename}”超过 50 MiB 上传限制。")
+            total_bytes += len(data)
+            if total_bytes > MAX_UPLOAD_BYTES:
+                raise ValueError("正反面 PDF 总大小超过 50 MiB 上传限制，请缩小文件后重试。")
+            uploads.append((data, filename))
+
+        raw_reverse = request.form.get("reverse_back", "").strip().lower()
+        if raw_reverse in ("", "0", "false", "off", "no"):
+            reverse_back = False
+        elif raw_reverse in ("1", "true", "on", "yes"):
+            reverse_back = True
+        else:
+            raise ValueError("背面页序选项无效，请重新选择后重试。")
+        return uploads[0][0], uploads[0][1], uploads[1][0], uploads[1][1], reverse_back
+
+    def duplex_mapping_from_form() -> tuple[bytes, bytes, str, list[dict[str, int | str]], bool]:
+        front_pdf, front_name, back_pdf, back_name, reverse_back = uploaded_duplex_pdfs()
+        try:
+            front_pages = pdf_page_count_bytes(front_pdf)
+        except ValueError as error:
+            raise ValueError(f"正面 PDF“{front_name}”：{error}") from error
+        try:
+            back_pages = pdf_page_count_bytes(back_pdf)
+        except ValueError as error:
+            raise ValueError(f"背面 PDF“{back_name}”：{error}") from error
+        mapping = duplex_page_mapping(front_pages, back_pages, reverse_back)
+        return front_pdf, back_pdf, front_name, mapping, reverse_back
 
     def extraction_from_form(data: bytes) -> tuple[int, list[int]]:
         try:
@@ -315,6 +361,38 @@ def create_app() -> Flask:
             return jsonify(error=str(error)), 400
         except Exception:
             return jsonify(error="无法合并 PDF，请检查文件并重试。"), 400
+
+    @app.post("/api/duplex/info")
+    def api_duplex_info():
+        try:
+            _front_pdf, _back_pdf, _front_name, mapping, reverse_back = duplex_mapping_from_form()
+            return jsonify(
+                front_pages=sum(item["side"] == "front" for item in mapping),
+                back_pages=sum(item["side"] == "back" for item in mapping),
+                output_pages=len(mapping),
+                reverse_back=reverse_back,
+                mapping=mapping,
+            )
+        except ValueError as error:
+            return jsonify(error=str(error)), 400
+        except Exception:
+            return jsonify(error="无法读取双面扫描 PDF，请检查文件是否完整且未加密。"), 400
+
+    @app.post("/api/duplex/download")
+    def api_duplex_download():
+        try:
+            front_pdf, back_pdf, _front_name, mapping, _reverse_back = duplex_mapping_from_form()
+            result = reassemble_duplex_pages(front_pdf, back_pdf, mapping)
+            return send_file(
+                io.BytesIO(result),
+                mimetype="application/pdf",
+                as_attachment=True,
+                download_name="双面扫描重组结果.pdf",
+            )
+        except ValueError as error:
+            return jsonify(error=str(error)), 400
+        except Exception:
+            return jsonify(error="无法重组双面扫描 PDF，请检查文件并重试。"), 400
 
     @app.post("/api/info")
     def api_info():
