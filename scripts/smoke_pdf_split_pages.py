@@ -1,4 +1,4 @@
-"""Verify page extraction over a real local HTTP server."""
+"""Verify selected-page PDF downloads over a real local HTTP server."""
 
 from __future__ import annotations
 
@@ -183,7 +183,7 @@ def main() -> None:
 
         assert not any(server_temporary.iterdir()), "The service left temporary files"
 
-    print("PDFQuay page-extract HTTP smoke test passed")
+    print("PDFQuay page-range PDF download HTTP smoke test passed")
 
 
 if __name__ == "__main__":
