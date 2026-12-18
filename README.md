@@ -185,13 +185,13 @@ curl -f -X POST http://127.0.0.1:8000/api/rotate/download \
 ### 网页拆分
 
 1. 启动服务后，在浏览器中打开本机地址，选择“拆分 PDF”并上传 PDF。
-2. 每行填写一个要生成的 PDF 的页码范围，点击“添加拆分范围”可增加一行。范围可包含单页或多个页码，例如 `1-3` 或 `1,3-4`；后者表示将原第 1、3、4 页放入同一个 PDF。
+2. 每行填写一个要生成的 PDF 的页码范围，点击“添加拆分范围”可增加一行。页码从 `1` 开始，范围包含首尾页；可填写单页、升序范围或混合列表，例如 `2`、`1-3` 或 `1,3-4`，其中 `1,3-4` 表示将原第 1、3、4 页放入同一个 PDF。
 3. 点击范围旁的“移除”可删除该范围；使用右侧的左右箭头逐页预览拆分结果。
 4. 确认后点击“下载拆分文件 ZIP”下载压缩包。每行范围对应其中一个独立 PDF；拆分过程不会覆盖或修改原始 PDF。
 
 ### HTTP 接口
 
-使用 `POST` 和 `multipart/form-data` 请求 `/api/split/download`，每次请求上传 `file`，并为每个输出 PDF 重复提交一个 `ranges` 字段。每个字段可填写一个单页或逗号分隔的页码及升序范围，例如 `1-3` 或 `1,3-4`。接口返回 `application/zip` 压缩包，其中每个 `ranges` 字段对应一个 PDF。
+使用 `POST` 和 `multipart/form-data` 请求 `/api/split/download`，每次请求上传 `file`，并为每个输出 PDF 重复提交一个 `ranges` 字段。页码从 `1` 开始，范围包含首尾页；每个字段可填写一个单页或逗号分隔的页码及升序范围，例如 `1-3` 或 `1,3-4`。接口返回 `application/zip` 压缩包，其中每个 `ranges` 字段对应一个 PDF。
 
 例如，将 `input.pdf` 的第 1–3、4–7、8–10 页分别拆分为三个 PDF：
 
@@ -204,7 +204,7 @@ curl -f -X POST http://127.0.0.1:8000/api/split/download \
   -o split.zip
 ```
 
-范围格式错误、页码越界或未提供 `ranges` 时，接口返回 HTTP 400 和包含中文 `error` 字段的 JSON。ZIP 中的 PDF 是新文件，原始上传文件保持不变。
+范围格式错误、倒序范围、页码小于 `1`、超出 PDF 总页数或未提供 `ranges` 时，接口返回 HTTP 400 和包含明确中文错误信息的 `error` 字段 JSON。ZIP 中的 PDF 是新文件，原始上传文件保持不变。
 
 ## 给长 PDF 添加章节书签
 
@@ -297,7 +297,7 @@ python tests/e2e_smoke.py
 python scripts/smoke_page_extract.py
 python scripts/smoke_pdf_page_extract.py
 python scripts/smoke_pdf_page_rotation.py
-python scripts/smoke_split_pdf_ranges.py
+python scripts/smoke_pdf_split_pages.py
 python scripts/smoke_ordered_pdf_merge.py
 ```
 
@@ -309,7 +309,7 @@ python scripts/smoke_ordered_pdf_merge.py
 
 `scripts/smoke_pdf_page_rotation.py` 通过本机 HTTP 服务验证按页码范围旋转页面的下载结果、页面顺序、旋转角度及原始文件完整性，并确认临时文件已清理。
 
-`scripts/smoke_split_pdf_ranges.py` 是页面拆分的 HTTP 冒烟检查：通过重复的 `ranges` 表单字段请求拆分，验证 ZIP 中每个 PDF 的页面内容及顺序，并确认原始文件未被修改。
+`scripts/smoke_pdf_split_pages.py` 是页面拆分的 HTTP 冒烟检查：通过真实本机 HTTP 请求验证 ZIP 中每个 PDF 的页数、页面内容及顺序，检查无效格式和越界页码均返回 HTTP 400 与明确中文提示，并确认原始文件未被修改。
 
 `scripts/smoke_ordered_pdf_merge.py` 是有序合并的 HTTP 冒烟检查：通过重复的 `files` 表单字段按指定顺序上传多个 PDF，检查下载响应、合并后页面标记的顺序、无效文件的中文错误响应，以及原始文件是否保持不变。
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import json
 import os
 import re
 import select
@@ -151,6 +152,18 @@ def main() -> None:
                     assert len(reader.pages) == len(expected_pages), member_name
                     assert page_markers(downloaded_pdf) == expected_pages, member_name
 
+            for range_spec, expected_error in (
+                ("1,,2", "无效的页码范围：''。请使用 1、2-4 这样的格式。"),
+                ("9", "页码 9 超出 PDF 的总页数 8。"),
+            ):
+                status, error_bytes, headers = split_request(
+                    url, source.name, source_bytes, ((range_spec, []),)
+                )
+                assert status == 400, (status, error_bytes.decode(errors="replace"))
+                assert headers.get_content_type() == "application/json"
+                error = json.loads(error_bytes)
+                assert error.get("error") == expected_error, error
+
             assert source.read_bytes() == source_bytes
         finally:
             try:
@@ -165,7 +178,7 @@ def main() -> None:
                 if process.stdout is not None:
                     process.stdout.close()
 
-    print("PDFQuay split-ranges HTTP smoke test passed")
+    print("PDFQuay 按页码拆分 HTTP 冒烟检查通过")
 
 
 if __name__ == "__main__":
