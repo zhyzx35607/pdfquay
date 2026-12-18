@@ -1030,6 +1030,17 @@ function siblingCollection(path) {
   return parts.length === 1 ? outline : outline[parts[0]].children;
 }
 
+function updateOutlineTarget(input, { title, page } = {}) {
+  const row = input.closest(".outline-row");
+  const target = row?.querySelector(".outline-target");
+  if (!target) return;
+  if (title !== undefined) target.querySelector("strong").textContent = title;
+  if (page !== undefined) {
+    target.title = `跳转到第 ${page} 页`;
+    target.querySelector("span:last-child").textContent = `第 ${page} 页`;
+  }
+}
+
 fileInput.addEventListener("change", () => {
   const selectedFiles = Array.from(fileInput.files);
   fileInput.value = "";
@@ -1207,7 +1218,10 @@ outlineList.addEventListener("input", (event) => {
   if (!input) return;
   const item = getNode(input.dataset.path);
   if (!item) return;
-  item[input.dataset.edit] = input.value;
+  if (input.dataset.edit === "title") {
+    item.title = input.value;
+    updateOutlineTarget(input, { title: input.value });
+  }
 });
 
 outlineList.addEventListener("change", (event) => {
@@ -1223,10 +1237,10 @@ outlineList.addEventListener("change", (event) => {
       return;
     }
     item.page = page;
+    updateOutlineTarget(input, { page });
   } else {
     item.title = input.value;
   }
-  renderOutline();
 });
 
 outlineList.addEventListener("click", (event) => {
@@ -1361,12 +1375,17 @@ downloadRotated.addEventListener("click", async () => {
 
 saveOutline.addEventListener("click", async () => {
   if (!sourceFile || !totalPages) return;
-  const isValid = outline.every((entry) => {
-    const validEntry = entry.title.trim() && Number.isInteger(Number(entry.page)) && Number(entry.page) >= 1 && Number(entry.page) <= totalPages;
-    return validEntry && entry.children.every((child) => child.title.trim() && Number.isInteger(Number(child.page)) && Number(child.page) >= 1 && Number(child.page) <= totalPages);
-  });
-  if (!isValid) {
-    status.textContent = `请填写书签标题，并确保页码在 1 到 ${totalPages} 之间。`;
+  if (outline.length === 0) {
+    status.textContent = "目录不能为空，请至少添加一个章节书签。";
+    return;
+  }
+  const entries = outline.flatMap((entry) => [entry, ...entry.children]);
+  if (entries.some((entry) => !entry.title.trim())) {
+    status.textContent = "书签标题不能为空，请填写所有章节标题。";
+    return;
+  }
+  if (entries.some((entry) => !Number.isInteger(Number(entry.page)) || Number(entry.page) < 1 || Number(entry.page) > totalPages)) {
+    status.textContent = `目标页码须在 1 到 ${totalPages} 之间，请检查所有章节。`;
     return;
   }
   saveOutline.disabled = true;

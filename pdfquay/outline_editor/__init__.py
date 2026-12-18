@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from io import BytesIO
 from typing import Any
 
 import pymupdf
+from pypdf import PdfReader, PdfWriter
 
 __all__ = ["read_outline", "write_outline"]
 
@@ -42,7 +44,10 @@ def write_outline(
         raise ValueError("书签列表格式无效。")
 
     with _open_pdf(pdf_bytes) as document:
-        toc: list[list[Any]] = []
+        if not outline:
+            raise ValueError("目录不能为空，请至少添加一个章节书签。")
+
+        entries: list[tuple[str, int, int]] = []
         has_level_one = False
         for index, item in enumerate(outline, start=1):
             if not isinstance(item, Mapping):
@@ -59,12 +64,21 @@ def write_outline(
             if level == 2 and not has_level_one:
                 raise ValueError("二级书签前必须先有一级书签。")
             has_level_one = has_level_one or level == 1
-            toc.append([level, title.strip(), page])
+            entries.append((title.strip(), page, level))
 
         try:
-            document.set_toc(toc)
-            return document.tobytes(deflate=True)
-        except (RuntimeError, ValueError) as error:
+            reader = PdfReader(BytesIO(pdf_bytes))
+            writer = PdfWriter(clone_from=reader)
+            writer._root_object.pop("/Outlines", None)
+            parent = None
+            for title, page, level in entries:
+                item_ref = writer.add_outline_item(title, page - 1, parent=parent if level == 2 else None)
+                if level == 1:
+                    parent = item_ref
+            output = BytesIO()
+            writer.write(output)
+            return output.getvalue()
+        except (RuntimeError, ValueError, TypeError, OSError) as error:
             raise ValueError("无法写入 PDF 书签，请检查文档后重试。") from error
 
 
