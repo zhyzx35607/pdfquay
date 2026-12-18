@@ -1361,12 +1361,17 @@ downloadRotated.addEventListener("click", async () => {
 
 saveOutline.addEventListener("click", async () => {
   if (!sourceFile || !totalPages) return;
-  const isValid = outline.every((entry) => {
-    const validEntry = entry.title.trim() && Number.isInteger(Number(entry.page)) && Number(entry.page) >= 1 && Number(entry.page) <= totalPages;
-    return validEntry && entry.children.every((child) => child.title.trim() && Number.isInteger(Number(child.page)) && Number(child.page) >= 1 && Number(child.page) <= totalPages);
-  });
-  if (!isValid) {
-    status.textContent = `请填写书签标题，并确保页码在 1 到 ${totalPages} 之间。`;
+  if (outline.length === 0) {
+    status.textContent = "目录不能为空，请至少添加一个章节书签。";
+    return;
+  }
+  const entries = outline.flatMap((entry) => [entry, ...entry.children]);
+  if (entries.some((entry) => !entry.title.trim())) {
+    status.textContent = "书签标题不能为空，请填写所有章节标题。";
+    return;
+  }
+  if (entries.some((entry) => !Number.isInteger(Number(entry.page)) || Number(entry.page) < 1 || Number(entry.page) > totalPages)) {
+    status.textContent = `目标页码须在 1 到 ${totalPages} 之间，请检查所有章节。`;
     return;
   }
   saveOutline.disabled = true;
