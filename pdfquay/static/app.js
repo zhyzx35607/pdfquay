@@ -1030,6 +1030,17 @@ function siblingCollection(path) {
   return parts.length === 1 ? outline : outline[parts[0]].children;
 }
 
+function updateOutlineTarget(input, { title, page } = {}) {
+  const row = input.closest(".outline-row");
+  const target = row?.querySelector(".outline-target");
+  if (!target) return;
+  if (title !== undefined) target.querySelector("strong").textContent = title;
+  if (page !== undefined) {
+    target.title = `跳转到第 ${page} 页`;
+    target.querySelector("span:last-child").textContent = `第 ${page} 页`;
+  }
+}
+
 fileInput.addEventListener("change", () => {
   const selectedFiles = Array.from(fileInput.files);
   fileInput.value = "";
@@ -1207,7 +1218,10 @@ outlineList.addEventListener("input", (event) => {
   if (!input) return;
   const item = getNode(input.dataset.path);
   if (!item) return;
-  item[input.dataset.edit] = input.value;
+  if (input.dataset.edit === "title") {
+    item.title = input.value;
+    updateOutlineTarget(input, { title: input.value });
+  }
 });
 
 outlineList.addEventListener("change", (event) => {
@@ -1223,10 +1237,10 @@ outlineList.addEventListener("change", (event) => {
       return;
     }
     item.page = page;
+    updateOutlineTarget(input, { page });
   } else {
     item.title = input.value;
   }
-  renderOutline();
 });
 
 outlineList.addEventListener("click", (event) => {

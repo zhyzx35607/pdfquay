@@ -453,6 +453,7 @@ def exercise_outline_ui(
                 "document.querySelectorAll('#outline-list [data-edit=title]').length === 3",
                 timeout=30000,
             )
+            logger.info("Browser uploaded the real source PDF and loaded its outline")
             assert page.locator("#page-count").inner_text() == "5 页"
             assert page.locator("#page-label").inner_text() == "第 1 页，共 5 页"
             page.screenshot(
@@ -520,6 +521,10 @@ def exercise_outline_ui(
                         "outline.map(item => ({ title: item.title, page: item.page }))"
                     ),
                 )
+            logger.info(
+                "Browser added outline rows in order with pages: %s",
+                [target_page for _, target_page in ADDED_OUTLINE],
+            )
             assert root_entries.count() == 5, root_entries.count()
 
             added_entry = root_entries.nth(2)
@@ -549,6 +554,10 @@ def exercise_outline_ui(
             page.wait_for_function(
                 "document.querySelector('#status').textContent === '页码须在 1 到 5 之间。'",
                 timeout=5000,
+            )
+            assert added_page.input_value() == str(ADDED_OUTLINE[0][1]), (
+                "invalid page edit did not restore the previous page",
+                added_page.input_value(),
             )
             page.screenshot(
                 path=evidence_directory / "outline-out-of-range-feedback.png",
@@ -584,6 +593,44 @@ def exercise_outline_ui(
                 "5",
                 *(str(target_page) for _, target_page in ADDED_OUTLINE),
             ], actual_pages
+            actual_model = page.evaluate(
+                """
+                outline.flatMap((item) => [
+                  { title: item.title, page: Number(item.page) },
+                  ...item.children.map((child) => ({ title: child.title, page: Number(child.page) })),
+                ])
+                """
+            )
+            assert actual_model == [
+                {"title": "Existing Introduction", "page": 2},
+                {"title": "Existing Details", "page": 3},
+                {"title": "Existing Appendix", "page": 5},
+                *(
+                    {"title": title, "page": target_page}
+                    for title, target_page in ADDED_OUTLINE
+                ),
+            ], actual_model
+
+            jump_targets = [
+                ("0", 2),
+                ("0.0", 3),
+                ("1", 5),
+                ("2", 1),
+                ("3", 4),
+                ("4", 3),
+            ]
+            for path, target_page in jump_targets:
+                page.locator(
+                    f"#outline-list button[data-action='jump'][data-path='{path}']"
+                ).click()
+                page.wait_for_function(
+                    f"document.querySelector('#page-label').textContent === '第 {target_page} 页，共 5 页'",
+                    timeout=10000,
+                )
+                assert page.locator("#page-label").inner_text() == (
+                    f"第 {target_page} 页，共 5 页"
+                )
+            logger.info("Browser verified accurate jumps for all original and added bookmarks")
 
             with page.expect_download(timeout=30000) as download_event:
                 page.locator("#save-outline").click()
@@ -607,6 +654,7 @@ def exercise_outline_ui(
                 ADDED_OUTLINE[0][0],
                 ADDED_OUTLINE[1][0],
             ], actual_titles
+            logger.info("Browser deleted the final added outline row and preserved the remaining order")
 
             delete_buttons = page.locator("#outline-list button[data-action='delete']")
             while delete_buttons.count():
