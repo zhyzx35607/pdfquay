@@ -28,6 +28,9 @@ const organizerSequence = document.querySelector("#organizer-sequence");
 const organizerCount = document.querySelector("#organizer-count");
 const undoPageRemoval = document.querySelector("#undo-page-removal");
 const downloadOrganized = document.querySelector("#download-organized");
+const rotateRanges = document.querySelector("#rotate-ranges");
+const rotateRangeError = document.querySelector("#rotate-range-error");
+const downloadRotated = document.querySelector("#download-rotated");
 const mergeSummary = document.querySelector("#merge-summary");
 const mergeFilesList = document.querySelector("#merge-files");
 const downloadMerged = document.querySelector("#download-merged");
@@ -61,6 +64,7 @@ let mergeInfoStatus = "idle";
 let mergeInfoError = "";
 let mergeTotalPages = 0;
 let mergeDownloading = false;
+let rotationDownloading = false;
 
 function updatePager() {
   const pageCountForTool = pageCountForActiveTool();
@@ -157,6 +161,20 @@ function updateSplitControls() {
       : !totalPages ? "读取中" : errors.some(Boolean) || !splitRanges.length
         ? "范围无效" : `${pages.length} 个拆分页面 · ${splitRanges.length} 个 PDF`;
     updatePager();
+  }
+}
+
+function updateRotationControls() {
+  const hasPages = Boolean(sourceFile && totalPages);
+  const error = hasPages ? splitRangeError(rotateRanges.value) : "";
+  rotateRanges.disabled = !hasPages;
+  rotateRangeError.textContent = hasPages ? error : "";
+  rotateRanges.setAttribute("aria-invalid", String(Boolean(hasPages && error)));
+  downloadRotated.disabled = !hasPages || Boolean(error) || rotationDownloading;
+  if (activeTool === "rotate") {
+    pageCount.textContent = !sourceFile
+      ? "等待文件"
+      : !totalPages ? "读取中" : error ? "范围无效" : `${totalPages} 页`;
   }
 }
 
@@ -701,6 +719,7 @@ async function loadFile(file) {
   totalPages = 0;
   splitRanges = [""];
   renderSplitRanges();
+  rotateRanges.value = "";
   extractedPages = [];
   extractionValid = false;
   extractionError = "";
@@ -719,6 +738,7 @@ async function loadFile(file) {
   saveOutline.disabled = true;
   downloadOrganized.disabled = true;
   updateExtractionControls();
+  updateRotationControls();
   undoPageRemoval.disabled = true;
   renderOutline();
   renderOrganizer();
@@ -748,6 +768,7 @@ async function loadFile(file) {
     updatePager();
     updateExtractionControls();
     renderSplitRanges();
+    updateRotationControls();
     const extractionRequestSequence = ++extractionSequence;
     await loadExtractionInfo(extractionRequestSequence, sequence);
     if (sequence !== fileLoadSequence) return;
@@ -769,6 +790,7 @@ async function loadFile(file) {
     extractionError = error.message;
     updateExtractionControls();
     updateSplitControls();
+    updateRotationControls();
     setEmpty("无法读取这个 PDF", "请检查文件是否完整且未加密");
     status.textContent = error.message;
   }
@@ -963,11 +985,15 @@ function renderOutline() {
 function setTool(tool) {
   activeTool = tool;
   fileInput.multiple = tool === "merge";
-  introEyebrow.lastChild.textContent = tool === "merge" ? " 合并 PDF" : " 页面整理";
-  introTitle.textContent = tool === "merge" ? "按顺序合并 PDF 文件" : "整理 PDF 页面顺序";
+  introEyebrow.lastChild.textContent = tool === "merge"
+    ? " 合并 PDF" : tool === "rotate" ? " 旋转页面" : " 页面整理";
+  introTitle.textContent = tool === "merge"
+    ? "按顺序合并 PDF 文件" : tool === "rotate" ? "按页码旋转 PDF 页面" : "整理 PDF 页面顺序";
   introDescription.textContent = tool === "merge"
     ? "添加多个 PDF 并调整文件顺序，合并后一次下载。文件只在本机处理。"
-    : "拖动页面调整顺序，旋转方向或移除多余页面。文件只在本机处理。";
+    : tool === "rotate"
+      ? "选择页码范围和旋转角度，导出旋转后的 PDF。文件只在本机处理。"
+      : "拖动页面调整顺序，旋转方向或移除多余页面。文件只在本机处理。";
   document.querySelectorAll(".tool-tab").forEach((button) => {
     const active = button.dataset.tool === tool;
     button.classList.toggle("active", active);
@@ -981,7 +1007,8 @@ function setTool(tool) {
     : tool === "organizer" ? "检查整理后的页面"
       : tool === "extract" ? "检查提取页面顺序"
         : tool === "split" ? "检查待拆分页面"
-          : tool === "merge" ? "检查待合并文件" : "检查页码位置";
+          : tool === "rotate" ? "检查待旋转页面"
+            : tool === "merge" ? "检查待合并文件" : "检查页码位置";
   updateUploadLabel();
   if (sourceFile && tool === "organizer") renderOrganizer();
   updateExtractionControls();
@@ -989,6 +1016,7 @@ function setTool(tool) {
   updatePager();
   if (sourceFile && tool !== "organizer" && tool !== "extract" && tool !== "split") pageCount.textContent = `${totalPages} 页`;
   if (tool === "split") updateSplitControls();
+  if (tool === "rotate") updateRotationControls();
   if (tool === "merge") {
     showMergePreview();
     if (mergeFiles.length && mergeInfoStatus !== "ready") refreshMergeInfo();
@@ -1073,6 +1101,7 @@ document.querySelectorAll("#start, #skip").forEach((input) => {
   input.addEventListener("input", schedulePreview);
 });
 extractRanges.addEventListener("input", scheduleExtractionInfo);
+rotateRanges.addEventListener("input", updateRotationControls);
 previous.addEventListener("click", () => {
   if (pageIndex > 0) {
     pageIndex -= 1;
@@ -1298,6 +1327,35 @@ downloadSplit.addEventListener("click", async () => {
     if (fileSequence === fileLoadSequence) status.textContent = error.message;
   } finally {
     if (fileSequence === fileLoadSequence) updateSplitControls();
+  }
+});
+
+downloadRotated.addEventListener("click", async () => {
+  const error = splitRangeError(rotateRanges.value);
+  if (!sourceFile || !totalPages || error || rotationDownloading) {
+    updateRotationControls();
+    return;
+  }
+  const file = sourceFile;
+  const fileSequence = fileLoadSequence;
+  const data = new FormData();
+  data.append("file", file);
+  data.append("ranges", rotateRanges.value.trim());
+  data.append("angle", document.querySelector('input[name="rotate-angle"]:checked').value);
+  rotationDownloading = true;
+  updateRotationControls();
+  status.textContent = "正在旋转指定页面并生成 PDF…";
+  try {
+    const response = await fetch("/api/rotate/download", { method: "POST", body: data });
+    if (!response.ok) return await readError(response, "PDF 页面旋转失败。");
+    const pdf = await response.blob();
+    startDownload(pdf, "已旋转_" + file.name);
+    if (fileSequence === fileLoadSequence) status.textContent = "已下载旋转后的 PDF，原文件保持不变。";
+  } catch (error) {
+    if (fileSequence === fileLoadSequence) status.textContent = error.message;
+  } finally {
+    rotationDownloading = false;
+    updateRotationControls();
   }
 });
 
