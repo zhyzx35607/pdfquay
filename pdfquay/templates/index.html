@@ -29,9 +29,10 @@
       <button class="tool-tab" type="button" data-tool="organizer" aria-pressed="false">页面整理</button>
       <button class="tool-tab" type="button" data-tool="rotate" aria-pressed="false">旋转页面</button>
       <button class="tool-tab" type="button" data-tool="merge" aria-pressed="false">合并 PDF</button>
+      <button class="tool-tab" type="button" data-tool="duplex" aria-pressed="false">双面扫描重组</button>
     </nav>
 
-    <section class="upload-panel panel" aria-label="选择 PDF 文件">
+    <section id="upload-panel" class="upload-panel panel" aria-label="选择 PDF 文件">
       <div class="section-title"><span class="step">01</span><div><h2>选择文件</h2><p>支持不超过 50 MiB 的 PDF</p></div></div>
       <label class="upload" id="upload-area" for="file-input">
         <input id="file-input" type="file" accept="application/pdf,.pdf">
@@ -144,7 +145,30 @@
         <button id="download-merged" class="download" type="button" disabled><span aria-hidden="true">↓</span> 下载合并后的 PDF</button>
       </div>
 
-      <div class="preview panel">
+      <div class="duplex-settings panel tool-panel" data-tool-panel="duplex" hidden>
+        <div class="section-title options-heading"><span class="step">01</span><div><h2>重组双面扫描 PDF</h2><p>分别选择正面和背面扫描件，按扫描顺序交错合并</p></div></div>
+        <div class="duplex-inputs">
+          <label class="duplex-file-field" for="duplex-front-input">
+            <span>正面 PDF 文件</span>
+            <input id="duplex-front-input" name="front" type="file" accept="application/pdf,.pdf">
+            <small id="duplex-front-name">尚未选择文件</small>
+          </label>
+          <label class="duplex-file-field" for="duplex-back-input">
+            <span>背面 PDF 文件</span>
+            <input id="duplex-back-input" name="back" type="file" accept="application/pdf,.pdf">
+            <small id="duplex-back-name">尚未选择文件</small>
+          </label>
+        </div>
+        <label class="duplex-reverse"><input id="duplex-reverse-back" name="reverse_back" type="checkbox"><span>背面页序倒序（从最后一页开始）</span></label>
+        <p id="duplex-summary" class="duplex-summary" aria-live="polite">选择正面和背面 PDF 后显示页数与输出顺序。</p>
+        <p id="duplex-error" class="duplex-error" aria-live="polite"></p>
+        <ol id="duplex-mapping" class="duplex-mapping" data-duplex-mapping aria-label="输出页面映射" aria-live="polite">
+          <li>选择两个 PDF 后显示完整的输出页序。</li>
+        </ol>
+        <button id="download-duplex" class="download" type="button" disabled><span aria-hidden="true">↓</span> 下载重组后的 PDF</button>
+      </div>
+
+      <div id="preview-panel" class="preview panel">
         <div class="preview-head"><div><span class="preview-kicker">实时预览</span><h2 id="preview-title">检查页码位置</h2></div><span id="page-count" class="page-count">等待文件</span></div>
         <div class="page-wrap" id="page-wrap">
           <div class="empty-state"><span class="empty-icon" aria-hidden="true">▤</span><strong>预览将在这里显示</strong><span>选择 PDF 文件开始</span></div>

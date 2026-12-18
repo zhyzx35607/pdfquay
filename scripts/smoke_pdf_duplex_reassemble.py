@@ -306,7 +306,7 @@ def assert_downloaded_pdf(
 
 
 def assert_ui_mapping(page: Page, expected: list[tuple[str, int]]) -> dict[str, Any]:
-    panel = page.locator('[data-tool-panel="duplex"]')
+    panel = duplex_panel(page)
     count_text = page.locator("#page-count").inner_text().strip()
     count_match = re.search(r"\d+", count_text)
     expected_count = len(expected)
@@ -315,12 +315,11 @@ def assert_ui_mapping(page: Page, expected: list[tuple[str, int]]) -> dict[str, 
         expected_count,
     )
 
-    mapping_text = "\n".join(
-        panel.locator(
-            "[data-duplex-mapping], [data-page-mapping], "
-            ".duplex-mapping, .duplex-page-map, .duplex-preview"
-        ).all_inner_texts()
-    )
+    mapping_candidates = panel.locator(
+        "[data-duplex-mapping], [data-page-mapping], "
+        ".duplex-mapping, .duplex-page-map, .duplex-preview"
+    ).all_inner_texts()
+    mapping_text = max(mapping_candidates, key=len, default="")
     if not mapping_text.strip():
         mapping_text = panel.inner_text()
 
@@ -354,15 +353,15 @@ def assert_ui_mapping(page: Page, expected: list[tuple[str, int]]) -> dict[str, 
 
 
 def select_back_order(page: Page, reverse_back: bool) -> None:
-    panel = page.locator('[data-tool-panel="duplex"]')
+    panel = duplex_panel(page)
     selects = panel.locator("select")
     for index in range(selects.count()):
         control = selects.nth(index)
         option_index = control.evaluate(
             """(element, reverseBack) => {
                 const pattern = reverseBack
-                    ? /相反|倒序|逆序|反向|reverse|^(1|true)$/i
-                    : /相同|正序|same|^(0|false)$/i;
+                    ? /倒序|逆序|反序|反向|reverse|^(1|true)$/i
+                    : /同序|相同|正序|顺序相同|保持原顺序|same|forward|original order|^(0|false)$/i;
                 return Array.from(element.options).findIndex((option) =>
                     pattern.test(`${option.value} ${option.textContent}`.trim())
                 );
@@ -377,17 +376,24 @@ def select_back_order(page: Page, reverse_back: bool) -> None:
             control.select_option(value)
             return
 
-    controls = panel.locator("input, select, button, [role='radio']")
+    controls = panel.locator(
+        "input, select, button, [role='radio'], [role='switch'], [aria-pressed]"
+    )
     descriptors = controls.evaluate_all(
         "elements => elements.map(element => ({"
         "tag: element.tagName.toLowerCase(), type: element.type || '', "
         "name: element.name || '', value: element.value || '', id: element.id || '', "
         "role: element.getAttribute('role') || '', "
-        "text: element.innerText || element.closest('label')?.innerText || ''"
+        "checked: Boolean(element.checked), "
+        "ariaChecked: element.getAttribute('aria-checked') || '', "
+        "ariaPressed: element.getAttribute('aria-pressed') || '', "
+        "text: [element.innerText, element.getAttribute('aria-label'), "
+        "Array.from(element.labels || []).map(label => label.innerText).join(' '), "
+        "element.closest('label')?.innerText].filter(Boolean).join(' ')"
         "}))"
     )
-    reverse_words = ("相反", "倒序", "逆序", "反向", "reverse")
-    same_words = ("相同", "正序", "顺序相同", "same")
+    reverse_words = ("倒序", "逆序", "反序", "反向", "reverse")
+    same_words = ("同序", "相同", "正序", "顺序相同", "保持原顺序", "same", "forward")
     for index, descriptor in enumerate(descriptors):
         metadata = " ".join(
             str(descriptor.get(key, ""))
@@ -403,31 +409,119 @@ def select_back_order(page: Page, reverse_back: bool) -> None:
                 controls.nth(index).check()
                 return
         elif descriptor["tag"] == "input" and descriptor["type"] == "checkbox":
-            if "reverse" in metadata or "倒序" in metadata or "相反" in metadata:
+            if any(word.lower() in metadata for word in reverse_words):
                 controls.nth(index).set_checked(reverse_back)
+                return
+        elif descriptor.get("role") == "switch":
+            if any(word.lower() in metadata for word in reverse_words):
+                is_checked = (
+                    descriptor.get("ariaChecked") == "true"
+                    or descriptor.get("ariaPressed") == "true"
+                    or descriptor.get("checked") is True
+                )
+                if is_checked != reverse_back:
+                    controls.nth(index).click()
                 return
         elif descriptor["tag"] == "button" or descriptor.get("role") == "radio":
             if (reverse_back and is_reverse_option) or (not reverse_back and is_same_option):
-                controls.nth(index).click()
+                pressed = descriptor.get("ariaPressed")
+                if pressed not in {"true", "false"} or (pressed == "true") != reverse_back:
+                    controls.nth(index).click()
                 return
     raise AssertionError(f"Could not locate duplex back-order control: {descriptors}")
 
 
-def duplex_file_inputs(page: Page):
+def duplex_tab(page: Page):
+    tabs = page.locator('[data-tool="duplex"]')
+    assert tabs.count() == 1, f"Expected one duplex tab, found {tabs.count()}"
+    return tabs
+
+
+def duplex_panel(page: Page):
     panel = page.locator('[data-tool-panel="duplex"]')
+    assert panel.count() == 1, f"Expected one duplex panel, found {panel.count()}"
+    return panel
+
+
+def activate_duplex_panel(page: Page):
+    tab = duplex_tab(page)
+    tab.wait_for(state="visible", timeout=30000)
+    tab.click()
+    panel = duplex_panel(page)
+    panel.wait_for(state="visible", timeout=30000)
+    return panel
+
+
+def duplex_file_inputs(page: Page):
+    panel = duplex_panel(page)
     inputs = panel.locator('input[type="file"]')
     assert inputs.count() == 2, f"Expected two duplex PDF inputs, found {inputs.count()}"
     return inputs
 
 
+def duplex_input_order(inputs) -> tuple[int, int]:
+    descriptors = inputs.evaluate_all(
+        "elements => elements.map(element => ({"
+        "name: element.name || '', id: element.id || '', "
+        "ariaLabel: element.getAttribute('aria-label') || '', "
+        "labels: Array.from(element.labels || []).map(label => label.innerText).join(' ')"
+        "}))"
+    )
+    descriptions = [
+        " ".join(str(value) for value in descriptor.values()).lower()
+        for descriptor in descriptors
+    ]
+    front_matches = [
+        index
+        for index, description in enumerate(descriptions)
+        if re.search(r"正面|front", description)
+    ]
+    back_matches = [
+        index
+        for index, description in enumerate(descriptions)
+        if re.search(r"背面|back", description)
+    ]
+    if len(front_matches) == len(back_matches) == 1 and front_matches[0] != back_matches[0]:
+        return front_matches[0], back_matches[0]
+    return 0, 1
+
+
 def download_button(page: Page):
-    panel = page.locator('[data-tool-panel="duplex"]')
+    panel = duplex_panel(page)
     buttons = panel.locator("button.download")
     if buttons.count():
-        return buttons.last
-    candidates = panel.get_by_role("button", name=re.compile("下载|重组"))
-    assert candidates.count(), "The duplex download button was not found"
-    return candidates.last
+        button = buttons.last
+    else:
+        button = panel.get_by_role("button", name=re.compile("下载|重组"))
+    button.wait_for(state="visible", timeout=30000)
+    return button
+
+
+def wait_for_ui_mapping(
+    page: Page,
+    button,
+    expected: list[tuple[str, int]],
+    timeout_seconds: float = 30,
+) -> dict[str, Any]:
+    deadline = time.monotonic() + timeout_seconds
+    last_error: AssertionError | None = None
+    while time.monotonic() < deadline:
+        if button.is_enabled():
+            try:
+                return assert_ui_mapping(page, expected)
+            except AssertionError as error:
+                last_error = error
+        page.wait_for_timeout(100)
+    raise AssertionError(
+        f"The duplex UI did not settle to the expected mapping: {last_error}"
+    ) from last_error
+
+
+def set_duplex_files(page: Page, front_path: Path, back_path: Path) -> None:
+    inputs = duplex_file_inputs(page)
+    front_index, back_index = duplex_input_order(inputs)
+    inputs.nth(front_index).set_input_files(front_path)
+    inputs.nth(back_index).set_input_files(back_path)
 
 
 def run_ui_download(
@@ -438,24 +532,20 @@ def run_ui_download(
     download_path: Path,
     screenshot_path: Path,
 ) -> dict[str, Any]:
-    page.locator(".tool-tab[data-tool='duplex']").click()
-    inputs = duplex_file_inputs(page)
-    inputs.nth(0).set_input_files(front_path)
-    inputs.nth(1).set_input_files(back_path)
+    activate_duplex_panel(page)
+    set_duplex_files(page, front_path, back_path)
     select_back_order(page, reverse_back)
     button = download_button(page)
-    page.wait_for_function(
-        "document.querySelector('[data-tool-panel=duplex] button.download') "
-        "? !document.querySelector('[data-tool-panel=duplex] button.download').disabled "
-        ": Array.from(document.querySelectorAll('[data-tool-panel=duplex] button'))"
-        ".some(button => /下载|重组/.test(button.textContent) && !button.disabled)",
-        timeout=30000,
-    )
     assert button.is_enabled(), "The duplex PDF download button is disabled"
     front_count = len(PdfReader(front_path).pages)
     back_count = len(PdfReader(back_path).pages)
-    visible_mapping = assert_ui_mapping(
-        page, expected_mapping(front_count, back_count, reverse_back)
+    visible_mapping = wait_for_ui_mapping(
+        page,
+        button,
+        [
+            (entry["side"], entry["source_page"])
+            for entry in expected_mapping(front_count, back_count, reverse_back)
+        ],
     )
     page.screenshot(path=screenshot_path, full_page=True)
     with page.expect_download(timeout=30000) as download_event:
@@ -470,10 +560,8 @@ def run_ui_invalid_count(
     back_path: Path,
     screenshot_path: Path,
 ) -> dict[str, Any]:
-    page.locator(".tool-tab[data-tool='duplex']").click()
-    inputs = duplex_file_inputs(page)
-    inputs.nth(0).set_input_files(front_path)
-    inputs.nth(1).set_input_files(back_path)
+    activate_duplex_panel(page)
+    set_duplex_files(page, front_path, back_path)
     hint = page.get_by_text(INVALID_COUNT_ERROR, exact=True)
     hint.wait_for(state="visible", timeout=30000)
     assert hint.is_visible(), f"The invalid-count hint is not visible: {INVALID_COUNT_ERROR}"
@@ -755,11 +843,17 @@ def main() -> None:
                         **reverse_extra_result,
                     }
                     summary["checks"]["same_order"] = same_result["page_count"] == 6
+                    summary["checks"]["same_order_output_pages"] = [
+                        item["output_page"] for item in same_result["pages"]
+                    ] == list(range(1, 7))
                     summary["checks"]["reverse_order"] = (
                         reverse_result["page_count"] == 6
                         and [item["marker"] for item in reverse_result["pages"]]
                         == ["FRONT-1", "BACK-2", "FRONT-3", "BACK-4", "FRONT-5", "BACK-6"]
                     )
+                    summary["checks"]["reverse_order_output_pages"] = [
+                        item["output_page"] for item in reverse_result["pages"]
+                    ] == list(range(1, 7))
                     summary["checks"]["reverse_back_order"] = summary["checks"][
                         "reverse_order"
                     ]
@@ -820,7 +914,9 @@ def main() -> None:
 
     assert summary["checks"].get("source_hashes_unchanged"), summary
     assert summary["checks"].get("same_order"), summary
+    assert summary["checks"].get("same_order_output_pages"), summary
     assert summary["checks"].get("reverse_back_order"), summary
+    assert summary["checks"].get("reverse_order_output_pages"), summary
     assert summary["checks"].get("one_extra_front_output"), summary
     assert summary["checks"].get("invalid_count_ui_hint"), summary
     print(f"PDFQuay duplex reassembly browser smoke test passed: {evidence}")

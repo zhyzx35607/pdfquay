@@ -113,7 +113,7 @@ python -m pip install playwright
 python scripts/smoke_pdf_duplex_reassemble.py
 ```
 
-冒烟检查会复用已安装且兼容的 Chromium；如果本机尚无兼容版本，先联网运行 `python -m playwright install chromium` 安装一次，再执行检查。
+冒烟检查只复用运行环境中已预装且兼容的 Chromium，不会下载或安装浏览器；如果找不到兼容版本，检查会失败。
 
 ## 按页码范围抽取页面
 
@@ -328,14 +328,14 @@ pdfquay organize input.pdf -o organized.pdf \
 
 ## 运行检查
 
-在已激活的虚拟环境中安装浏览器冒烟检查依赖，再从仓库根目录运行双面扫描真实浏览器检查：
+在已激活的虚拟环境中安装 Playwright Python 包，并确保运行环境已有兼容的 Chromium，再从仓库根目录运行双面扫描真实浏览器检查：
 
 ```bash
 python -m pip install playwright
 python scripts/smoke_pdf_duplex_reassemble.py
 ```
 
-脚本会复用 Playwright 可找到的兼容 Chromium；若尚未安装，可联网运行 `python -m playwright install chromium` 安装一次。脚本会启动真实本机服务，通过浏览器上传 PDF、切换背面顺序、检查页序预览并下载结果；双面扫描输入、下载 PDF、关键页面截图和执行记录保存在 `$TMPDIR` 下的独立证据目录中。脚本使用本地生成的 PDF 样例，不会连接第三方服务。
+脚本只复用 Playwright 可找到的预装兼容 Chromium，不会下载或安装浏览器；若环境中找不到兼容版本，检查会失败。脚本会启动真实本机服务，通过浏览器上传 PDF、切换背面顺序、检查页序预览并下载结果；双面扫描输入、下载 PDF、关键页面截图和执行记录保存在 `$TMPDIR` 下新建的临时输出目录中。脚本使用本地生成的 PDF 样例，不会连接第三方服务。
 
 ```bash
 python -m compileall -q pdfquay

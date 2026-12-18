@@ -68,23 +68,46 @@ def reassemble_duplex_pages(
     if not isinstance(mapping, Sequence) or isinstance(mapping, (str, bytes, bytearray)):
         raise ValueError("页面映射格式无效。")
 
+    front_page_count = len(readers["front"].pages)
+    back_page_count = len(readers["back"].pages)
+    expected_mappings = (
+        duplex_page_mapping(front_page_count, back_page_count),
+        duplex_page_mapping(front_page_count, back_page_count, reverse_back=True),
+    )
+
     writer = PdfWriter()
+    normalized_mapping: list[tuple[int, str, int]] = []
     for output_page, entry in enumerate(mapping, start=1):
         if not isinstance(entry, Mapping):
             raise ValueError("页面映射格式无效。")
         side = entry.get("side")
         source_page = entry.get("source_page")
         if (
-            entry.get("output_page") != output_page
+            type(entry.get("output_page")) is not int
+            or entry.get("output_page") != output_page
+            or type(side) is not str
             or side not in readers
             or type(source_page) is not int
             or not 1 <= source_page <= len(readers[side].pages)
         ):
             raise ValueError("页面映射与源 PDF 页数不一致，请重新预览。")
-        writer.add_page(readers[side].pages[source_page - 1])
+        normalized_mapping.append((output_page, side, source_page))
 
     if not mapping:
         raise ValueError("页面映射中没有可导出的页面。")
+    if not any(
+        normalized_mapping
+        == [
+            (entry["output_page"], entry["side"], entry["source_page"])
+            for entry in expected_mapping
+        ]
+        for expected_mapping in expected_mappings
+    ):
+        raise ValueError("页面映射与源 PDF 页数不一致，请重新预览。")
+
+    for _output_page, side, source_page in normalized_mapping:
+        writer.add_page(readers[side].pages[source_page - 1])
+
     output = BytesIO()
     try:
         writer.write(output)
