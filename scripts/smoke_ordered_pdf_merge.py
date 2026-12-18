@@ -60,6 +60,7 @@ def read_server_url(process: subprocess.Popen[bytes]) -> str:
 def request_merge(
     url: str,
     uploads: tuple[tuple[str, str, bytes], ...],
+    endpoint: str = "/api/merge/download",
 ) -> tuple[int, bytes, object]:
     """POST repeated files fields and return the HTTP response."""
     chunks: list[bytes] = []
@@ -79,7 +80,7 @@ def request_merge(
     chunks.append(f"--{BOUNDARY}--\r\n".encode())
 
     request = urllib.request.Request(
-        f"{url}/api/merge/download",
+        f"{url}{endpoint}",
         data=b"".join(chunks),
         headers={"Content-Type": f"multipart/form-data; boundary={BOUNDARY}"},
         method="POST",
@@ -146,6 +147,20 @@ def main() -> None:
         )
         try:
             url = read_server_url(process)
+            with urllib.request.urlopen(url, timeout=15) as response:
+                homepage = response.read().decode("utf-8")
+            assert response.status == 200
+            assert (
+                'id="merge-summary" aria-live="polite">'
+                "选择至少两个 PDF 文件。</p>"
+            ) in homepage
+
+            status, empty_body, empty_headers = request_merge(url, ())
+            assert status == 400, (status, error_detail(empty_body))
+            assert empty_headers.get_content_type() == "application/json"
+            empty_error = json.loads(empty_body).get("error")
+            assert empty_error == "合并至少需要选择两个 PDF 文件。", empty_error
+
             uploads = tuple(
                 ("files", source_paths[marker].name, source_bytes[marker])
                 for marker in MERGE_ORDER
@@ -159,19 +174,30 @@ def main() -> None:
             assert len(reader.pages) == len(MERGE_ORDER), len(reader.pages)
             assert page_markers(downloaded) == list(MERGE_ORDER)
 
+            invalid_uploads = (
+                ("files", "corrupt.pdf", b"this is not a PDF"),
+                ("files", source_paths["A"].name, source_bytes["A"]),
+            )
+            status, invalid_info_body, invalid_info_headers = request_merge(
+                url, invalid_uploads, "/api/merge/info"
+            )
+            assert status == 400, (status, error_detail(invalid_info_body))
+            assert invalid_info_headers.get_content_type() == "application/json"
+            invalid_info_error = json.loads(invalid_info_body).get("error", "")
+            assert "corrupt.pdf" in invalid_info_error, invalid_info_error
+            assert "无法读取 PDF" in invalid_info_error, invalid_info_error
+            assert "请选择有效的 PDF 文件" in invalid_info_error, invalid_info_error
+
             status, invalid_body, invalid_headers = request_merge(
-                url,
-                (
-                    ("files", "corrupt.pdf", b"this is not a PDF"),
-                    ("files", source_paths["A"].name, source_bytes["A"]),
-                ),
+                url, invalid_uploads
             )
             assert status == 400, (status, error_detail(invalid_body))
             assert invalid_headers.get_content_type() == "application/json"
             error_payload = json.loads(invalid_body)
             assert isinstance(error_payload.get("error"), str)
-            assert error_payload["error"], error_payload
             assert "corrupt.pdf" in error_payload["error"], error_payload
+            assert "无法读取 PDF" in error_payload["error"], error_payload
+            assert "请选择有效的 PDF 文件" in error_payload["error"], error_payload
 
             for marker, path in source_paths.items():
                 current_bytes = path.read_bytes()
