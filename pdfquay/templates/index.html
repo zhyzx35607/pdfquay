@@ -82,12 +82,32 @@
 
       <div class="split-settings panel tool-panel" data-tool-panel="split" hidden>
         <div class="section-title options-heading"><span class="step">02</span><div><h2>拆分 PDF</h2><p>每个页码范围导出为一个 PDF，并打包下载</p></div></div>
-        <div class="split-actions">
-          <button id="add-split-range" class="outline-add" type="button" disabled>＋ 添加拆分范围</button>
-          <p>可输入单页或连续范围，例如 1、2-4。范围两端均包含。</p>
+        <fieldset class="field-group split-mode-group">
+          <legend>拆分方式</legend>
+          <div class="segmented two">
+            <label><input type="radio" name="split-mode" value="fixed" checked><span>按页数分卷</span></label>
+            <label><input type="radio" name="split-mode" value="manual"><span>手动输入范围</span></label>
+          </div>
+        </fieldset>
+
+        <div id="fixed-split-controls" class="fixed-split-controls">
+          <label class="batch-size-field" for="pages-per-file">
+            <span>每卷页数</span>
+            <input id="pages-per-file" name="pages_per_file" type="text" inputmode="numeric" placeholder="例如 3" autocomplete="off" aria-describedby="batch-size-help batch-size-error" aria-invalid="false" disabled>
+            <small id="batch-size-help">按连续页码分卷，例如 7 页按 3 页分卷会生成 1-3、4-6、7。每卷页数超过 PDF 总页数时仅生成一卷。</small>
+            <small id="batch-size-error" class="batch-size-error" aria-live="polite"></small>
+          </label>
+          <div id="batch-ranges" class="split-ranges batch-ranges" aria-live="polite"><p>选择 PDF 后显示分卷范围。</p></div>
         </div>
-        <div id="split-ranges" class="split-ranges" aria-live="polite"></div>
-        <button id="download-split" class="download" type="button" disabled><span aria-hidden="true">↓</span> 下载拆分文件 ZIP</button>
+
+        <div id="manual-split-controls" class="manual-split-controls" hidden>
+          <div class="split-actions">
+            <button id="add-split-range" class="outline-add" type="button" disabled>＋ 添加拆分范围</button>
+            <p>可输入单页或连续范围，例如 1、2-4。范围两端均包含。</p>
+          </div>
+          <div id="split-ranges" class="split-ranges" aria-live="polite"></div>
+        </div>
+        <button id="download-batch-split" class="download" type="button" disabled><span aria-hidden="true">↓</span> 下载拆分文件 ZIP</button>
       </div>
 
       <div class="outline-settings panel tool-panel" data-tool-panel="outline" hidden>

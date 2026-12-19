@@ -19,9 +19,15 @@ const extractSourceCount = document.querySelector("#extract-source-count");
 const extractRangeError = document.querySelector("#extract-range-error");
 const extractPageList = document.querySelector("#extract-page-list");
 const downloadExtracted = document.querySelector("#download-extracted");
+const splitModeInputs = [...document.querySelectorAll('input[name="split-mode"]')];
+const pagesPerFile = document.querySelector("#pages-per-file");
+const batchSizeError = document.querySelector("#batch-size-error");
+const batchRangeList = document.querySelector("#batch-ranges");
+const fixedSplitControls = document.querySelector("#fixed-split-controls");
+const manualSplitControls = document.querySelector("#manual-split-controls");
 const splitRangeList = document.querySelector("#split-ranges");
 const addSplitRange = document.querySelector("#add-split-range");
-const downloadSplit = document.querySelector("#download-split");
+const downloadSplit = document.querySelector("#download-batch-split");
 const addOutlineRoot = document.querySelector("#add-outline-root");
 const saveOutline = document.querySelector("#save-outline");
 const outlineList = document.querySelector("#outline-list");
@@ -57,6 +63,7 @@ let extractionError = "";
 let extractionSequence = 0;
 let extractionTimer = null;
 let splitRanges = [""];
+let splitDownloading = false;
 let fileLoadSequence = 0;
 let outline = [];
 let organizerPages = [];
@@ -234,9 +241,42 @@ function splitRangeError(range) {
   return "";
 }
 
+function activeSplitMode() {
+  return splitModeInputs.find((input) => input.checked)?.value || "fixed";
+}
+
+function pagesPerFileError() {
+  const value = pagesPerFile.value.trim();
+  if (!sourceFile || !totalPages) return "";
+  if (!value) return "请输入每卷页数。";
+  if (!/^\d+$/.test(value)) return "每卷页数必须是大于 0 的整数。";
+
+  const count = Number(value);
+  if (!Number.isSafeInteger(count)) return "每卷页数超出有效范围。";
+  if (count < 1) return "每卷页数必须大于 0。";
+  return "";
+}
+
+function batchSplitRanges() {
+  const error = pagesPerFileError();
+  if (error || !totalPages) return [];
+
+  const count = Number(pagesPerFile.value.trim());
+  return Array.from({ length: Math.ceil(totalPages / count) }, (_, index) => {
+    const first = index * count + 1;
+    const last = Math.min(first + count - 1, totalPages);
+    return first === last ? String(first) : `${first}-${last}`;
+  });
+}
+
+function splitRangesForActiveMode() {
+  return activeSplitMode() === "fixed" ? batchSplitRanges() : splitRanges;
+}
+
 function splitPreviewPages() {
-  if (!sourceFile || !totalPages || !splitRanges.length || splitRanges.some(splitRangeError)) return [];
-  return splitRanges.flatMap((range, rangeIndex) => {
+  const ranges = splitRangesForActiveMode();
+  if (!sourceFile || !totalPages || !ranges.length || ranges.some(splitRangeError)) return [];
+  return ranges.flatMap((range, rangeIndex) => {
     let pagePosition = 0;
     return range.trim().split(",").flatMap((rawPiece) => {
       const match = rawPiece.trim().match(/^(\d+)(?:\s*-\s*(\d+))?$/);
@@ -252,30 +292,79 @@ function splitPreviewPages() {
 }
 
 function updateSplitControls() {
-  addSplitRange.disabled = !sourceFile || !totalPages;
+  const mode = activeSplitMode();
+  const hasPages = Boolean(sourceFile && totalPages);
+  const fixedMode = mode === "fixed";
+  const manualMode = mode === "manual";
+  fixedSplitControls.hidden = !fixedMode;
+  manualSplitControls.hidden = !manualMode;
+  splitModeInputs.forEach((input) => {
+    input.disabled = splitDownloading;
+  });
+  pagesPerFile.disabled = !hasPages || !fixedMode || splitDownloading;
+  addSplitRange.disabled = !hasPages || !manualMode || splitDownloading;
+
+  const batchError = pagesPerFileError();
+  batchSizeError.textContent = hasPages && fixedMode ? batchError : "";
+  pagesPerFile.setAttribute("aria-invalid", String(Boolean(hasPages && fixedMode && batchError)));
+  renderBatchRanges();
+
   const errors = splitRanges.map(splitRangeError);
   const pages = splitPreviewPages();
   splitRangeList.querySelectorAll(".split-range-row").forEach((row, index) => {
     const input = row.querySelector("input");
     const error = row.querySelector(".split-range-error");
+    const remove = row.querySelector("button");
     const message = !sourceFile
       ? "选择 PDF 后输入页码范围。"
       : errors[index] || "页码范围有效。";
+    input.disabled = !hasPages || !manualMode || splitDownloading;
+    remove.disabled = !hasPages || !manualMode || splitDownloading;
     input.setAttribute("aria-describedby", error.id);
-    input.setAttribute("aria-invalid", String(Boolean(sourceFile && errors[index])));
+    input.setAttribute("aria-invalid", String(Boolean(hasPages && manualMode && errors[index])));
     error.textContent = message;
-    error.classList.toggle("is-valid", Boolean(sourceFile && !errors[index]));
-    error.classList.toggle("is-muted", !sourceFile);
+    error.classList.toggle("is-valid", Boolean(hasPages && manualMode && !errors[index]));
+    error.classList.toggle("is-muted", !hasPages || !manualMode);
   });
-  downloadSplit.disabled = !sourceFile || !totalPages || !splitRanges.length || errors.some(Boolean);
+  const activeRanges = splitRangesForActiveMode();
+  const activeErrors = activeRanges.map(splitRangeError);
+  downloadSplit.disabled = splitDownloading
+    || !hasPages
+    || !activeRanges.length
+    || activeErrors.some(Boolean)
+    || (fixedMode && Boolean(batchError));
   if (activeTool === "split") {
-    pageIndex = pages.length ? Math.min(pageIndex, pages.length - 1) : pageIndex;
+    pageIndex = pages.length ? Math.min(pageIndex, pages.length - 1) : 0;
     pageCount.textContent = !sourceFile
       ? "等待文件"
-      : !totalPages ? "读取中" : errors.some(Boolean) || !splitRanges.length
-        ? "范围无效" : `${pages.length} 个拆分页面 · ${splitRanges.length} 个 PDF`;
+      : !totalPages ? "读取中" : fixedMode && batchError
+        ? "每卷页数无效" : activeErrors.some(Boolean) || !activeRanges.length
+          ? "范围无效" : `${pages.length} 个拆分页面 · ${activeRanges.length} 个 PDF`;
     updatePager();
   }
+}
+
+function renderBatchRanges() {
+  batchRangeList.replaceChildren();
+  const ranges = batchSplitRanges();
+  if (!sourceFile || !totalPages) {
+    const message = document.createElement("p");
+    message.textContent = "选择 PDF 后显示分卷范围。";
+    batchRangeList.append(message);
+    return;
+  }
+  if (!ranges.length) {
+    const message = document.createElement("p");
+    message.textContent = "填写有效的每卷页数后显示分卷范围。";
+    batchRangeList.append(message);
+    return;
+  }
+
+  ranges.forEach((range, index) => {
+    const item = document.createElement("p");
+    item.textContent = `第 ${index + 1} 卷：${range}`;
+    batchRangeList.append(item);
+  });
 }
 
 function updateRotationControls() {
@@ -350,6 +439,13 @@ function splitFormData(file, ranges) {
   const data = new FormData();
   data.append("file", file);
   ranges.forEach((range) => data.append("ranges", range.trim()));
+  return data;
+}
+
+function batchSplitFormData(file, count) {
+  const data = new FormData();
+  data.append("file", file);
+  data.append("pages_per_file", String(count));
   return data;
 }
 
@@ -1247,6 +1343,18 @@ splitRangeList.addEventListener("click", (event) => {
   if (activeTool === "split") renderPreview();
 });
 
+splitModeInputs.forEach((input) => {
+  input.addEventListener("change", () => {
+    updateSplitControls();
+    if (activeTool === "split") renderPreview();
+  });
+});
+
+pagesPerFile.addEventListener("input", () => {
+  updateSplitControls();
+  if (activeTool === "split") renderPreview();
+});
+
 document.querySelectorAll('input[name="position"], input[name="format"]').forEach((input) => {
   input.addEventListener("change", schedulePreview);
 });
@@ -1462,17 +1570,34 @@ downloadExtracted.addEventListener("click", async () => {
 });
 
 downloadSplit.addEventListener("click", async () => {
-  const errors = splitRanges.map(splitRangeError);
-  if (!sourceFile || !totalPages || !splitRanges.length || errors.some(Boolean)) return;
+  const mode = activeSplitMode();
+  const batchError = pagesPerFileError();
+  const ranges = mode === "manual" ? [...splitRanges] : [];
+  const errors = ranges.map(splitRangeError);
+  if (!sourceFile || !totalPages) return;
+  if (mode === "fixed" && batchError) {
+    updateSplitControls();
+    return;
+  }
+  if (mode === "manual" && (!ranges.length || errors.some(Boolean))) {
+    updateSplitControls();
+    return;
+  }
+
   const file = sourceFile;
-  const ranges = [...splitRanges];
+  const count = Number(pagesPerFile.value.trim());
   const fileSequence = fileLoadSequence;
-  downloadSplit.disabled = true;
-  status.textContent = "正在拆分 PDF 并打包 ZIP…";
+  splitDownloading = true;
+  updateSplitControls();
+  status.textContent = mode === "fixed"
+    ? "正在按每卷页数拆分 PDF 并打包 ZIP…"
+    : "正在按页码范围拆分 PDF 并打包 ZIP…";
   try {
-    const response = await fetch("/api/split/download", {
+    const response = await fetch(mode === "fixed" ? "/api/batch-split/download" : "/api/split/download", {
       method: "POST",
-      body: splitFormData(file, ranges),
+      body: mode === "fixed"
+        ? batchSplitFormData(file, count)
+        : splitFormData(file, ranges),
     });
     if (!response.ok) return await readError(response, "PDF 拆分导出失败。");
     const archive = await response.blob();
@@ -1482,7 +1607,8 @@ downloadSplit.addEventListener("click", async () => {
   } catch (error) {
     if (fileSequence === fileLoadSequence) status.textContent = error.message;
   } finally {
-    if (fileSequence === fileLoadSequence) updateSplitControls();
+    splitDownloading = false;
+    updateSplitControls();
   }
 });
 
