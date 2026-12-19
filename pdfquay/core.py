@@ -53,6 +53,19 @@ def parse_page_ranges(spec: str, page_count: int) -> list[int]:
     return pages
 
 
+def batch_split_ranges(page_count: int, pages_per_file: int) -> list[tuple[int, int]]:
+    """Return 1-based inclusive page ranges for fixed-count PDF batches."""
+    if type(page_count) is not int or page_count < 1:
+        raise ValueError("PDF 页数必须是正整数。")
+    if type(pages_per_file) is not int or pages_per_file < 1:
+        raise ValueError("每个拆分文件的页数必须是正整数。")
+
+    return [
+        (start, min(start + pages_per_file - 1, page_count))
+        for start in range(1, page_count + 1, pages_per_file)
+    ]
+
+
 def pdf_page_count(source: str | Path) -> int:
     """Read and validate a PDF before returning its number of pages."""
     with ExitStack() as stack:

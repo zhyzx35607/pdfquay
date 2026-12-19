@@ -11,6 +11,7 @@ pdfquay 是一款在本机运行的 PDF 整理工具。你可以重组分别扫�
 - **按页码抽取：**填写单页或页码范围，检查展开后的最终页序，按输出顺序逐页预览，再下载一个只含所选页面的新 PDF。
 - **按页码旋转：**指定一个或多个页面或页码范围，按顺时针 90、180 或 270 度旋转，并下载保留全部页面的新 PDF。
 - **页面拆分：**分别指定多个页码范围，将每个范围导出为独立 PDF，并打包成 ZIP 下载；原始文件保持不变。
+- **固定页数分卷：**指定每卷页数后，按原始顺序自动连续分卷并打包成 ZIP；最后一卷可以少于设定页数，原始文件保持不变。
 - **页面整理：**拖动页面卡片调整顺序，旋转倒置页面，移除多余页面并撤回本次移除；卡片显示原页码和当前输出顺序，导出前可检查最终顺序。
 - **页码：**在页脚左侧、居中或右侧添加纯数字，或“当前页/总页数”；可设置起始编号并跳过封面。
 - **页面预览：**切换页面查看实际效果，再下载处理后的 PDF。
@@ -245,6 +246,41 @@ curl -f -X POST http://127.0.0.1:8000/api/split/download \
 
 范围格式错误、倒序范围、页码小于 `1`、超出 PDF 总页数或未提供 `ranges` 时，接口返回 HTTP 400 和包含明确中文错误信息的 `error` 字段 JSON。ZIP 中的 PDF 是新文件，原始上传文件保持不变。
 
+## 按固定页数批量分卷 PDF
+
+### 本机启动
+
+在仓库根目录安装依赖并启动本机网页服务：
+
+```bash
+export TMPDIR="${TMPDIR:-/tmp}"
+python3 -m venv "$TMPDIR/pdfquay-venv"
+source "$TMPDIR/pdfquay-venv/bin/activate"
+python -m pip install --upgrade pip
+python -m pip install .
+pdfquay serve --host 127.0.0.1 --port 8000
+```
+
+打开 <http://127.0.0.1:8000>。服务默认只监听本机，上传的 PDF 在运行服务的机器上处理。
+
+### 网页分卷
+
+1. 在工具栏选择“批量拆分”或“按页数分卷”，上传一个 PDF。页面会读取原文件的总页数。
+2. 在“每卷页数”中填写一个正整数。这个数字固定应用于每一卷，页面会按原始页序从第 1 页开始连续划分，不会跳页、重排或重复页面。
+3. 检查预览中的分卷数量和页码范围，然后点击“下载分卷 ZIP”（或页面显示的同义下载按钮）。每一卷会作为独立 PDF 放入 ZIP，原始 PDF 不会被覆盖或修改。
+
+例如，7 页 PDF 设置“每卷 3 页”时，会生成 3 个分卷，范围和示例文件名如下：
+
+| 分卷 | 原页码范围 | ZIP 内示例文件名 |
+| --- | --- | --- |
+| 第 1 卷 | `1-3` | `七页文档_01.pdf` |
+| 第 2 卷 | `4-6` | `七页文档_02.pdf` |
+| 第 3 卷（最后一卷） | `7-7` | `七页文档_03.pdf` |
+
+文件名会沿用上传文件的基础名称并按卷号顺序编号；上表中的 `七页文档` 仅为示例。最后一卷允许是少于“每卷页数”的部分卷：7 页按 3 页分卷时最后一卷只有第 7 页，不会为了凑满 3 页而丢页、补页或报错。若“每卷页数”大于原 PDF 总页数，则仍生成一个分卷，范围为 `1-总页数`，而不是拒绝请求；例如 7 页设置为 10 页时，只有一个包含第 1–7 页的 PDF。
+
+“每卷页数”不能为空，必须是大于或等于 `1` 的整数；`0`、负数、小数、文字或其他无效输入会显示中文错误，不能下载结果。上传的文件仍须是可读取且未加密的 PDF，并遵守网页/API 的 50 MiB 单次请求限制。
+
 ## 给长 PDF 添加章节书签
 
 1. 在浏览器中打开 pdfquay，选择“章节书签”工具并上传 PDF。页面会显示 PDF 总页数，已有书签会显示在章节列表中。
@@ -346,6 +382,7 @@ python scripts/smoke_page_extract.py
 python scripts/smoke_pdf_page_extract.py
 python scripts/smoke_pdf_page_rotation.py
 python scripts/smoke_pdf_split_pages.py
+python scripts/smoke_pdf_batch_split.py
 python scripts/smoke_ordered_pdf_merge.py
 python scripts/smoke_pdf_clickable_outline.py
 python scripts/smoke_pdf_duplex_reassemble.py
