@@ -221,28 +221,17 @@ def browser_launch_options(playwright: Any) -> dict[str, object]:
 
 @contextmanager
 def short_playwright_tmpdir() -> Iterator[None]:
-    """Keep Chromium's profile paths short while containing its files in TMPDIR."""
-    parent = Path(os.environ.get("TMPDIR", tempfile.gettempdir())).resolve()
-    previous_cwd = Path.cwd()
-    previous_environment = {
-        name: os.environ.get(name)
-        for name in ("TMPDIR", "HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME")
-    }
-    with tempfile.TemporaryDirectory(prefix="pdfquay-playwright-", dir=parent) as directory:
+    """Keep Chromium's Unix-domain socket paths below the platform limit."""
+    previous_tmpdir = os.environ.get("TMPDIR")
+    with tempfile.TemporaryDirectory(prefix="pq-", dir="/tmp") as directory:
         try:
-            os.chdir(directory)
-            os.environ["TMPDIR"] = "."
-            os.environ["HOME"] = directory
-            os.environ["XDG_CACHE_HOME"] = directory
-            os.environ["XDG_CONFIG_HOME"] = directory
+            os.environ["TMPDIR"] = directory
             yield
         finally:
-            os.chdir(previous_cwd)
-            for name, value in previous_environment.items():
-                if value is None:
-                    os.environ.pop(name, None)
-                else:
-                    os.environ[name] = value
+            if previous_tmpdir is None:
+                os.environ.pop("TMPDIR", None)
+            else:
+                os.environ["TMPDIR"] = previous_tmpdir
 
 
 def evidence_directory() -> Path:
@@ -406,12 +395,15 @@ def run_browser_flow(
     one_page_zip.unlink(missing_ok=True)
     try:
         with short_playwright_tmpdir(), sync_playwright() as playwright:
-            browser = playwright.chromium.launch(**browser_launch_options(playwright))
+            launch_options = browser_launch_options(playwright)
+            browser = playwright.chromium.launch(**launch_options)
             context = browser.new_context(accept_downloads=True)
             page = context.new_page()
             page.on(
                 "console",
-                lambda message: browser_errors.append(f"console.{message.type}: {message.text}")
+                lambda message: browser_errors.append(
+                    f"console.{message.type}: {message.text}"
+                )
                 if message.type == "error"
                 else None,
             )
@@ -439,7 +431,9 @@ def run_browser_flow(
 
                 page.wait_for_timeout(100)
                 assert_displayed_ranges(container, [(1, 3), (4, 6), (7, 7)])
-                page.screenshot(path=str(evidence / "batch-seven-pages-valid.png"), full_page=True)
+                page.screenshot(
+                    path=str(evidence / "batch-seven-pages-valid.png"), full_page=True
+                )
 
                 input_locator.fill(str(PAGE_COUNT + 1))
                 input_locator.press("Tab")
@@ -476,7 +470,9 @@ def run_browser_flow(
                 button = download_button(panel)
                 page.wait_for_timeout(100)
                 assert_displayed_ranges(container, [(1, 1)])
-                page.screenshot(path=str(evidence / "batch-one-page-valid.png"), full_page=True)
+                page.screenshot(
+                    path=str(evidence / "batch-one-page-valid.png"), full_page=True
+                )
                 save_browser_download(page, button, one_page_zip)
             finally:
                 context.close()
@@ -504,8 +500,10 @@ def main() -> None:
         root = Path(temporary)
         server_temporary = root / "server-temp"
         server_temporary.mkdir()
-        source = root / "smoke-batch-source.pdf"
-        one_page_source = root / "smoke-batch-one-page.pdf"
+        source = evidence / "smoke-batch-source.pdf"
+        one_page_source = evidence / "smoke-batch-one-page.pdf"
+        source.unlink(missing_ok=True)
+        one_page_source.unlink(missing_ok=True)
         create_pdf(source)
         create_pdf(one_page_source, page_count=1)
         source_bytes = source.read_bytes()
