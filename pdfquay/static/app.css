@@ -191,6 +191,20 @@ h1 { margin: 0; font-size: clamp(30px, 4.5vw, 43px); line-height: 1.15; letter-s
 .merge-control.remove-merge-file { color: #aa6670; }
 .merge-empty { margin: 14px 0; color: #929eac; font-size: 11px; line-height: 1.7; }
 .merge-settings .download { flex: 0 0 auto; }
+.duplex-settings { display: flex; min-height: 590px; flex-direction: column; padding: 24px 20px 20px; }
+.duplex-inputs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin: 19px 0 13px 36px; }
+.duplex-file-field { display: flex; min-width: 0; min-height: 100px; flex-direction: column; gap: 8px; padding: 11px; border: 1px dashed #cbd8e6; border-radius: 9px; color: #516177; background: #fbfdff; font-size: 10px; font-weight: 650; cursor: pointer; }
+.duplex-file-field:hover { border-color: #75a7e9; background: #f6faff; }
+.duplex-file-field input { width: 100%; min-width: 0; color: #728198; font: inherit; font-size: 9px; font-weight: 450; }
+.duplex-file-field input::file-selector-button { margin-right: 7px; padding: 5px 7px; border: 1px solid #dce5ef; border-radius: 5px; color: #496684; background: #fff; font: inherit; cursor: pointer; }
+.duplex-file-field small { overflow: hidden; color: #8794a5; font-size: 9px; font-weight: 450; text-overflow: ellipsis; white-space: nowrap; }
+.duplex-reverse { display: flex; align-items: center; gap: 7px; margin: 0 0 12px 36px; color: #52647a; font-size: 10px; cursor: pointer; }
+.duplex-reverse input { width: 14px; height: 14px; margin: 0; accent-color: #2d76db; }
+.duplex-summary { margin: 0 0 7px 36px; color: #536b86; font-size: 10px; font-weight: 600; line-height: 1.55; }
+.duplex-error { margin: 0 0 8px 36px; color: #b42318; font-size: 10px; line-height: 1.55; }
+.duplex-error:empty { display: none; }
+.duplex-mapping { display: flex; min-height: 130px; max-height: 320px; flex: 1; flex-direction: column; gap: 5px; overflow: auto; margin: 0 0 14px 36px; padding: 9px 10px 9px 31px; border: 1px solid #e7edf4; border-radius: 8px; color: #536b86; background: #f8fafc; font-size: 10px; line-height: 1.55; }
+.duplex-settings .download { flex: 0 0 auto; }
 .preview { display: flex; min-height: 590px; flex-direction: column; padding: 24px 25px 15px; background: linear-gradient(180deg, #fff 0%, #fcfdff 100%); }
 .preview-head { display: flex; align-items: flex-start; justify-content: space-between; }
 .preview-kicker { display: block; margin-bottom: 5px; color: #94a0b0; font-size: 10px; font-weight: 620; letter-spacing: .04em; }
@@ -215,6 +229,7 @@ footer span { padding: 0 5px; color: #c1c9d2; }
   .extract-settings, .split-settings, .rotate-settings, .outline-settings { min-height: 440px; }
   .organizer-settings { min-height: 440px; }
   .merge-settings { min-height: 440px; }
+  .duplex-settings { min-height: 440px; }
   .preview { min-height: 530px; }
   .page-wrap { min-height: 370px; }
 }

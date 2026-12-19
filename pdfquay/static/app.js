@@ -1,5 +1,7 @@
 const fileInput = document.querySelector("#file-input");
 const uploadArea = document.querySelector("#upload-area");
+const uploadPanel = document.querySelector("#upload-panel");
+const previewPanel = document.querySelector("#preview-panel");
 const fileLabel = document.querySelector("#file-label");
 const fileSubtitle = document.querySelector("#file-subtitle");
 const pageWrap = document.querySelector("#page-wrap");
@@ -34,6 +36,15 @@ const downloadRotated = document.querySelector("#download-rotated");
 const mergeSummary = document.querySelector("#merge-summary");
 const mergeFilesList = document.querySelector("#merge-files");
 const downloadMerged = document.querySelector("#download-merged");
+const duplexFrontInput = document.querySelector("#duplex-front-input");
+const duplexBackInput = document.querySelector("#duplex-back-input");
+const duplexFrontName = document.querySelector("#duplex-front-name");
+const duplexBackName = document.querySelector("#duplex-back-name");
+const duplexReverseBack = document.querySelector("#duplex-reverse-back");
+const duplexSummary = document.querySelector("#duplex-summary");
+const duplexError = document.querySelector("#duplex-error");
+const duplexMapping = document.querySelector("#duplex-mapping");
+const downloadDuplex = document.querySelector("#download-duplex");
 const status = document.querySelector("#status");
 
 let sourceFile = null;
@@ -65,6 +76,12 @@ let mergeInfoError = "";
 let mergeTotalPages = 0;
 let mergeDownloading = false;
 let rotationDownloading = false;
+let duplexFrontFile = null;
+let duplexBackFile = null;
+let duplexInfoSequence = 0;
+let duplexInfo = null;
+let duplexInfoStatus = "idle";
+let duplexDownloading = false;
 
 function updatePager() {
   const pageCountForTool = pageCountForActiveTool();
@@ -73,11 +90,108 @@ function updatePager() {
 }
 
 function pageCountForActiveTool() {
-  if (activeTool === "merge") return 0;
+  if (activeTool === "merge" || activeTool === "duplex") return 0;
   if (activeTool === "organizer") return organizerPages.length;
   if (activeTool === "extract") return extractionValid ? extractedPages.length : 0;
   if (activeTool === "split") return splitPreviewPages().length;
   return totalPages;
+}
+
+function renderDuplexMapping(mapping = []) {
+  duplexMapping.replaceChildren();
+  if (!mapping.length) {
+    const empty = document.createElement("li");
+    empty.textContent = "选择两个 PDF 后显示完整的输出页序。";
+    duplexMapping.append(empty);
+    return;
+  }
+  mapping.forEach((item) => {
+    const entry = document.createElement("li");
+    const side = item.side === "front" ? "正面" : "背面";
+    entry.textContent = `第 ${item.output_page} 页：${side} PDF 第 ${item.source_page} 页`;
+    duplexMapping.append(entry);
+  });
+}
+
+function updateDuplexControls() {
+  const hasFiles = Boolean(duplexFrontFile && duplexBackFile);
+  duplexFrontName.textContent = duplexFrontFile?.name || "尚未选择文件";
+  duplexBackName.textContent = duplexBackFile?.name || "尚未选择文件";
+  duplexFrontInput.disabled = duplexDownloading;
+  duplexBackInput.disabled = duplexDownloading;
+  duplexReverseBack.disabled = duplexDownloading;
+  downloadDuplex.disabled = duplexDownloading || duplexInfoStatus !== "ready" || !duplexInfo;
+
+  if (activeTool !== "duplex") return;
+  if (duplexInfoStatus === "ready" && duplexInfo) {
+    pageCount.textContent = `${duplexInfo.output_pages} 页`;
+  } else if (duplexInfoStatus === "loading") {
+    pageCount.textContent = "读取中";
+  } else if (duplexInfoStatus === "error") {
+    pageCount.textContent = "页数无效";
+  } else {
+    pageCount.textContent = hasFiles ? "等待读取" : "等待文件";
+  }
+}
+
+async function refreshDuplexInfo() {
+  const sequence = ++duplexInfoSequence;
+  duplexInfo = null;
+  duplexInfoStatus = "idle";
+  duplexError.textContent = "";
+  renderDuplexMapping();
+
+  if (!duplexFrontFile || !duplexBackFile) {
+    duplexSummary.textContent = "选择正面和背面 PDF 后显示页数与输出顺序。";
+    updateDuplexControls();
+    return;
+  }
+
+  const invalidFile = [duplexFrontFile, duplexBackFile].find((file) =>
+    !(file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf"))
+  );
+  if (invalidFile) {
+    duplexInfoStatus = "error";
+    duplexError.textContent = "请选择有效的 PDF 文件。";
+    duplexSummary.textContent = "文件格式无效。";
+    updateDuplexControls();
+    return;
+  }
+
+  if (duplexFrontFile.size + duplexBackFile.size > 50 * 1024 * 1024) {
+    duplexInfoStatus = "error";
+    duplexError.textContent = "正反面 PDF 总大小超过 50 MiB 上传限制，请缩小文件后重试。";
+    duplexSummary.textContent = "文件总大小超过 50 MiB。";
+    updateDuplexControls();
+    return;
+  }
+
+  duplexInfoStatus = "loading";
+  duplexSummary.textContent = "正在读取正面与背面 PDF 页数…";
+  updateDuplexControls();
+  const data = new FormData();
+  data.append("front", duplexFrontFile, duplexFrontFile.name);
+  data.append("back", duplexBackFile, duplexBackFile.name);
+  data.append("reverse_back", String(duplexReverseBack.checked));
+
+  try {
+    const response = await fetch("/api/duplex/info", { method: "POST", body: data });
+    if (!response.ok) return await readError(response, "无法读取双面扫描 PDF。");
+    const result = await response.json();
+    if (sequence !== duplexInfoSequence) return;
+    duplexInfo = result;
+    duplexInfoStatus = "ready";
+    duplexSummary.textContent = `正面 ${result.front_pages} 页 · 背面 ${result.back_pages} 页 · 输出 ${result.output_pages} 页`;
+    renderDuplexMapping(result.mapping);
+    updateDuplexControls();
+  } catch (error) {
+    if (sequence !== duplexInfoSequence) return;
+    duplexInfo = null;
+    duplexInfoStatus = "error";
+    duplexSummary.textContent = "无法生成输出顺序。";
+    duplexError.textContent = error.message;
+    updateDuplexControls();
+  }
 }
 
 function updateExtractionControls() {
@@ -1012,9 +1126,10 @@ function setTool(tool) {
   updateUploadLabel();
   if (sourceFile && tool === "organizer") renderOrganizer();
   updateExtractionControls();
+  updateDuplexControls();
   pageIndex = Math.min(pageIndex, Math.max(pageCountForActiveTool() - 1, 0));
   updatePager();
-  if (sourceFile && tool !== "organizer" && tool !== "extract" && tool !== "split") pageCount.textContent = `${totalPages} 页`;
+  if (sourceFile && tool !== "organizer" && tool !== "extract" && tool !== "split" && tool !== "duplex") pageCount.textContent = `${totalPages} 页`;
   if (tool === "split") updateSplitControls();
   if (tool === "rotate") updateRotationControls();
   if (tool === "merge") {
@@ -1047,6 +1162,15 @@ fileInput.addEventListener("change", () => {
   if (activeTool === "merge") addMergeFiles(selectedFiles);
   else loadFile(selectedFiles[0]);
 });
+duplexFrontInput.addEventListener("change", () => {
+  duplexFrontFile = duplexFrontInput.files[0] || null;
+  refreshDuplexInfo();
+});
+duplexBackInput.addEventListener("change", () => {
+  duplexBackFile = duplexBackInput.files[0] || null;
+  refreshDuplexInfo();
+});
+duplexReverseBack.addEventListener("change", refreshDuplexInfo);
 uploadArea.addEventListener("dragover", (event) => {
   event.preventDefault();
   uploadArea.classList.add("dragging");
@@ -1448,5 +1572,28 @@ downloadMerged.addEventListener("click", async () => {
   } finally {
     mergeDownloading = false;
     renderMergeFiles();
+  }
+});
+
+downloadDuplex.addEventListener("click", async () => {
+  if (!duplexFrontFile || !duplexBackFile || !duplexInfo || duplexDownloading) return;
+  const data = new FormData();
+  data.append("front", duplexFrontFile, duplexFrontFile.name);
+  data.append("back", duplexBackFile, duplexBackFile.name);
+  data.append("reverse_back", String(duplexReverseBack.checked));
+  duplexDownloading = true;
+  updateDuplexControls();
+  status.textContent = "正在按显示顺序重组双面扫描 PDF…";
+  try {
+    const response = await fetch("/api/duplex/download", { method: "POST", body: data });
+    if (!response.ok) return await readError(response, "双面扫描 PDF 重组失败。");
+    const pdf = await response.blob();
+    startDownload(pdf, "双面扫描重组结果.pdf");
+    status.textContent = "已下载重组后的 PDF，原文件保持不变。";
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    duplexDownloading = false;
+    updateDuplexControls();
   }
 });

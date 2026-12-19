@@ -1,10 +1,11 @@
 # pdfquay
 
-pdfquay 是一款在本机运行的 PDF 整理工具。你可以按指定顺序合并多个 PDF，按页码范围抽取页面并导出一个新 PDF，调整页面顺序、旋转或移除页面，为 PDF 添加页码，也可以为长文档创建可点击的章节书签。网页服务和 API 在运行服务的机器上处理文件，命令行在运行命令的机器上处理文件。无需注册或上传到云端，导出时会生成新文件并保留原始文件。
+pdfquay 是一款在本机运行的 PDF 整理工具。你可以重组分别扫描的正反面页面、按指定顺序合并 PDF、抽取或整理页面、添加页码，也可以为长文档创建可点击的章节书签。网页服务和 API 在运行服务的机器上处理文件，命令行在运行命令的机器上处理文件。无需注册或上传到云端，导出时会生成新文件并保留原始文件。
 
 ## 功能亮点
 
 - **章节书签：**读取 PDF 中已有的书签，可新增一级章节并编辑标题、页码、顺序或删除条目；导出为可点击的阅读器书签，不会插入正文目录页。
+- **双面扫描重组：**将先扫描的全部正面页与随后扫描的背面页重新交错排列；可指定背面扫描顺序与正面相同或相反。
 - **有序合并：**按文件列表顺序合并两个或更多 PDF，可先检查各文件页数并移除不需要的文件，再下载一个新的合并 PDF。
 - **章节导航：**为每个书签指定目标页；点击书签可定位到对应页面预览，导出的 PDF 可在常见阅读器中通过书签跳转。
 - **按页码抽取：**填写单页或页码范围，检查展开后的最终页序，按输出顺序逐页预览，再下载一个只含所选页面的新 PDF。
@@ -22,8 +23,9 @@ pdfquay 是一款在本机运行的 PDF 整理工具。你可以按指定顺序�
 ```bash
 git clone https://github.com/zhyzx35607/pdfquay.git
 cd pdfquay
-python3 -m venv .venv
-source .venv/bin/activate
+export TMPDIR="${TMPDIR:-/tmp}"
+python3 -m venv "$TMPDIR/pdfquay-venv"
+source "$TMPDIR/pdfquay-venv/bin/activate"
 python -m pip install --upgrade pip
 python -m pip install .
 pdfquay serve --host 127.0.0.1 --port 8000
@@ -84,6 +86,34 @@ curl -f -X POST http://127.0.0.1:8000/api/merge/download \
 ```
 
 请为 `curl -o` 指定不同于任何输入文件的路径，避免下载工具覆盖本地文件。缺少文件、只上传一个文件、文件损坏或加密，以及单个文件或合并文件总大小超过 50 MiB 时，接口返回 HTTP 400 和包含中文 `error` 字段的 JSON。只有整个 HTTP 请求体超过服务器硬限制时才返回 HTTP 413。网页/API 由服务所在机器处理上传内容，合并文件不会发送到云端。
+
+## 重组双面扫描 PDF
+
+将正面和背面扫描件分别保存为两个 PDF，在“双面扫描重组”工具中分别上传，然后选择背面页的扫描顺序并下载重组后的新 PDF。正面和背面 PDF 都须至少有一页；正面页数须与背面相同，或恰好多 1 页。其他页数差异会被拒绝，不会自动丢弃或补造页面；原始文件不会被修改。
+
+例如，三张纸的正面 PDF 页面为“正1、正2、正3”，背面 PDF 页面按相同顺序为“反1、反2、反3”时，选择“背面与正面顺序相同”，输出为“正1、反1、正2、反2、正3、反3”。
+
+如果背面 PDF 页面顺序相反（“反3、反2、反1”），选择“背面与正面顺序相反”，同样会输出“正1、反1、正2、反2、正3、反3”。如果正面 PDF 有 3 页、背面 PDF 有 2 页，也可以重组为“正1、反1、正2、反2、正3”。
+
+首次使用时，在仓库根目录安装依赖并启动网页服务：
+
+```bash
+export TMPDIR="${TMPDIR:-/tmp}"
+python3 -m venv "$TMPDIR/pdfquay-venv"
+source "$TMPDIR/pdfquay-venv/bin/activate"
+python -m pip install --upgrade pip
+python -m pip install .
+pdfquay serve --host 127.0.0.1 --port 8000
+```
+
+打开 <http://127.0.0.1:8000>，选择“双面扫描重组”，分别上传正面 PDF 和背面 PDF，再选择背面顺序。若只需验证功能，可在已激活的虚拟环境中从仓库根目录运行冒烟检查；脚本会自行启动临时网页服务，无需先运行 `pdfquay serve`：
+
+```bash
+python -m pip install playwright
+python scripts/smoke_pdf_duplex_reassemble.py
+```
+
+冒烟检查只复用运行环境中已预装且兼容的 Chromium，不会下载或安装浏览器；如果找不到兼容版本，检查会失败。
 
 ## 按页码范围抽取页面
 
@@ -298,6 +328,15 @@ pdfquay organize input.pdf -o organized.pdf \
 
 ## 运行检查
 
+在已激活的虚拟环境中安装 Playwright Python 包，并确保运行环境已有兼容的 Chromium，再从仓库根目录运行双面扫描真实浏览器检查：
+
+```bash
+python -m pip install playwright
+python scripts/smoke_pdf_duplex_reassemble.py
+```
+
+脚本只复用 Playwright 可找到的预装兼容 Chromium，不会下载或安装浏览器；若环境中找不到兼容版本，检查会失败。脚本会启动真实本机服务，通过浏览器上传 PDF、切换背面顺序、检查页序预览并下载结果；双面扫描输入、下载 PDF、关键页面截图和执行记录保存在 `$TMPDIR` 下新建的临时输出目录中。脚本使用本地生成的 PDF 样例，不会连接第三方服务。
+
 ```bash
 python -m compileall -q pdfquay
 python -m unittest discover -s tests -v
@@ -308,6 +347,7 @@ python scripts/smoke_pdf_page_rotation.py
 python scripts/smoke_pdf_split_pages.py
 python scripts/smoke_ordered_pdf_merge.py
 python scripts/smoke_pdf_clickable_outline.py
+python scripts/smoke_pdf_duplex_reassemble.py
 ```
 
 端到端冒烟检查会生成包含 5 页正文标记、已有书签和旋转页的 PDF，实际启动本机网页服务并通过浏览器操作、下载。检查使用 `pypdf` 核对目录标题与目标页、已有书签、页数、正文顺序和旋转值，并确认源文件哈希不变；同时回归拆分、合并和指定页旋转入口。截图、下载文件和运行日志保存在 `$TMPDIR` 下新建的 `pdfquay-clickable-outline-*` 目录中。
@@ -325,8 +365,9 @@ python scripts/smoke_pdf_clickable_outline.py
 首次冷启动服务时，在仓库根目录安装项目依赖并启动网页：
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
+export TMPDIR="${TMPDIR:-/tmp}"
+python3 -m venv "$TMPDIR/pdfquay-venv"
+source "$TMPDIR/pdfquay-venv/bin/activate"
 python -m pip install --upgrade pip
 python -m pip install .
 pdfquay serve --host 127.0.0.1 --port 8000
