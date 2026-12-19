@@ -1,0 +1,13 @@
+真实浏览器交错页序合并验收：通过
+验收基线提交：bb400a5b93e38587f1e7af6af1e4232d19b9fb9b
+工作树说明：含本任务未提交工作树修改
+流程：真实浏览器上传 A/B 各两页 PDF，通过页面上移按钮调整，不注入或修改应用状态。
+严格期望页序：B1、A1、B2、A2。
+pypdf 实际页序：B1、A1、B2、A2
+下载页数：4
+源文件原始字节与 SHA-256 未变：True
+桌面1600px 来源文件名与原页码完整可读：True
+窄屏390px 来源文件名与原页码完整可读：True
+console.error / pageerror / HTTP 5xx：0 / 0 / 0
+服务已停止：True；临时源文件夹具已清理：True
+详细记录见 verification.json、browser.log、service.log；截图与下载 PDF 保存在同一证据目录。

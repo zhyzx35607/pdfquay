@@ -12,6 +12,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 6
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -29,6 +30,7 @@ jobs:
       - run: python scripts/smoke_pdf_split_pages.py
       - run: python scripts/smoke_pdf_batch_split.py
       - run: python scripts/smoke_ordered_pdf_merge.py
+      - run: python scripts/smoke_pdf_merge_reorder.py
       - run: python scripts/smoke_pdf_clickable_outline.py
       - run: python scripts/smoke_pdf_duplex_reassemble.py
       - run: python -m pdfquay --help

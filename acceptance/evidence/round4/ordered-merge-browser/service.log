@@ -1,0 +1,21 @@
+ * Serving Flask app 'pdfquay.web'
+ * Debug mode: off
+WARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.
+ * Running on http://127.0.0.1:46051
+Press CTRL+C to quit
+127.0.0.1 - - [19/Dec/2026 18:24:47] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 18:24:47] "GET /static/app.js HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 18:24:47] "GET /static/app.css HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 18:24:49] "POST /api/merge/info HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 18:24:49] "POST /api/merge/preview HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 18:24:49] "POST /api/merge/preview HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 18:24:50] "POST /api/merge/preview HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 18:24:50] "POST /api/merge/preview HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 18:24:51] "POST /api/merge/preview HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 18:24:51] "POST /api/merge/preview HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 18:24:52] "POST /api/merge/preview HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 18:24:52] "POST /api/merge/preview HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 18:24:53] "POST /api/merge/preview HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 18:24:53] "POST /api/merge/preview HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 18:24:53] "POST /api/merge/preview HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 18:24:54] "POST /api/merge/download HTTP/1.1" 200 -
