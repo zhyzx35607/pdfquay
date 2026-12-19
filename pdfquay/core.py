@@ -66,6 +66,20 @@ def batch_split_ranges(page_count: int, pages_per_file: int) -> list[tuple[int, 
     ]
 
 
+def split_batches_bytes(
+    source: bytes, pages_per_file: int
+) -> list[tuple[tuple[int, int], bytes]]:
+    """Split a PDF into sequential fixed-count batches and return their ranges."""
+    if type(pages_per_file) is not int or pages_per_file < 1:
+        raise ValueError("每卷页数必须是大于或等于 1 的正整数。")
+
+    page_count = pdf_page_count_bytes(source)
+    ranges = batch_split_ranges(page_count, pages_per_file)
+    page_groups = [range(start - 1, end) for start, end in ranges]
+    pdfs = split_pages_bytes(source, page_groups)
+    return list(zip(ranges, pdfs, strict=True))
+
+
 def pdf_page_count(source: str | Path) -> int:
     """Read and validate a PDF before returning its number of pages."""
     with ExitStack() as stack:

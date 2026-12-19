@@ -33,6 +33,22 @@ BATCH_TAB_SELECTORS = (
     "[data-tool='batch_split']",
     "[data-tool='batchsplit']",
 )
+BATCH_MODE_SELECTORS = (
+    "input[name='split-mode'][value='batch']",
+    "input[name='split-mode'][value='fixed']",
+    "input[name='split-mode'][value='fixed-count']",
+    "input[name='split-mode'][value='batch-split']",
+    "input[name='split_mode'][value='batch']",
+    "input[name='split_mode'][value='fixed']",
+    "input[name='split_mode'][value='fixed-count']",
+    "input[name='split_mode'][value='batch-split']",
+    "#split-mode-batch",
+    "#batch-split-mode",
+    "[data-split-mode='batch']",
+    "[data-split-mode='fixed']",
+    "[data-split-mode='fixed-count']",
+    "[data-split-mode='batch-split']",
+)
 BATCH_SIZE_SELECTORS = (
     "#batch-size",
     "#pages-per-file",
@@ -242,9 +258,15 @@ def browser_launch_options(playwright: Any) -> dict[str, object]:
         return [path for path in found if path.is_file()]
 
     configured = os.environ.get("PLAYWRIGHT_BROWSERS_PATH")
-    candidates: list[Path] = []
     if configured and configured != "0":
-        candidates.extend(executables(Path(configured).expanduser()))
+        candidates = executables(Path(configured).expanduser())
+        if not candidates:
+            raise AssertionError(
+                f"No preinstalled Chromium was found in PLAYWRIGHT_BROWSERS_PATH={configured}"
+            )
+        return {"headless": True, "executable_path": str(candidates[-1])}
+
+    candidates: list[Path] = []
     package_executable = Path(playwright.chromium.executable_path)
     if package_executable.is_file():
         candidates.append(package_executable)
@@ -310,6 +332,51 @@ def select_batch_tool(page: Page) -> None:
     tab.click()
     page.wait_for_timeout(100)
 
+    for selector in BATCH_MODE_SELECTORS:
+        candidates = page.locator(selector)
+        for index in range(candidates.count()):
+            candidate = candidates.nth(index)
+            try:
+                if candidate.is_checked():
+                    continue
+                candidate.check(force=True)
+                page.wait_for_timeout(100)
+                break
+            except Exception:
+                continue
+        else:
+            continue
+        break
+
+    if first_visible(page, BATCH_SIZE_SELECTORS) is not None:
+        return
+
+    for index in range(page.locator("label").count()):
+        label = page.locator("label").nth(index)
+        try:
+            text = label.inner_text().strip()
+            if not any(term in text for term in ("按页数分卷", "固定页数", "批量分卷")):
+                continue
+            label.click()
+            page.wait_for_timeout(100)
+            if first_visible(page, BATCH_SIZE_SELECTORS) is not None:
+                return
+        except Exception:
+            continue
+
+    for index in range(page.locator("button").count()):
+        button = page.locator("button").nth(index)
+        try:
+            text = button.inner_text().strip()
+            if not any(term in text for term in ("按页数分卷", "固定页数", "批量分卷")):
+                continue
+            button.click()
+            page.wait_for_timeout(100)
+            if first_visible(page, BATCH_SIZE_SELECTORS) is not None:
+                return
+        except Exception:
+            continue
+
 
 def batch_panel(page: Page) -> Locator | None:
     panel = first_visible(page, BATCH_PANEL_SELECTORS)
@@ -368,16 +435,14 @@ def range_container(page: Page, panel: Locator | None) -> Locator:
 def assert_displayed_ranges(container: Locator, expected: list[tuple[int, int]]) -> str:
     text = container.inner_text()
     normalized = normalize_text(text)
-    actual: list[tuple[int, int]] = []
-    token_pattern = re.compile(r"(?<!\d)(\d+)(?:\s*-\s*(\d+))?(?!\d)")
-    expected_set = set(expected)
-    for match in token_pattern.finditer(normalized):
-        first = int(match.group(1))
-        last = int(match.group(2) or first)
-        value = (first, last)
-        if value in expected_set:
-            actual.append(value)
-    assert actual == expected, (text, actual, expected)
+    actual_ranges = [
+        (int(first), int(last))
+        for first, last in re.findall(r"(?<!\d)(\d+)\s*-\s*(\d+)(?!\d)", normalized)
+    ]
+    expected_ranges = [(first, last) for first, last in expected if first != last]
+    assert actual_ranges == expected_ranges, (text, actual_ranges, expected_ranges)
+    for page in (first for first, last in expected if first == last):
+        assert re.search(rf"(?<!\d){page}(?!\d)", normalized), (text, page)
     return text
 
 
@@ -454,7 +519,10 @@ def inspect_archive(
     source_details: PdfDetails,
 ) -> None:
     base_name = Path(source_name).stem
-    expected_names = [f"{base_name}_{index:02d}.pdf" for index in range(1, len(expected_groups) + 1)]
+    expected_names = [
+        f"{base_name}_{index:02d}_{pages[0]}-{pages[-1]}.pdf"
+        for index, pages in enumerate(expected_groups, start=1)
+    ]
     with zipfile.ZipFile(archive_path) as archive:
         assert archive.namelist() == expected_names, archive.namelist()
         for member_name, expected_pages in zip(expected_names, expected_groups, strict=True):
@@ -466,12 +534,14 @@ def run_browser_flow(
     source: Path,
     one_page_source: Path,
     evidence: Path,
-) -> tuple[Path, Path, list[str]]:
+) -> tuple[Path, Path, Path, list[str]]:
     browser_errors: list[str] = []
     seven_page_zip = evidence / "batch-seven-pages.zip"
+    seven_page_one_batch_zip = evidence / "batch-seven-pages-one-file.zip"
     one_page_zip = evidence / "batch-one-page.zip"
     diagnostics_path = evidence / "browser-diagnostics.txt"
     seven_page_zip.unlink(missing_ok=True)
+    seven_page_one_batch_zip.unlink(missing_ok=True)
     one_page_zip.unlink(missing_ok=True)
     try:
         with sync_playwright() as playwright:
@@ -510,8 +580,17 @@ def run_browser_flow(
                 assert_displayed_ranges(container, [(1, 3), (4, 6), (7, 7)])
                 page.screenshot(path=str(evidence / "batch-seven-pages-valid.png"), full_page=True)
 
+                input_locator.fill(str(PAGE_COUNT + 1))
+                input_locator.press("Tab")
+                page.wait_for_timeout(100)
+                assert_displayed_ranges(container, [(1, PAGE_COUNT)])
+                page.screenshot(
+                    path=str(evidence / "batch-seven-pages-one-file.png"), full_page=True
+                )
+                save_browser_download(page, button, seven_page_one_batch_zip)
+
                 invalid_errors = []
-                for invalid_value in ("0", "-1", "abc"):
+                for invalid_value in ("0", "-1", "1.5"):
                     invalid_errors.append(
                         assert_invalid_input(page, input_locator, panel, button, invalid_value)
                     )
@@ -547,7 +626,7 @@ def run_browser_flow(
         )
     if browser_errors:
         raise AssertionError("Browser errors or HTTP 5xx:\n" + "\n".join(browser_errors))
-    return seven_page_zip, one_page_zip, browser_errors
+    return seven_page_zip, seven_page_one_batch_zip, one_page_zip, browser_errors
 
 
 def main() -> None:
@@ -582,13 +661,19 @@ def main() -> None:
         service_log = evidence / "service.log"
         try:
             url = service.wait_url()
-            seven_zip, one_zip, browser_errors = run_browser_flow(
+            seven_zip, one_batch_zip, one_zip, browser_errors = run_browser_flow(
                 url, source, one_page_source, evidence
             )
             inspect_archive(
                 seven_zip,
                 source.name,
                 [[1, 2, 3], [4, 5, 6], [7]],
+                source_details,
+            )
+            inspect_archive(
+                one_batch_zip,
+                source.name,
+                [list(range(1, PAGE_COUNT + 1))],
                 source_details,
             )
             inspect_archive(one_zip, one_page_source.name, [[1]], one_page_details)
@@ -602,15 +687,26 @@ def main() -> None:
         assert hashlib.sha256(one_page_source.read_bytes()).hexdigest() == one_page_hash
         assert not any(server_temporary.iterdir()), list(server_temporary.iterdir())
 
+    (evidence / "verification.txt").write_text(
+        "Seven-page source batches: 3/3/1\n"
+        "Seven-page source with oversized batch: 7\n"
+        "One-page source with oversized batch: 1\n"
+        "Rejected values: 0, -1, 1.5\n"
+        f"Seven-page source SHA-256 unchanged: {source_hash}\n"
+        f"One-page source SHA-256 unchanged: {one_page_hash}\n",
+        encoding="utf-8",
+    )
+
     service_lines = service_log.read_text(encoding="utf-8").splitlines()
     print("PDFQuay fixed-count batch-split browser smoke test passed")
-    print("Browser verified 7 pages at 3/page, invalid values, and 1 page at 10/page")
-    print("ZIP verified member counts 3/3/1, marker order, rotations, media boxes, and crop boxes")
+    print("Browser verified 7 pages at 3/page and 8/page, invalid values, and 1 page at 10/page")
+    print("ZIP verified 3/3/1 and 7/1 member counts, page content, rotations, media boxes, and crop boxes")
     print(f"Downloaded seven-page ZIP saved to {seven_zip}")
+    print(f"Downloaded oversized-batch ZIP saved to {one_batch_zip}")
     print(f"Downloaded one-page ZIP saved to {one_zip}")
     print(f"Screenshots and diagnostics saved under {evidence}")
     print(f"Service log saved to {service_log} ({len(service_lines)} lines)")
-    print(f"Source SHA-256 unchanged: {source_hash}")
+    print(f"Source SHA-256 unchanged: {source_hash}; one-page source: {one_page_hash}")
     print("Browser console.error, pageerror, HTTP 5xx: 0")
 
 

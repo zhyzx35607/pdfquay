@@ -2,6 +2,7 @@
 
 import io
 import json
+import re
 import zipfile
 from pathlib import Path
 
@@ -16,6 +17,7 @@ from .core import (
     parse_page_ranges,
     pdf_page_count_bytes,
     rotate_pages_bytes,
+    split_batches_bytes,
     split_pages_bytes,
 )
 from .page_numbers import NumberingOptions, number_pages, preview_page
@@ -310,6 +312,50 @@ def create_app() -> Flask:
             return jsonify(error=str(error)), 400
         except Exception:
             return jsonify(error="无法导出拆分后的 PDF，请检查文件并重试。"), 400
+
+    @app.post("/api/batch-split/download")
+    def api_batch_split_download():
+        try:
+            raw_pages_per_file = request.form.get("pages_per_file")
+            if raw_pages_per_file is None:
+                raise ValueError("请填写每卷页数。")
+            raw_pages_per_file = raw_pages_per_file.strip()
+            if not re.fullmatch(r"[0-9]+", raw_pages_per_file):
+                raise ValueError("每卷页数必须是大于或等于 1 的正整数。")
+            try:
+                pages_per_file = int(raw_pages_per_file)
+            except ValueError as error:
+                raise ValueError("每卷页数必须是大于或等于 1 的正整数。") from error
+            if pages_per_file < 1:
+                raise ValueError("每卷页数必须是大于或等于 1 的正整数。")
+
+            data, original_name = uploaded_pdf(reject_oversize=True)
+            batches = split_batches_bytes(data, pages_per_file)
+            safe_name = secure_filename(Path(original_name).name) or "文档.pdf"
+            if not safe_name.lower().endswith(".pdf"):
+                safe_name += ".pdf"
+            base_name = Path(safe_name).stem or "文档"
+            archive = io.BytesIO()
+            with zipfile.ZipFile(
+                archive, mode="w", compression=zipfile.ZIP_DEFLATED
+            ) as bundle:
+                for index, ((start, end), pdf_bytes) in enumerate(batches, start=1):
+                    bundle.writestr(
+                        f"{base_name}_{index:02d}_{start}-{end}.pdf", pdf_bytes
+                    )
+
+            return send_file(
+                io.BytesIO(archive.getvalue()),
+                mimetype="application/zip",
+                as_attachment=True,
+                download_name=f"已分卷_{base_name}.zip",
+            )
+        except RequestEntityTooLarge:
+            raise
+        except ValueError as error:
+            return jsonify(error=str(error)), 400
+        except Exception:
+            return jsonify(error="无法导出分卷后的 PDF，请检查文件并重试。"), 400
 
     @app.post("/api/rotate/download")
     def api_rotate_download():
