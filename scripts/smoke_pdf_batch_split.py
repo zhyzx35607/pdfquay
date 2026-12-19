@@ -27,74 +27,13 @@ PAGE_COUNT = 7
 PAGES_PER_FILE = 3
 SOURCE_ROTATIONS = [0, 90, 180, 270, 0, 90, 180]
 
-BATCH_TAB_SELECTORS = (
-    "[data-tool='batch-split']",
-    "[data-tool='batch']",
-    "[data-tool='batch_split']",
-    "[data-tool='batchsplit']",
-)
-BATCH_MODE_SELECTORS = (
-    "input[name='split-mode'][value='batch']",
-    "input[name='split-mode'][value='fixed']",
-    "input[name='split-mode'][value='fixed-count']",
-    "input[name='split-mode'][value='batch-split']",
-    "input[name='split_mode'][value='batch']",
-    "input[name='split_mode'][value='fixed']",
-    "input[name='split_mode'][value='fixed-count']",
-    "input[name='split_mode'][value='batch-split']",
-    "#split-mode-batch",
-    "#batch-split-mode",
-    "[data-split-mode='batch']",
-    "[data-split-mode='fixed']",
-    "[data-split-mode='fixed-count']",
-    "[data-split-mode='batch-split']",
-)
-BATCH_SIZE_SELECTORS = (
-    "#batch-size",
-    "#pages-per-file",
-    "#batch-pages",
-    "#batch-pages-per-file",
-    "input[name='pages_per_file']",
-    "input[name='batch-size']",
-    "input[data-role='pages-per-file']",
-    "input[data-batch-pages-per-file]",
-)
-BATCH_RANGE_SELECTORS = (
-    "#batch-ranges",
-    "#batch-split-ranges",
-    "#batch-range-list",
-    "[data-batch-ranges]",
-    ".batch-ranges",
-    ".batch-range-list",
-)
-BATCH_DOWNLOAD_SELECTORS = (
-    "#download-batch-split",
-    "#download-batch",
-    "#download-batch-split-zip",
-    "#download-split-batch",
-    "#download-split",
-)
-BATCH_PANEL_SELECTORS = (
-    "[data-tool-panel='batch-split']",
-    "[data-tool-panel='batch']",
-    "[data-tool-panel='batch_split']",
-    "[data-batch-panel]",
-    ".batch-split-settings",
-    ".batch-settings",
-)
-BATCH_ERROR_SELECTORS = (
-    "#batch-size-error",
-    "#pages-per-file-error",
-    "#batch-pages-error",
-    "#batch-pages-per-file-error",
-    "[data-batch-size-error]",
-    "[data-role='batch-size-error']",
-    ".batch-size-error",
-    ".pages-per-file-error",
-    ".batch-pages-error",
-    "[class*='batch'][class*='error']",
-    "[class*='pages'][class*='error']",
-)
+BATCH_TAB = ".tool-tab[data-tool='split']"
+BATCH_MODE = "input[name='split-mode'][value='fixed']"
+BATCH_SIZE = "#pages-per-file"
+BATCH_RANGES = "#batch-ranges"
+BATCH_DOWNLOAD = "#download-batch-split"
+BATCH_PANEL = "[data-tool-panel='split']"
+BATCH_ERROR = "#batch-size-error"
 
 
 @dataclass(frozen=True)
@@ -291,121 +230,38 @@ def evidence_directory() -> Path:
     return directory
 
 
-def first_visible(scope: Any, selectors: tuple[str, ...]) -> Locator | None:
-    for selector in selectors:
-        try:
-            candidates = scope.locator(selector)
-            for index in range(candidates.count()):
-                candidate = candidates.nth(index)
-                if candidate.is_visible():
-                    return candidate
-        except Exception:
-            continue
-    return None
-
-
 def normalize_text(text: str) -> str:
     return text.replace("–", "-").replace("—", "-").replace("−", "-").replace("－", "-")
 
 
 def select_batch_tool(page: Page) -> None:
-    tab = first_visible(page, BATCH_TAB_SELECTORS)
-    if tab is None:
-        tabs = page.locator(".tool-tab")
-        for index in range(tabs.count()):
-            candidate = tabs.nth(index)
-            text = candidate.inner_text().strip()
-            if any(term in text for term in ("批量拆分", "按页数分卷", "固定页数", "批量分卷")):
-                tab = candidate
-                break
-    if tab is None:
-        split_tab = first_visible(page, (".tool-tab[data-tool='split']",))
-        has_batch_controls = page.locator(",".join(BATCH_SIZE_SELECTORS)).count() > 0
-        if split_tab is not None and has_batch_controls:
-            tab = split_tab
-    if tab is None:
-        tabs = [
-            page.locator(".tool-tab").nth(index).inner_text()
-            for index in range(page.locator(".tool-tab").count())
-        ]
-        raise AssertionError(f"No batch split tool was found; visible tabs: {tabs}")
+    tab = page.locator(BATCH_TAB)
+    tab_count = tab.count()
+    assert tab_count == 1, f"Expected one fixed-count split tab, found {tab_count}"
     tab.click()
-    page.wait_for_timeout(100)
-
-    for selector in BATCH_MODE_SELECTORS:
-        candidates = page.locator(selector)
-        for index in range(candidates.count()):
-            candidate = candidates.nth(index)
-            try:
-                if candidate.is_checked():
-                    continue
-                candidate.check(force=True)
-                page.wait_for_timeout(100)
-                break
-            except Exception:
-                continue
-        else:
-            continue
-        break
-
-    if first_visible(page, BATCH_SIZE_SELECTORS) is not None:
-        return
-
-    for index in range(page.locator("label").count()):
-        label = page.locator("label").nth(index)
-        try:
-            text = label.inner_text().strip()
-            if not any(term in text for term in ("按页数分卷", "固定页数", "批量分卷")):
-                continue
-            label.click()
-            page.wait_for_timeout(100)
-            if first_visible(page, BATCH_SIZE_SELECTORS) is not None:
-                return
-        except Exception:
-            continue
-
-    for index in range(page.locator("button").count()):
-        button = page.locator("button").nth(index)
-        try:
-            text = button.inner_text().strip()
-            if not any(term in text for term in ("按页数分卷", "固定页数", "批量分卷")):
-                continue
-            button.click()
-            page.wait_for_timeout(100)
-            if first_visible(page, BATCH_SIZE_SELECTORS) is not None:
-                return
-        except Exception:
-            continue
+    fixed_mode = page.locator(BATCH_MODE)
+    fixed_mode_count = fixed_mode.count()
+    assert fixed_mode_count == 1, f"Expected one fixed-count radio, found {fixed_mode_count}"
+    if not fixed_mode.is_checked():
+        fixed_mode.check()
+    assert page.locator(BATCH_SIZE).is_visible()
 
 
-def batch_panel(page: Page) -> Locator | None:
-    panel = first_visible(page, BATCH_PANEL_SELECTORS)
-    if panel is not None:
-        return panel
-    size_input = first_visible(page, BATCH_SIZE_SELECTORS)
-    if size_input is None:
-        return None
-    ancestor = size_input.locator("xpath=ancestor::*[@data-tool-panel][1]")
-    if ancestor.count():
-        return ancestor
-    ancestor = size_input.locator("xpath=ancestor::section[1]")
-    return ancestor if ancestor.count() else None
+def batch_panel(page: Page) -> Locator:
+    panel = page.locator(BATCH_PANEL)
+    assert panel.count() == 1, f"Expected one split panel, found {panel.count()}"
+    return panel
 
 
 def wait_for_batch_input(page: Page, timeout: float = 30) -> Locator:
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        panel = batch_panel(page)
-        input_scope = panel if panel is not None else page
-        candidate = first_visible(input_scope, BATCH_SIZE_SELECTORS)
-        if candidate is not None:
-            try:
-                if candidate.is_enabled():
-                    return candidate
-            except Exception:
-                pass
-        page.wait_for_timeout(100)
-    raise AssertionError("The batch pages-per-file input did not become enabled")
+    page.wait_for_function(
+        """() => {
+          const input = document.querySelector('#pages-per-file');
+          return input && !input.disabled;
+        }""",
+        timeout=timeout * 1000,
+    )
+    return page.locator(BATCH_SIZE)
 
 
 def wait_for_page_ready(page: Page, expected_count: int, timeout: float = 30) -> None:
@@ -414,22 +270,21 @@ def wait_for_page_ready(page: Page, expected_count: int, timeout: float = 30) ->
           const countNode = document.querySelector('#page-count');
           const countText = countNode?.textContent || '';
           const countMatches = new RegExp(`(^|\\D)${count}(?!\\d)`).test(countText);
-          const preview = document.querySelectorAll('#page-wrap .preview-image, .preview-image').length;
-          return countMatches && preview > 0;
+          const preview = document.querySelector('#page-wrap img.preview-image');
+          return countMatches
+            && preview?.complete
+            && preview.naturalWidth > 0
+            && preview.naturalHeight > 0;
         }""",
-        expected_count,
+        arg=expected_count,
         timeout=timeout * 1000,
     )
 
 
-def range_container(page: Page, panel: Locator | None) -> Locator:
-    scope = panel if panel is not None else page
-    container = first_visible(scope, BATCH_RANGE_SELECTORS)
-    if container is not None:
-        return container
-    if panel is not None:
-        return panel
-    raise AssertionError("The batch range list was not found")
+def range_container(panel: Locator) -> Locator:
+    container = panel.locator(BATCH_RANGES)
+    assert container.count() == 1, f"Expected one batch range list, found {container.count()}"
+    return container
 
 
 def assert_displayed_ranges(container: Locator, expected: list[tuple[int, int]]) -> str:
@@ -446,42 +301,21 @@ def assert_displayed_ranges(container: Locator, expected: list[tuple[int, int]])
     return text
 
 
-def validation_text(input_locator: Locator, panel: Locator | None) -> str:
-    scope = panel if panel is not None else input_locator
-    texts: list[str] = []
-    described_by = input_locator.get_attribute("aria-describedby") or ""
-    for element_id in described_by.split():
-        if "error" in element_id.lower():
-            candidate = input_locator.page.locator(f"#{element_id}")
-            if candidate.count() and candidate.first.is_visible():
-                texts.append(candidate.first.inner_text())
-    for selector in BATCH_ERROR_SELECTORS:
-        candidate = first_visible(scope, (selector,))
-        if candidate is not None:
-            value = candidate.inner_text().strip()
-            if value:
-                texts.append(value)
-    return " ".join(dict.fromkeys(texts)).strip()
+def validation_text(panel: Locator) -> str:
+    error = panel.locator(BATCH_ERROR)
+    return error.inner_text().strip() if error.is_visible() else ""
 
 
-def download_button(page: Page, panel: Locator | None) -> Locator:
-    scope = panel if panel is not None else page
-    button = first_visible(scope, BATCH_DOWNLOAD_SELECTORS)
-    if button is not None:
-        return button
-    for index in range(scope.locator("button").count()):
-        candidate = scope.locator("button").nth(index)
-        text = candidate.inner_text().strip()
-        if "下载" in text and any(term in text for term in ("ZIP", "分卷", "拆分", "批量")):
-            if candidate.is_visible():
-                return candidate
-    raise AssertionError("The batch ZIP download button was not found")
+def download_button(panel: Locator) -> Locator:
+    button = panel.locator(BATCH_DOWNLOAD)
+    assert button.count() == 1, f"Expected one batch ZIP button, found {button.count()}"
+    return button
 
 
 def assert_invalid_input(
     page: Page,
     input_locator: Locator,
-    panel: Locator | None,
+    panel: Locator,
     button: Locator,
     value: str,
 ) -> str:
@@ -490,7 +324,7 @@ def assert_invalid_input(
     deadline = time.monotonic() + 5
     error = ""
     while time.monotonic() < deadline:
-        error = validation_text(input_locator, panel)
+        error = validation_text(panel)
         aria_invalid = input_locator.get_attribute("aria-invalid")
         disabled = button.is_disabled() or button.get_attribute("aria-disabled") == "true"
         if error and disabled and (aria_invalid is None or aria_invalid.lower() == "true"):
@@ -569,13 +403,13 @@ def run_browser_flow(
                 file_input = page.locator("#file-input")
                 file_input.set_input_files(source)
                 input_locator = wait_for_batch_input(page)
-                wait_for_page_ready(page, PAGE_COUNT)
-                panel = batch_panel(page)
-                container = range_container(page, panel)
-                button = download_button(page, panel)
-
                 input_locator.fill(str(PAGES_PER_FILE))
                 input_locator.press("Tab")
+                wait_for_page_ready(page, PAGE_COUNT)
+                panel = batch_panel(page)
+                container = range_container(panel)
+                button = download_button(panel)
+
                 page.wait_for_timeout(100)
                 assert_displayed_ranges(container, [(1, 3), (4, 6), (7, 7)])
                 page.screenshot(path=str(evidence / "batch-seven-pages-valid.png"), full_page=True)
@@ -607,12 +441,12 @@ def run_browser_flow(
 
                 file_input.set_input_files(one_page_source)
                 input_locator = wait_for_batch_input(page)
-                wait_for_page_ready(page, 1)
-                panel = batch_panel(page)
-                container = range_container(page, panel)
-                button = download_button(page, panel)
                 input_locator.fill("10")
                 input_locator.press("Tab")
+                wait_for_page_ready(page, 1)
+                panel = batch_panel(page)
+                container = range_container(panel)
+                button = download_button(panel)
                 page.wait_for_timeout(100)
                 assert_displayed_ranges(container, [(1, 1)])
                 page.screenshot(path=str(evidence / "batch-one-page-valid.png"), full_page=True)
