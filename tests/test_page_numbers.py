@@ -7,6 +7,7 @@ import tempfile
 import unittest
 
 import pymupdf
+from pypdf import PdfWriter
 
 from pdfquay.web import create_app
 from pdfquay.page_numbers import NumberingOptions, number_pages, preview_page
@@ -28,6 +29,13 @@ class PageNumbersSmokeTest(unittest.TestCase):
 
     def tearDown(self):
         self.original.close()
+
+    def assert_chinese_error(self, response, expected_message):
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.mimetype, "application/json")
+        self.assertIsInstance(response.json, dict)
+        self.assertRegex(response.json["error"], r"[\u4e00-\u9fff]")
+        self.assertIn(expected_message, response.json["error"])
 
     @staticmethod
     def _span(page, expected):
@@ -106,6 +114,45 @@ class PageNumbersSmokeTest(unittest.TestCase):
         self.assertEqual(result.page_count, len(self.labels))
         self.assertIn("8/5", result[2].get_text().replace(" ", ""))
         result.close()
+
+    def test_web_number_pages_rejects_empty_pdf_with_chinese_error(self):
+        empty_pdf = io.BytesIO()
+        PdfWriter().write(empty_pdf)
+        invalid_pdfs = (
+            (b"", "empty-upload.pdf", "无法读取 PDF"),
+            (empty_pdf.getvalue(), "zero-page.pdf", "PDF 中没有可编号的页面"),
+        )
+        client = create_app().test_client()
+        for source, filename, expected_message in invalid_pdfs:
+            with self.subTest(filename=filename):
+                response = client.post(
+                    "/api/number-pages",
+                    data={"file": (io.BytesIO(source), filename)},
+                    content_type="multipart/form-data",
+                )
+                self.assert_chinese_error(response, expected_message)
+
+    def test_web_number_pages_rejects_invalid_options_with_chinese_errors(self):
+        invalid_options = (
+            ({"position": "top"}, "页码位置必须为"),
+            ({"format": "roman"}, "页码格式必须为"),
+            ({"start": "invalid"}, "起始编号和跳过页数须为整数"),
+            ({"start": "-1"}, "起始编号必须是大于或等于 0 的整数"),
+            ({"skip": "-1"}, "跳过的封面页数必须是大于或等于 0 的整数"),
+            ({"skip": "6"}, "跳过的封面页数不能超过 PDF 总页数"),
+        )
+        client = create_app().test_client()
+        for options, expected_message in invalid_options:
+            with self.subTest(options=options):
+                response = client.post(
+                    "/api/number-pages",
+                    data={
+                        **options,
+                        "file": (io.BytesIO(self.source), "mixed.pdf"),
+                    },
+                    content_type="multipart/form-data",
+                )
+                self.assert_chinese_error(response, expected_message)
 
     def test_cli_outputs_new_file_and_rejects_overwriting_source(self):
         with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as tmp:
