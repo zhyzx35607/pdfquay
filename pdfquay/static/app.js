@@ -1126,9 +1126,10 @@ function setTool(tool) {
   updateUploadLabel();
   if (sourceFile && tool === "organizer") renderOrganizer();
   updateExtractionControls();
+  updateDuplexControls();
   pageIndex = Math.min(pageIndex, Math.max(pageCountForActiveTool() - 1, 0));
   updatePager();
-  if (sourceFile && tool !== "organizer" && tool !== "extract" && tool !== "split") pageCount.textContent = `${totalPages} 页`;
+  if (sourceFile && tool !== "organizer" && tool !== "extract" && tool !== "split" && tool !== "duplex") pageCount.textContent = `${totalPages} 页`;
   if (tool === "split") updateSplitControls();
   if (tool === "rotate") updateRotationControls();
   if (tool === "merge") {
@@ -1161,6 +1162,15 @@ fileInput.addEventListener("change", () => {
   if (activeTool === "merge") addMergeFiles(selectedFiles);
   else loadFile(selectedFiles[0]);
 });
+duplexFrontInput.addEventListener("change", () => {
+  duplexFrontFile = duplexFrontInput.files[0] || null;
+  refreshDuplexInfo();
+});
+duplexBackInput.addEventListener("change", () => {
+  duplexBackFile = duplexBackInput.files[0] || null;
+  refreshDuplexInfo();
+});
+duplexReverseBack.addEventListener("change", refreshDuplexInfo);
 uploadArea.addEventListener("dragover", (event) => {
   event.preventDefault();
   uploadArea.classList.add("dragging");
@@ -1562,5 +1572,28 @@ downloadMerged.addEventListener("click", async () => {
   } finally {
     mergeDownloading = false;
     renderMergeFiles();
+  }
+});
+
+downloadDuplex.addEventListener("click", async () => {
+  if (!duplexFrontFile || !duplexBackFile || !duplexInfo || duplexDownloading) return;
+  const data = new FormData();
+  data.append("front", duplexFrontFile, duplexFrontFile.name);
+  data.append("back", duplexBackFile, duplexBackFile.name);
+  data.append("reverse_back", String(duplexReverseBack.checked));
+  duplexDownloading = true;
+  updateDuplexControls();
+  status.textContent = "正在按显示顺序重组双面扫描 PDF…";
+  try {
+    const response = await fetch("/api/duplex/download", { method: "POST", body: data });
+    if (!response.ok) return await readError(response, "双面扫描 PDF 重组失败。");
+    const pdf = await response.blob();
+    startDownload(pdf, "双面扫描重组结果.pdf");
+    status.textContent = "已下载重组后的 PDF，原文件保持不变。";
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    duplexDownloading = false;
+    updateDuplexControls();
   }
 });

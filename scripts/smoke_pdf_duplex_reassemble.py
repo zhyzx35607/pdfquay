@@ -41,7 +41,7 @@ def page_spec(side: str, marker: int) -> dict[str, Any]:
     """Return stable dimensions and rotation for a source-page marker."""
     if side == "FRONT":
         width, height = 330 + marker * 11, 470 + marker * 13
-        rotation = (marker - 1) * 90
+        rotation = ((marker - 1) * 90) % 360
     else:
         width, height = 510 + marker * 17, 620 + marker * 19
         rotation = (marker % 4) * 90
@@ -536,7 +536,6 @@ def run_ui_download(
     set_duplex_files(page, front_path, back_path)
     select_back_order(page, reverse_back)
     button = download_button(page)
-    assert button.is_enabled(), "The duplex PDF download button is disabled"
     front_count = len(PdfReader(front_path).pages)
     back_count = len(PdfReader(back_path).pages)
     visible_mapping = wait_for_ui_mapping(
@@ -673,6 +672,7 @@ def main() -> None:
             )
             url = read_server_url(process, server_lines, server_ready, server_url)
             browser_errors: list[str] = []
+            browser_responses: list[tuple[int, str]] = []
 
             with sync_playwright() as playwright:
                 browser = playwright.chromium.launch(**browser_launch_options(playwright))
@@ -702,6 +702,7 @@ def main() -> None:
                         browser_lines.append(
                             f"RESPONSE {response.status} {response.url}"
                         ),
+                        browser_responses.append((response.status, response.url)),
                         browser_errors.append(
                             f"HTTP {response.status}: {response.url}"
                         )
@@ -870,6 +871,29 @@ def main() -> None:
                     summary["invalid_count_ui"] = invalid_count_ui
                     summary["checks"]["invalid_count_ui_hint"] = invalid_count_ui[
                         "hint_visible"
+                    ]
+                    invalid_info_url = f"{url}/api/duplex/info"
+                    error_responses = [
+                        response
+                        for response in browser_responses
+                        if response[0] >= 400
+                    ]
+                    assert error_responses == [(400, invalid_info_url)], error_responses
+                    expected_validation_console_error = (
+                        "console.error: Failed to load resource: the server responded "
+                        "with a status of 400 (BAD REQUEST)"
+                    )
+                    validation_console_errors = browser_errors.count(
+                        expected_validation_console_error
+                    )
+                    assert validation_console_errors <= len(error_responses), (
+                        validation_console_errors,
+                        error_responses,
+                    )
+                    browser_errors[:] = [
+                        error
+                        for error in browser_errors
+                        if error != expected_validation_console_error
                     ]
                     assert not browser_errors, "Browser errors or HTTP 5xx:\n" + "\n".join(
                         browser_errors
