@@ -148,6 +148,17 @@ def create_app() -> Flask:
             details.append({"name": name, "page_count": page_count})
         return details
 
+    def merge_order_from_form() -> list[dict[str, int]] | None:
+        if "order" not in request.form:
+            return None
+        try:
+            order = json.loads(request.form["order"])
+        except (TypeError, json.JSONDecodeError) as error:
+            raise ValueError("页面顺序格式无效，请提供 JSON 页面映射数组。") from error
+        if not isinstance(order, list):
+            raise ValueError("页面顺序格式无效，请提供 JSON 页面映射数组。")
+        return order
+
     def organization_from_form(data: bytes) -> tuple[list[int], dict[int, int]]:
         try:
             order = json.loads(request.form.get("order", ""))
@@ -402,7 +413,7 @@ def create_app() -> Flask:
     def api_merge_download():
         try:
             sources, names = uploaded_merge_pdfs()
-            result = merge_pdfs_bytes(sources, names)
+            result = merge_pdfs_bytes(sources, names, merge_order_from_form())
             return send_file(
                 io.BytesIO(result),
                 mimetype="application/pdf",
@@ -413,6 +424,34 @@ def create_app() -> Flask:
             return jsonify(error=str(error)), 400
         except Exception:
             return jsonify(error="无法合并 PDF，请检查文件并重试。"), 400
+
+    @app.post("/api/merge/preview")
+    def api_merge_preview():
+        try:
+            sources, names = uploaded_merge_pdfs()
+            order = merge_order_from_form()
+            result = merge_pdfs_bytes(sources, names, order)
+            try:
+                output_page = int(request.form.get("page", "1"))
+            except ValueError as error:
+                raise ValueError("预览页码无效。") from error
+            with pymupdf.open(stream=result, filetype="pdf") as document:
+                if output_page < 1 or output_page > document.page_count:
+                    raise ValueError("预览页码超出最终页面范围。")
+                page = document[output_page - 1]
+                scale = min(1200 / page.rect.width, 1200 / page.rect.height)
+                png = page.get_pixmap(
+                    matrix=pymupdf.Matrix(scale, scale), alpha=False
+                ).tobytes("png")
+            return app.response_class(
+                png,
+                mimetype="image/png",
+                headers={"X-Page": str(output_page)},
+            )
+        except ValueError as error:
+            return jsonify(error=str(error)), 400
+        except Exception:
+            return jsonify(error="无法生成合并预览，请检查 PDF 文件。"), 400
 
     @app.post("/api/duplex/info")
     def api_duplex_info():
