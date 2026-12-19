@@ -370,6 +370,92 @@ pdfquay organize input.pdf -o organized.pdf \
 - 网页服务默认只监听 `127.0.0.1`。文件在服务进程所在的本机处理，不会发送到云端。
 - 预览和导出不会修改原始 PDF；处理结果另存为新文件。
 
+## 故障排查与恢复
+
+### 安装依赖失败
+
+如果 `pip` 报告 `externally-managed-environment` 或 PEP 668 错误，请在项目目录创建并激活虚拟环境，再安装项目依赖：
+
+```bash
+export TMPDIR="${TMPDIR:-/tmp}"
+python3 -m venv "$TMPDIR/pdfquay-venv"
+source "$TMPDIR/pdfquay-venv/bin/activate"
+python -m pip install --upgrade pip
+python -m pip install .
+```
+
+如果启动时出现 `ModuleNotFoundError: No module named 'flask'`，先确认已激活该环境，再运行 `python -m pip install .`。可用以下命令确认项目依赖可以导入：
+
+```bash
+python -c "import flask, pymupdf, pypdf; print('依赖导入正常')"
+```
+
+### 服务无法启动或网页无法打开
+
+在项目目录中运行启动命令，并将服务输出保存到日志，便于检查启动错误：
+
+```bash
+pdfquay serve --host 127.0.0.1 --port 8000 2>&1 | tee /tmp/pdfquay.log
+```
+
+若提示端口已被占用，可换用其他端口，例如 `8001`，然后打开对应地址：
+
+```bash
+pdfquay serve --host 127.0.0.1 --port 8001
+```
+
+```text
+http://127.0.0.1:8001
+```
+
+服务启动后，可以在另一个终端检查首页响应：
+
+```bash
+curl -f http://127.0.0.1:8000/
+```
+
+如果改用了其他端口，请将检查地址中的端口一并替换。若启动仍失败，请查看 `/tmp/pdfquay.log` 中的具体错误，再按错误提示修复依赖或配置。
+
+### 批量分卷冒烟检查无法运行
+
+若出现 `No module named 'playwright'`，请在已激活的项目虚拟环境中安装 Playwright Python 包：
+
+```bash
+python -m pip install playwright
+```
+
+CI 环境安装 Playwright 和 Chromium 的命令如下：
+
+```bash
+python -m pip install --no-cache-dir playwright
+python -m playwright install --with-deps chromium
+```
+
+本地冒烟脚本只复用已安装且兼容的 Chromium，不会自动下载浏览器。如果错误提示找不到预装 Chromium，可在已激活的虚拟环境中安装浏览器，然后重新运行检查：
+
+```bash
+python -m playwright install chromium
+python scripts/smoke_pdf_batch_split.py
+```
+
+脚本会自行启动临时服务，因此运行冒烟检查前不必另行启动 `pdfquay serve`。
+
+### PDF 上传或输入被拒绝
+
+单次网页/API 请求中的上传文件总量不能超过 50 MiB。超限时，批量分卷接口会返回 HTTP 413 和中文错误信息；请缩小 PDF 或分多次处理。
+
+加密或损坏的 PDF 无法分卷。遇到密码提示时，请先用 PDF 阅读器解除密码保护并另存文件；若文件无法读取，请从原始来源重新取得或重新导出一份有效 PDF 后再上传。
+
+“每卷页数”必须是大于或等于 `1` 的整数。空值、`0`、负数、小数和文字都无效，请输入例如 `3` 这样的正整数。其他按页码范围操作的工具接受从 `1` 开始的单页或升序范围，例如 `2-4,7`；请修正空范围、倒序范围、无效格式或超出 PDF 总页数的页码。
+
+修复依赖、浏览器、PDF 或输入后，可重新运行批量分卷冒烟检查：
+
+```bash
+python scripts/smoke_pdf_batch_split.py
+```
+
+完整验证请按下方“运行检查”中的命令运行。
+
 ## 运行检查
 
 在已激活的虚拟环境中安装 Playwright Python 包，并确保运行环境已有兼容的 Chromium，再从仓库根目录运行双面扫描真实浏览器检查：

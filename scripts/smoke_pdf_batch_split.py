@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 import hashlib
 import io
 import os
@@ -14,7 +15,7 @@ import time
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 import pymupdf
 from playwright.sync_api import Locator, Page, sync_playwright
@@ -218,6 +219,32 @@ def browser_launch_options(playwright: Any) -> dict[str, object]:
     return {"headless": True, "executable_path": str(unique[-1])}
 
 
+@contextmanager
+def short_playwright_tmpdir() -> Iterator[None]:
+    """Keep Chromium's profile paths short while containing its files in TMPDIR."""
+    parent = Path(os.environ.get("TMPDIR", tempfile.gettempdir())).resolve()
+    previous_cwd = Path.cwd()
+    previous_environment = {
+        name: os.environ.get(name)
+        for name in ("TMPDIR", "HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME")
+    }
+    with tempfile.TemporaryDirectory(prefix="pdfquay-playwright-", dir=parent) as directory:
+        try:
+            os.chdir(directory)
+            os.environ["TMPDIR"] = "."
+            os.environ["HOME"] = directory
+            os.environ["XDG_CACHE_HOME"] = directory
+            os.environ["XDG_CONFIG_HOME"] = directory
+            yield
+        finally:
+            os.chdir(previous_cwd)
+            for name, value in previous_environment.items():
+                if value is None:
+                    os.environ.pop(name, None)
+                else:
+                    os.environ[name] = value
+
+
 def evidence_directory() -> Path:
     configured = os.environ.get("PDFQUAY_SMOKE_EVIDENCE_DIR")
     directory = (
@@ -378,7 +405,7 @@ def run_browser_flow(
     seven_page_one_batch_zip.unlink(missing_ok=True)
     one_page_zip.unlink(missing_ok=True)
     try:
-        with sync_playwright() as playwright:
+        with short_playwright_tmpdir(), sync_playwright() as playwright:
             browser = playwright.chromium.launch(**browser_launch_options(playwright))
             context = browser.new_context(accept_downloads=True)
             page = context.new_page()
