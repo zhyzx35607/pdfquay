@@ -28,7 +28,7 @@ jobs:
       - run: python scripts/smoke_pdf_page_extract.py
       - run: python scripts/smoke_pdf_page_rotation.py
       - run: python scripts/smoke_pdf_rotate_selected_pages.py
-      - run: python scripts/smoke_pdf_split_pages.py
+      - run: python scripts/smoke_pdf_split_ranges.py
       - run: python scripts/smoke_pdf_batch_split.py
       - run: python scripts/smoke_ordered_pdf_merge.py
       - run: python scripts/smoke_pdf_merge_reorder.py
