@@ -6,7 +6,7 @@ pdfquay 是一款在本机运行的 PDF 整理工具。你可以重组分别扫�
 
 - **章节书签：**读取 PDF 中已有的书签，可新增一级章节并编辑标题、页码、顺序或删除条目；导出为可点击的阅读器书签，不会插入正文目录页。
 - **双面扫描重组：**将先扫描的全部正面页与随后扫描的背面页重新交错排列；可指定背面扫描顺序与正面相同或相反。
-- **有序合并：**按文件列表顺序合并两个或更多 PDF，可先检查各文件页数并移除不需要的文件，再下载一个新的合并 PDF。
+- **有序合并：**网页端可调整文件顺序和所有输出页面的顺序，选择页面预览并恢复默认页序；也可移除不需要的文件，但不会移除页面。HTTP API 同样支持跨文件页面级重排和输出页预览。
 - **章节导航：**为每个书签指定目标页；点击书签可定位到对应页面预览，导出的 PDF 可在常见阅读器中通过书签跳转。
 - **按页码抽取：**填写单页或页码范围，检查展开后的最终页序，按输出顺序逐页预览，再下载一个只含所选页面的新 PDF。
 - **按页码旋转：**指定一个或多个页面或页码范围，按顺时针 90、180 或 270 度旋转，并下载保留全部页面的新 PDF。
@@ -38,10 +38,11 @@ pdfquay serve --host 127.0.0.1 --port 8000
 
 1. 启动服务后，在浏览器中打开本机地址并选择“合并 PDF”。
 2. 选择或拖入至少两个 PDF。文件会按选择或拖入的顺序加入列表，列表中显示各文件的页数。
-3. 检查列表顺序，可使用“上移”和“下移”调整顺序，也可移除不需要的文件。合并结果会依次追加每个文件的页面，并保留各文件内部的原页序。
-4. 点击“下载合并后的 PDF”取得结果。
+3. 在文件列表中使用“上移”和“下移”调整文件顺序，也可移除不需要的文件。输出页面列表会显示每页的文件名、原页码和输出页序；拖动页面卡片或使用箭头可调整任意页面的输出顺序。
+4. 选择输出页面可在预览区检查页面内容。点击“恢复全部页面”可恢复当前文件顺序对应的默认页面顺序；页面不能单独移除，输出会包含所选文件的全部页面。
+5. 点击“下载合并后的 PDF”取得结果。
 
-下载结果是一个新 PDF，原始文件不会被覆盖。网页中的文件由运行 pdfquay 服务的机器处理。
+合并会按照输出页面列表中的顺序生成新 PDF。原始文件不会被覆盖，网页中的文件由运行 pdfquay 服务的机器处理。HTTP API 也支持指定跨文件页面顺序并预览输出页，详见下文。
 
 ### HTTP 接口
 
@@ -51,6 +52,9 @@ pdfquay serve --host 127.0.0.1 --port 8000
 | --- | --- |
 | `/api/merge/info` | JSON 对象，`files` 按上传顺序列出每个文件的 `name` 和 `page_count`，`total_pages` 是总页数 |
 | `/api/merge/download` | 一个新 PDF（`application/pdf`），以附件形式下载，文件名为 `已合并_合并文档.pdf` |
+| `/api/merge/preview` | PNG 图片（`image/png`）；响应头 `X-Page` 表示从 1 开始的输出页序号 |
+
+下载和预览接口都可选接收 `order` 字段，用 JSON 数组指定输出页序。数组中的每项须包含 `file_index`（按上传顺序从 0 开始的文件索引）和 `page`（该文件中从 1 开始的原页码）。映射必须覆盖所有上传 PDF 页面且每页恰好一次；省略 `order` 时仍按文件上传顺序和各文件原页序合并。`/api/merge/preview` 还可选接收 `page` 字段，指定要预览的输出页码（从 1 开始，默认为 1）；`/api/merge/info` 的响应不受 `order` 影响。
 
 可以先查询文件信息。
 
@@ -82,6 +86,25 @@ curl -f -X POST http://127.0.0.1:8000/api/merge/download \
   -F 'files=@第二份.pdf' \
   -F 'files=@第三份.pdf' \
   -o 合并结果.pdf
+```
+
+例如，将第二份 PDF 的第 1 页放在最前，再依次输出第一份的第 2 页、第二份的第 2 页和第一份的第 1 页；预览接口使用同一映射，`page=2` 表示预览最终输出的第 2 页：
+
+```bash
+order='[{"file_index":1,"page":1},{"file_index":0,"page":2},{"file_index":1,"page":2},{"file_index":0,"page":1}]'
+
+curl -f -X POST http://127.0.0.1:8000/api/merge/preview \
+  -F 'files=@第一份.pdf' \
+  -F 'files=@第二份.pdf' \
+  -F "order=$order" \
+  -F 'page=2' \
+  -o preview.png
+
+curl -f -X POST http://127.0.0.1:8000/api/merge/download \
+  -F 'files=@第一份.pdf' \
+  -F 'files=@第二份.pdf' \
+  -F "order=$order" \
+  -o 重排合并结果.pdf
 ```
 
 请为 `curl -o` 指定不同于任何输入文件的路径，避免下载工具覆盖本地文件。缺少文件、只上传一个文件、文件损坏或加密，以及单个文件或合并文件总大小超过 50 MiB 时，接口返回 HTTP 400 和包含中文 `error` 字段的 JSON。只有整个 HTTP 请求体超过服务器硬限制时才返回 HTTP 413。网页/API 由服务所在机器处理上传内容，合并文件不会发送到云端。
@@ -397,6 +420,7 @@ python scripts/smoke_pdf_page_rotation.py
 python scripts/smoke_pdf_split_pages.py
 python scripts/smoke_pdf_batch_split.py
 python scripts/smoke_ordered_pdf_merge.py
+python scripts/smoke_pdf_merge_reorder.py
 python scripts/smoke_pdf_clickable_outline.py
 python scripts/smoke_pdf_duplex_reassemble.py
 ```
@@ -412,6 +436,8 @@ python scripts/smoke_pdf_duplex_reassemble.py
 `scripts/smoke_pdf_split_pages.py` 是页面拆分的 HTTP 冒烟检查：通过真实本机 HTTP 请求验证 ZIP 中每个 PDF 的页数、页面内容及顺序，检查无效格式和越界页码均返回 HTTP 400 与明确中文提示，并确认原始文件未被修改。
 
 `scripts/smoke_ordered_pdf_merge.py` 是有序合并的 HTTP 冒烟检查：通过重复的 `files` 表单字段按指定顺序上传多个 PDF，检查下载响应、合并后页面标记的顺序、无效文件的中文错误响应，以及原始文件是否保持不变。
+
+`scripts/smoke_pdf_merge_reorder.py` 是合并页面重排的 HTTP 冒烟检查：通过重复的 `files` 表单字段上传多个 PDF，以 `order` 映射重排所有页面，验证 PNG 预览和下载 PDF 的页面顺序，并确认源文件保持不变且服务未遗留临时文件。
 
 首次冷启动服务时，在仓库根目录安装项目依赖并启动网页：
 

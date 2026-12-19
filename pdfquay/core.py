@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import re
 import tempfile
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from contextlib import ExitStack
 from io import BytesIO
 from pathlib import Path
@@ -112,12 +112,15 @@ def merge_pdfs(inputs: Sequence[str | Path], output: str | Path) -> Path:
 
 
 def merge_pdfs_bytes(
-    inputs: Sequence[bytes], names: Sequence[str] | None = None
+    inputs: Sequence[bytes],
+    names: Sequence[str] | None = None,
+    order: Sequence[Mapping[str, int]] | None = None,
 ) -> bytes:
-    """Merge uploaded PDF bytes in order and return an independent PDF.
+    """Merge uploaded PDF bytes and return an independent PDF.
 
     ``names`` is used only to make validation errors identify the upload that
-    caused them.  The source byte strings are never modified.
+    caused them. ``order`` optionally maps every output page to a 0-based file
+    index and 1-based source page. The source byte strings are never modified.
     """
     sources = list(inputs)
     if len(sources) < 2:
@@ -131,21 +134,32 @@ def merge_pdfs_bytes(
     if len(labels) != len(sources):
         raise ValueError("合并文件名称与文件数量不一致。")
 
-    writer = PdfWriter()
+    readers: list[PdfReader] = []
     current_label = labels[0]
     try:
         for source, label in zip(sources, labels, strict=True):
             current_label = label
             try:
-                reader = _open_pdf_bytes(source)
-                for page in reader.pages:
-                    writer.add_page(page)
+                readers.append(_open_pdf_bytes(source))
             except ValueError as error:
                 raise ValueError(f"文件“{label}”：{error}") from error
             except Exception as error:
                 raise ValueError(
                     f"文件“{label}”：无法读取 PDF。文件可能已损坏或格式不受支持。"
                 ) from error
+
+        page_references: list[tuple[int, int]] | None = None
+        if order is not None:
+            page_references = _validate_merge_order(order, readers)
+
+        writer = PdfWriter()
+        if page_references is None:
+            for reader in readers:
+                for page in reader.pages:
+                    writer.add_page(page)
+        else:
+            for file_index, page_number in page_references:
+                writer.add_page(readers[file_index].pages[page_number - 1])
 
         output = BytesIO()
         try:
@@ -159,6 +173,46 @@ def merge_pdfs_bytes(
         raise ValueError(
             f"文件“{current_label}”：无法生成合并后的 PDF，请检查文件并重试。"
         ) from error
+
+
+def _validate_merge_order(
+    order: Sequence[Mapping[str, int]], readers: Sequence[PdfReader]
+) -> list[tuple[int, int]]:
+    if not isinstance(order, Sequence) or isinstance(order, (str, bytes, bytearray)):
+        raise ValueError("页面顺序格式无效，请提供页面映射数组。")
+
+    total_pages = sum(len(reader.pages) for reader in readers)
+    if len(order) != total_pages:
+        raise ValueError("页面顺序必须包含所有源 PDF 页面，且每页恰好一次。")
+
+    references: list[tuple[int, int]] = []
+    seen: set[tuple[int, int]] = set()
+    for entry in order:
+        if (
+            not isinstance(entry, Mapping)
+            or set(entry) != {"file_index", "page"}
+            or type(entry["file_index"]) is not int
+            or type(entry["page"]) is not int
+        ):
+            raise ValueError("页面顺序格式无效，每项须包含整数 file_index 和 page。")
+
+        file_index = entry["file_index"]
+        page_number = entry["page"]
+        if (
+            not 0 <= file_index < len(readers)
+            or not 1 <= page_number <= len(readers[file_index].pages)
+        ):
+            raise ValueError("页面顺序包含超出源 PDF 范围的页面引用。")
+
+        reference = (file_index, page_number)
+        if reference in seen:
+            raise ValueError("页面顺序包含重复页面；每个源页面必须恰好一次。")
+        seen.add(reference)
+        references.append(reference)
+
+    if len(seen) != total_pages:
+        raise ValueError("页面顺序必须包含所有源 PDF 页面，且每页恰好一次。")
+    return references
 
 
 def extract_pages(
