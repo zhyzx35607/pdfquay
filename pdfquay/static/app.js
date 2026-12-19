@@ -38,6 +38,8 @@ const undoPageRemoval = document.querySelector("#undo-page-removal");
 const downloadOrganized = document.querySelector("#download-organized");
 const rotateRanges = document.querySelector("#rotate-ranges");
 const rotateRangeError = document.querySelector("#rotate-range-error");
+const rotateSummary = document.querySelector("#rotate-summary");
+const rotateAngleInputs = [...document.querySelectorAll('input[name="rotate-angle"]')];
 const downloadRotated = document.querySelector("#download-rotated");
 const mergeSummary = document.querySelector("#merge-summary");
 const mergeFilesList = document.querySelector("#merge-files");
@@ -246,6 +248,23 @@ function splitRangeError(range) {
   return "";
 }
 
+function rotationRangeSelection(range) {
+  const error = splitRangeError(range);
+  if (error) return { error, count: 0 };
+
+  const selectedPages = new Set();
+  for (const rawPiece of range.trim().split(",")) {
+    const match = rawPiece.trim().match(/^(\d+)(?:\s*-\s*(\d+))?$/);
+    const first = Number(match[1]);
+    const last = Number(match[2] || match[1]);
+    for (let page = first; page <= last; page += 1) {
+      if (selectedPages.has(page)) return { error: `第 ${page} 页被重复指定。`, count: 0 };
+      selectedPages.add(page);
+    }
+  }
+  return { error: "", count: selectedPages.size };
+}
+
 function activeSplitMode() {
   return splitModeInputs.find((input) => input.checked)?.value || "fixed";
 }
@@ -374,11 +393,18 @@ function renderBatchRanges() {
 
 function updateRotationControls() {
   const hasPages = Boolean(sourceFile && totalPages);
-  const error = hasPages ? splitRangeError(rotateRanges.value) : "";
+  const selection = rotationRangeSelection(rotateRanges.value);
+  const error = hasPages ? selection.error : "";
+  const angle = document.querySelector('input[name="rotate-angle"]:checked').value;
   rotateRanges.disabled = !hasPages;
   rotateRangeError.textContent = hasPages ? error : "";
   rotateRanges.setAttribute("aria-invalid", String(Boolean(hasPages && error)));
   downloadRotated.disabled = !hasPages || Boolean(error) || rotationDownloading;
+  rotateSummary.textContent = hasPages && !error
+    ? `将顺时针旋转 ${selection.count} 页，角度为 ${angle}°。`
+    : hasPages
+      ? `输入有效页码范围后，将显示旋转页数（顺时针 ${angle}°）。`
+      : "选择 PDF 并输入有效页码范围后，将显示旋转页数和角度。";
   if (activeTool === "rotate") {
     pageCount.textContent = !sourceFile
       ? "等待文件"
@@ -1626,6 +1652,7 @@ document.querySelectorAll("#start, #skip").forEach((input) => {
 });
 extractRanges.addEventListener("input", scheduleExtractionInfo);
 rotateRanges.addEventListener("input", updateRotationControls);
+rotateAngleInputs.forEach((input) => input.addEventListener("change", updateRotationControls));
 previous.addEventListener("click", () => {
   if (pageIndex > 0) {
     pageIndex -= 1;
@@ -1876,7 +1903,7 @@ downloadSplit.addEventListener("click", async () => {
 });
 
 downloadRotated.addEventListener("click", async () => {
-  const error = splitRangeError(rotateRanges.value);
+  const { error } = rotationRangeSelection(rotateRanges.value);
   if (!sourceFile || !totalPages || error || rotationDownloading) {
     updateRotationControls();
     return;
