@@ -22,7 +22,8 @@ pdfquay 是一款在本机运行的 PDF 整理工具。你可以重组分别扫�
 需要 Python 3.10 或更新版本。在项目目录中创建虚拟环境并安装项目时，会一并安装 Flask、PyMuPDF 和 pypdf。
 
 ```bash
-export TMPDIR="${TMPDIR:-/tmp}"
+export TMPDIR="${TMPDIR:-$HOME/.cache/pdfquay-tmp}"
+mkdir -p "$TMPDIR"
 python3 -m venv "$TMPDIR/pdfquay-venv"
 source "$TMPDIR/pdfquay-venv/bin/activate"
 python -m pip install --upgrade pip
@@ -37,16 +38,24 @@ pdfquay serve --host 127.0.0.1 --port 8000
 ### 网页合并
 
 1. 启动服务后，在浏览器中打开本机地址并选择“合并 PDF”。
-2. 选择或拖入至少两个 PDF。文件会按选择或拖入的顺序加入列表，列表中显示各文件的页数。
-3. 在文件列表中使用“上移”和“下移”调整文件顺序，也可移除不需要的文件。输出页面列表会显示每页的文件名、原页码和输出页序；拖动页面卡片或使用箭头可调整任意页面的输出顺序。
-4. 选择输出页面可在预览区检查页面内容。点击“恢复全部页面”可恢复当前文件顺序对应的默认页面顺序；页面不能单独移除，输出会包含所选文件的全部页面。
-5. 点击“下载合并后的 PDF”取得结果。
+2. 选择或拖入至少两个 PDF，所有文件合计不超过 50 MiB。文件会按选择或拖入的顺序加入列表，列表中显示各文件的页数。
+3. 先在文件列表中使用 ↑（上移文件）和 ↓（下移文件）调整文件顺序，也可使用 ×（移除文件）移除整个文件。
+4. 再检查“输出页面顺序”：每张页面卡片都显示文件名、原页码和输出页序。拖动卡片，或使用卡片旁的 ↑（上移）和 ↓（下移），可跨文件调整任意页面的输出顺序。
+5. 点击页面卡片，在预览区检查对应的输出页面。点击“恢复默认顺序”可恢复当前文件顺序和各文件原页序；页面不能单独移除或重复，输出会包含所选文件的全部页面，每页恰好一次。
+6. 确认输出页序和预览后，点击“下载合并后的 PDF”取得结果。
 
 合并会按照输出页面列表中的顺序生成新 PDF。原始文件不会被覆盖，网页中的文件由运行 pdfquay 服务的机器处理。HTTP API 也支持指定跨文件页面顺序并预览输出页，详见下文。
 
+例如，`第一份.pdf` 有 A1、A2 两页，`第二份.pdf` 有 B1、B2 两页，要交错输出为 **B1、A1、B2、A2**：
+
+1. 依次上传第一份和第二份 PDF，默认输出页序为 A1、A2、B1、B2。
+2. 在文件列表中将第二份 PDF 上移，输出页序变为 B1、B2、A1、A2。
+3. 在“输出页面顺序”中将 A1 卡片上移一次，得到 B1、A1、B2、A2；也可拖动卡片达到相同顺序。
+4. 点击输出第 4 页，确认预览对应第一份 PDF 的原第 2 页（A2），再下载新的四页 PDF。
+
 ### HTTP 接口
 
-合并接口使用 `POST` 和 `multipart/form-data`。上传至少两个 PDF，并对每个文件重复提交 `files` 字段。字段在请求中出现的顺序就是合并顺序，单个文件内部的页面顺序保持不变。
+合并接口使用 `POST` 和 `multipart/form-data`。上传至少两个 PDF，并对每个文件重复提交 `files` 字段。未提供页序映射时，按 `files` 字段在请求中出现的顺序依次合并，并保留各文件原页序；如需交错或调整单个文件内的页面顺序，使用下文的 `order` 字段。
 
 | 路径 | 成功响应 |
 | --- | --- |
@@ -88,10 +97,10 @@ curl -f -X POST http://127.0.0.1:8000/api/merge/download \
   -o 合并结果.pdf
 ```
 
-例如，将第二份 PDF 的第 1 页放在最前，再依次输出第一份的第 2 页、第二份的第 2 页和第一份的第 1 页；预览接口使用同一映射，`page=2` 表示预览最终输出的第 2 页：
+下面另用两份各含两页的 PDF，对应上方的交错示例，输出 B1、A1、B2、A2。预览接口使用同一映射，`page=2` 表示预览最终输出的第 2 页，即第一份 PDF 的原第 1 页（A1）：
 
 ```bash
-order='[{"file_index":1,"page":1},{"file_index":0,"page":2},{"file_index":1,"page":2},{"file_index":0,"page":1}]'
+order='[{"file_index":1,"page":1},{"file_index":0,"page":1},{"file_index":1,"page":2},{"file_index":0,"page":2}]'
 
 curl -f -X POST http://127.0.0.1:8000/api/merge/preview \
   -F 'files=@第一份.pdf' \
@@ -109,6 +118,43 @@ curl -f -X POST http://127.0.0.1:8000/api/merge/download \
 
 请为 `curl -o` 指定不同于任何输入文件的路径，避免下载工具覆盖本地文件。缺少文件、只上传一个文件、文件损坏或加密，以及单个文件或合并文件总大小超过 50 MiB 时，接口返回 HTTP 400 和包含中文 `error` 字段的 JSON。只有整个 HTTP 请求体超过服务器硬限制时才返回 HTTP 413。网页/API 由服务所在机器处理上传内容，合并文件不会发送到云端。
 
+### 本地复验
+
+#### 页级排序：真实浏览器检查
+
+先按“安装与启动”在 `$TMPDIR` 下创建并启用虚拟环境，安装项目依赖。页级排序检查还需要 Playwright Python 包，以及运行环境中预装、与 Playwright 兼容的 Chromium；检查脚本不会下载或安装浏览器，找不到兼容版本时会失败。
+
+在仓库根目录、已激活的虚拟环境中运行：
+
+```bash
+export TMPDIR="${TMPDIR:-$HOME/.cache/pdfquay-tmp}"
+mkdir -p "$TMPDIR"
+export PIP_CACHE_DIR="$TMPDIR/pdfquay-pip-cache"
+export PYTHONDONTWRITEBYTECODE=1
+python -m pip install playwright
+python scripts/smoke_pdf_merge_reorder.py
+```
+
+上述命令将依赖下载缓存放在 `$TMPDIR`，并禁用 Python 字节码写入，避免在仓库内生成缓存。
+
+脚本自行在本机临时端口启动服务，无需先运行 `pdfquay serve`。检查会生成两份各含两页的 PDF，通过真实浏览器上传、调整文件顺序与页面顺序、预览输出页并下载，再核对四页结果为 B1、A1、B2、A2、原始文件哈希不变且服务未遗留临时文件，同时检查浏览器脚本错误和 HTTP 5xx 响应。
+
+成功时输出：
+
+```text
+PDFQuay 文件与页面顺序 Playwright 浏览器冒烟测试通过
+```
+
+#### 文件级顺序：HTTP 检查
+
+原有 HTTP 检查仍可单独运行：
+
+```bash
+python scripts/smoke_ordered_pdf_merge.py
+```
+
+此脚本不需要 Playwright 或浏览器，也会自行启动临时服务。它使用 A、B、C 三个单页样例，验证 C、A、B 的文件合并顺序、中文错误响应及原始文件不变；它不替代上面的真实浏览器页级排序检查。
+
 ## 重组双面扫描 PDF
 
 将正面和背面扫描件分别保存为两个 PDF，在“双面扫描重组”工具中分别上传，然后选择背面页的扫描顺序并下载重组后的新 PDF。正面和背面 PDF 都须至少有一页；正面页数须与背面相同，或恰好多 1 页。其他页数差异会被拒绝，不会自动丢弃或补造页面；原始文件不会被修改。
@@ -120,7 +166,8 @@ curl -f -X POST http://127.0.0.1:8000/api/merge/download \
 首次使用时，在仓库根目录安装依赖并启动网页服务：
 
 ```bash
-export TMPDIR="${TMPDIR:-/tmp}"
+export TMPDIR="${TMPDIR:-$HOME/.cache/pdfquay-tmp}"
+mkdir -p "$TMPDIR"
 python3 -m venv "$TMPDIR/pdfquay-venv"
 source "$TMPDIR/pdfquay-venv/bin/activate"
 python -m pip install --upgrade pip
@@ -274,7 +321,8 @@ curl -f -X POST http://127.0.0.1:8000/api/split/download \
 在仓库根目录安装依赖并启动本机网页服务：
 
 ```bash
-export TMPDIR="${TMPDIR:-/tmp}"
+export TMPDIR="${TMPDIR:-$HOME/.cache/pdfquay-tmp}"
+mkdir -p "$TMPDIR"
 python3 -m venv "$TMPDIR/pdfquay-venv"
 source "$TMPDIR/pdfquay-venv/bin/activate"
 python -m pip install --upgrade pip
@@ -396,7 +444,7 @@ pdfquay organize input.pdf -o organized.pdf \
 ## 故障排查与恢复
 
 - 若系统禁止全局安装 Python 套件（PEP 668），请按“首次使用”创建并启用虚拟环境，再运行 `python -m pip install .`。
-- 若冒烟检查提示缺少 Playwright 或 Chromium，依次运行 `python -m pip install playwright` 和 `python -m playwright install chromium`，再从仓库根目录重跑 `python scripts/smoke_pdf_batch_split.py`。脚本会启动临时网页服务，但不会自行安装浏览器。
+- 若冒烟检查提示缺少 Playwright Python 包或找不到兼容 Chromium，先运行 `python -m pip install playwright`，并确认运行环境已有可复用的兼容 Chromium；本项目的冒烟脚本不会下载或安装浏览器。然后从仓库根目录重跑 `python scripts/smoke_pdf_batch_split.py`。
 - 上传文件须为可读取、未加密的 PDF，单次请求总量不得超过 50 MiB；“每卷页数”须为大于或等于 `1` 的整数。修复文件或输入后重试，原始 PDF 不会被覆盖。
 
 ## 运行检查
@@ -437,12 +485,13 @@ python scripts/smoke_pdf_duplex_reassemble.py
 
 `scripts/smoke_ordered_pdf_merge.py` 是有序合并的 HTTP 冒烟检查：通过重复的 `files` 表单字段按指定顺序上传多个 PDF，检查下载响应、合并后页面标记的顺序、无效文件的中文错误响应，以及原始文件是否保持不变。
 
-`scripts/smoke_pdf_merge_reorder.py` 是合并页面重排的 HTTP 冒烟检查：通过重复的 `files` 表单字段上传多个 PDF，以 `order` 映射重排所有页面，验证 PNG 预览和下载 PDF 的页面顺序，并确认源文件保持不变且服务未遗留临时文件。
+`scripts/smoke_pdf_merge_reorder.py` 是合并页面重排的真实浏览器冒烟检查，需要 Playwright 和预装的兼容 Chromium。脚本上传两份各含两页的 PDF，调整文件顺序和页面顺序，预览后下载，核对交错结果 B1、A1、B2、A2，并确认源文件哈希不变、服务临时文件已清理且没有浏览器脚本错误或 HTTP 5xx 响应；运行方式见“按顺序合并多个 PDF”的“本地复验”。
 
 首次冷启动服务时，在仓库根目录安装项目依赖并启动网页：
 
 ```bash
-export TMPDIR="${TMPDIR:-/tmp}"
+export TMPDIR="${TMPDIR:-$HOME/.cache/pdfquay-tmp}"
+mkdir -p "$TMPDIR"
 python3 -m venv "$TMPDIR/pdfquay-venv"
 source "$TMPDIR/pdfquay-venv/bin/activate"
 python -m pip install --upgrade pip

@@ -205,6 +205,63 @@ class OrderedMergeWebTest(unittest.TestCase):
             ["SECOND-ONE", "FIRST-TWO", "FIRST-ONE"],
         )
 
+    def test_download_interleaves_two_multipage_pdfs_preserving_every_page(self):
+        sources = [
+            make_pdf(
+                "FIRST-ONE\nFirst document, first page body.\nEnd of first page.",
+                "FIRST-TWO\nFirst document, second page body.\nEnd of second page.",
+            ),
+            make_pdf(
+                "SECOND-ONE\nSecond document, first page body.\nEnd of first page.",
+                "SECOND-TWO\nSecond document, second page body.\nEnd of second page.",
+            ),
+        ]
+        source_hashes = [hashlib.sha256(source).digest() for source in sources]
+        source_texts = [
+            [page.extract_text() for page in PdfReader(io.BytesIO(source)).pages]
+            for source in sources
+        ]
+        source_images = []
+        for source in sources:
+            with pymupdf.open(stream=source, filetype="pdf") as document:
+                source_images.append(
+                    [page.get_pixmap(alpha=False).tobytes("png") for page in document]
+                )
+
+        for references in (
+            [(0, 1), (1, 1), (0, 2), (1, 2)],
+            [(1, 1), (0, 1), (1, 2), (0, 2)],
+        ):
+            with self.subTest(references=references):
+                order = [
+                    {"file_index": file_index, "page": page_number}
+                    for file_index, page_number in references
+                ]
+                response = self.post(
+                    "/api/merge/download",
+                    [(sources[0], "first.pdf"), (sources[1], "second.pdf")],
+                    {"order": json.dumps(order)},
+                )
+
+                self.assertEqual(response.status_code, 200, response.get_json(silent=True))
+                self.assertEqual(response.mimetype, "application/pdf")
+                self.assertIn("attachment", response.headers["Content-Disposition"])
+                pages = PdfReader(io.BytesIO(response.data)).pages
+                self.assertEqual(len(pages), 4)
+                self.assertEqual(
+                    [page.extract_text() for page in pages],
+                    [source_texts[index][page - 1] for index, page in references],
+                )
+                with pymupdf.open(stream=response.data, filetype="pdf") as document:
+                    self.assertEqual(
+                        [page.get_pixmap(alpha=False).tobytes("png") for page in document],
+                        [source_images[index][page - 1] for index, page in references],
+                    )
+                self.assertEqual(
+                    [hashlib.sha256(source).digest() for source in sources],
+                    source_hashes,
+                )
+
     def test_download_rejects_malformed_and_invalid_page_mappings(self):
         uploads = [(self.first, "first.pdf"), (self.second, "second.pdf")]
         invalid_orders = (

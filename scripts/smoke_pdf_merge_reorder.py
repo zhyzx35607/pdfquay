@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 import hashlib
 import os
 import re
@@ -11,15 +12,15 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+from typing import Iterator
 
 import pymupdf
-from playwright.sync_api import Page, Response, sync_playwright
+from playwright.sync_api import Page, Playwright, Response, sync_playwright
 from pypdf import PdfReader
 
 
 ROOT = Path(__file__).resolve().parents[1]
 CLI = [sys.executable, "-m", "pdfquay"]
-BROWSER_PATH = Path("/root/.cache/ms-playwright")
 SOURCES = (("A", "source-a.pdf"), ("B", "source-b.pdf"))
 EXPECTED_PAGES = [("B", 1), ("A", 1), ("B", 2), ("A", 2)]
 
@@ -102,14 +103,87 @@ def expected_page_rows(page: Page) -> bool:
     )
 
 
+def browser_launch_options(playwright: Playwright) -> dict[str, object]:
+    """Resolve a preinstalled Chromium without attempting a browser install."""
+
+    def executables(root: Path) -> list[Path]:
+        if root.is_file():
+            return [root]
+        if not root.is_dir():
+            return []
+        candidates = [
+            *root.glob("chromium-*/chrome-linux64/chrome"),
+            *root.glob("chromium-*/chrome-linux/chrome"),
+            *root.glob("chromium-*/chrome-linux64/headless_shell"),
+            *root.glob(
+                "chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell"
+            ),
+        ]
+        candidates = [path for path in candidates if path.is_file()]
+        return sorted(
+            candidates,
+            key=lambda path: next(
+                (
+                    int(match.group(1))
+                    for parent in path.parents
+                    if (match := re.search(r"-(\d+)$", parent.name))
+                ),
+                -1,
+            ),
+        )
+
+    configured = os.environ.get("PLAYWRIGHT_BROWSERS_PATH")
+    if configured and configured != "0":
+        candidates = executables(Path(configured).expanduser())
+        if not candidates:
+            raise AssertionError(
+                f"PLAYWRIGHT_BROWSERS_PATH 指定的位置没有预装 Chromium：{configured}"
+            )
+        return {"headless": True, "executable_path": str(candidates[-1])}
+
+    package_executable = Path(playwright.chromium.executable_path)
+    if package_executable.is_file():
+        return {"headless": True, "executable_path": str(package_executable)}
+
+    browser_cache = (
+        Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache"))
+        / "ms-playwright"
+    )
+    candidates = executables(browser_cache)
+    if not candidates:
+        raise AssertionError(f"找不到预装的 Chromium：{browser_cache}")
+    return {"headless": True, "executable_path": str(candidates[-1])}
+
+
+@contextmanager
+def short_playwright_tmpdir() -> Iterator[None]:
+    """Keep Chromium's Unix-domain socket paths below the platform limit."""
+    previous_tmpdir = os.environ.get("TMPDIR")
+    original_tmpdir = previous_tmpdir or tempfile.gettempdir()
+    directory_fd = os.open(original_tmpdir, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        proc_tmpdir = f"/proc/{os.getpid()}/fd/{directory_fd}"
+        with tempfile.TemporaryDirectory(prefix="pq-", dir=proc_tmpdir) as directory:
+            try:
+                os.environ["TMPDIR"] = directory
+                yield
+            finally:
+                if previous_tmpdir is None:
+                    os.environ.pop("TMPDIR", None)
+                else:
+                    os.environ["TMPDIR"] = previous_tmpdir
+    finally:
+        os.close(directory_fd)
+
+
 def run_browser_flow(url: str, source_paths: dict[str, Path], download_path: Path) -> None:
     console_errors: list[str] = []
     page_errors: list[str] = []
     server_errors: list[str] = []
     preview_responses: list[Response] = []
 
-    with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(headless=True)
+    with short_playwright_tmpdir(), sync_playwright() as playwright:
+        browser = playwright.chromium.launch(**browser_launch_options(playwright))
         try:
             context = browser.new_context(accept_downloads=True)
             page = context.new_page()
@@ -177,6 +251,16 @@ def run_browser_flow(url: str, source_paths: dict[str, Path], download_path: Pat
                 }"""
             )
             assert expected_page_rows(page), "页面 UI 顺序与预期不符"
+            for width in (1280, 390):
+                page.set_viewport_size({"width": width, "height": 900})
+                assert page.locator("#merge-pages .merge-page-copy").evaluate_all(
+                    """copies => copies.length === 4 && copies.every(copy =>
+                      [...copy.children].every(label =>
+                        label.clientWidth > 0 && label.scrollWidth <= label.clientWidth
+                      )
+                    )"""
+                ), f"{width}px 宽度下的文件名或原页码被裁切"
+            page.set_viewport_size({"width": 1280, "height": 900})
 
             page.locator(
                 "#merge-pages li[data-merge-page-index='3'] "
@@ -211,10 +295,6 @@ def run_browser_flow(url: str, source_paths: dict[str, Path], download_path: Pat
 
 
 def main() -> None:
-    if not BROWSER_PATH.is_dir():
-        raise AssertionError(f"找不到预装的 Playwright 浏览器目录：{BROWSER_PATH}")
-    os.environ["PLAYWRIGHT_BROWSERS_PATH"] = str(BROWSER_PATH)
-
     environment = os.environ.copy()
     environment["PYTHONPATH"] = os.pathsep.join(
         filter(None, (str(ROOT), environment.get("PYTHONPATH", "")))

@@ -224,15 +224,21 @@ def browser_launch_options(playwright: Any) -> dict[str, object]:
 def short_playwright_tmpdir() -> Iterator[None]:
     """Keep Chromium's Unix-domain socket paths below the platform limit."""
     previous_tmpdir = os.environ.get("TMPDIR")
-    with tempfile.TemporaryDirectory(prefix="pq-", dir="/tmp") as directory:
-        try:
-            os.environ["TMPDIR"] = directory
-            yield
-        finally:
-            if previous_tmpdir is None:
-                os.environ.pop("TMPDIR", None)
-            else:
-                os.environ["TMPDIR"] = previous_tmpdir
+    original_tmpdir = previous_tmpdir or tempfile.gettempdir()
+    directory_fd = os.open(original_tmpdir, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        proc_tmpdir = f"/proc/{os.getpid()}/fd/{directory_fd}"
+        with tempfile.TemporaryDirectory(prefix="pq-", dir=proc_tmpdir) as directory:
+            try:
+                os.environ["TMPDIR"] = directory
+                yield
+            finally:
+                if previous_tmpdir is None:
+                    os.environ.pop("TMPDIR", None)
+                else:
+                    os.environ["TMPDIR"] = previous_tmpdir
+    finally:
+        os.close(directory_fd)
 
 
 def evidence_directory() -> Path:

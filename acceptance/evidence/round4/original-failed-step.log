@@ -1,0 +1,14 @@
+2026-12-19T16:55:37.8575928Z Traceback (most recent call last):
+2026-12-19T16:55:37.8585920Z   File "/home/runner/work/pdfquay/pdfquay/scripts/smoke_pdf_merge_reorder.py", line 261, in <module>
+2026-12-19T16:55:37.8586605Z     main()
+2026-12-19T16:55:37.8587197Z   File "/home/runner/work/pdfquay/pdfquay/scripts/smoke_pdf_merge_reorder.py", line 214, in main
+2026-12-19T16:55:37.8587872Z     if not BROWSER_PATH.is_dir():
+2026-12-19T16:55:37.8588148Z            ^^^^^^^^^^^^^^^^^^^^^
+2026-12-19T16:55:37.8588633Z   File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/pathlib.py", line 1250, in is_dir
+2026-12-19T16:55:37.8926966Z     return S_ISDIR(self.stat().st_mode)
+2026-12-19T16:55:37.8927595Z                    ^^^^^^^^^^^
+2026-12-19T16:55:37.8928586Z   File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/pathlib.py", line 1013, in stat
+2026-12-19T16:55:37.8929679Z     return os.stat(self, follow_symlinks=follow_symlinks)
+2026-12-19T16:55:37.8930389Z            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-12-19T16:55:37.8931257Z PermissionError: [Errno 13] Permission denied: '/root/.cache/ms-playwright'
+2026-12-19T16:55:37.9413037Z ##[error]Process completed with exit code 1.
