@@ -92,7 +92,11 @@ h1 { margin: 0; font-size: clamp(30px, 4.5vw, 43px); line-height: 1.15; letter-s
 .extract-field .extract-range-error:empty { display: none; }
 .extract-order { display: flex; min-height: 100px; max-height: 325px; flex: 1; flex-direction: column; gap: 8px; overflow: hidden; margin: 0 0 16px 36px; padding: 10px 11px; border: 1px solid #e7edf4; border-radius: 8px; background: #f8fafc; }
 .extract-order > span { flex: 0 0 auto; color: #65758b; font-size: 10px; font-weight: 650; }
-.extract-order p { overflow: auto; margin: 0; color: #536b86; font-size: 10px; line-height: 1.7; overflow-wrap: anywhere; }
+.extract-order ol { min-height: 0; overflow: auto; margin: 0; padding: 0 0 0 22px; color: #536b86; font-size: 10px; line-height: 1.8; }
+.extract-order li { padding-left: 3px; overflow-wrap: anywhere; }
+.extract-order li::marker { color: #8b9db3; font-variant-numeric: tabular-nums; }
+.extract-order .extract-order-message { list-style: none; margin-left: -22px; color: #8795a7; }
+.extract-order .extract-order-error { color: #b42318; }
 .extract-settings .download { flex: 0 0 auto; }
 .split-settings { display: flex; min-height: 590px; flex-direction: column; padding: 24px 20px 20px; }
 .split-actions { margin: 17px 0 10px 36px; }

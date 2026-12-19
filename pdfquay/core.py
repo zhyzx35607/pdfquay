@@ -35,8 +35,13 @@ def parse_page_ranges(spec: str, page_count: int) -> list[int]:
         if not match:
             raise ValueError(f"无效的页码范围：{piece!r}。请使用 1、2-4 这样的格式。")
 
-        first = int(match.group(1))
-        last = int(match.group(2) or first)
+        try:
+            first = int(match.group(1))
+            last = int(match.group(2) or first)
+        except ValueError as error:
+            raise ValueError(
+                "页码数字过长或格式无效，请使用有效的页码或页码范围。"
+            ) from error
         if first < 1 or last < 1:
             raise ValueError("页码必须从 1 开始。")
         if first > last:
