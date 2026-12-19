@@ -1,0 +1,401 @@
+MISSION=CI全绿修复与深度重规划 (Round 2/3)
+TESTED_HEAD_SHA=497ce69f1c1fea598e57457d700c25a873f4c3e8
+UTC_START=2026-12-19T10:41:02Z
+PYTHON_EXECUTABLE=/data/factory-workspaces/auto-20280207-pdfquay-batch-split-ci-recovery/.tmp/round2/venv/bin/python
+Python 3.11.18
+
+$ python -m pip install --no-cache-dir .
+Looking in indexes: https://mirrors.aliyun.com/pypi/simple/
+Processing ./.
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Getting requirements to build wheel: started
+  Getting requirements to build wheel: finished with status 'done'
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Requirement already satisfied: Flask>=3.0 in ./.tmp/round2/venv/lib/python3.11/site-packages (from pdfquay==0.1.0) (3.1.3)
+Requirement already satisfied: PyMuPDF<2,>=1.24 in ./.tmp/round2/venv/lib/python3.11/site-packages (from pdfquay==0.1.0) (1.28.2)
+Requirement already satisfied: pypdf>=4 in ./.tmp/round2/venv/lib/python3.11/site-packages (from pdfquay==0.1.0) (7.4.0)
+Requirement already satisfied: blinker>=1.9.0 in ./.tmp/round2/venv/lib/python3.11/site-packages (from Flask>=3.0->pdfquay==0.1.0) (1.9.0)
+Requirement already satisfied: click>=8.1.3 in ./.tmp/round2/venv/lib/python3.11/site-packages (from Flask>=3.0->pdfquay==0.1.0) (8.5.1)
+Requirement already satisfied: itsdangerous>=2.2.0 in ./.tmp/round2/venv/lib/python3.11/site-packages (from Flask>=3.0->pdfquay==0.1.0) (2.2.0)
+Requirement already satisfied: jinja2>=3.1.2 in ./.tmp/round2/venv/lib/python3.11/site-packages (from Flask>=3.0->pdfquay==0.1.0) (3.1.6)
+Requirement already satisfied: markupsafe>=2.1.1 in ./.tmp/round2/venv/lib/python3.11/site-packages (from Flask>=3.0->pdfquay==0.1.0) (3.0.4)
+Requirement already satisfied: werkzeug>=3.1.0 in ./.tmp/round2/venv/lib/python3.11/site-packages (from Flask>=3.0->pdfquay==0.1.0) (3.1.9)
+Building wheels for collected packages: pdfquay
+  Building wheel for pdfquay (pyproject.toml): started
+  Building wheel for pdfquay (pyproject.toml): finished with status 'done'
+  Created wheel for pdfquay: filename=pdfquay-0.1.0-py3-none-any.whl size=45126 sha256=85e2149eab17fcf44d93ccad3c7e5b764d18208d54e87be44f594586b90eb7a4
+  Stored in directory: /data/factory-tmp/auto-20280207-pdfquay-batch-split-ci-recovery/pip-ephem-wheel-cache-86oysqj8/wheels/bd/60/30/783a394ad0d672bcc9163bb105cdb10fb11f22f5fce15e25e8
+Successfully built pdfquay
+Installing collected packages: pdfquay
+  Attempting uninstall: pdfquay
+    Found existing installation: pdfquay 0.1.0
+    Uninstalling pdfquay-0.1.0:
+      Successfully uninstalled pdfquay-0.1.0
+Successfully installed pdfquay-0.1.0
+ENTRY_EXIT_CODE=0
+
+$ python -m pip install --no-cache-dir playwright
+Looking in indexes: https://mirrors.aliyun.com/pypi/simple/
+Requirement already satisfied: playwright in ./.tmp/round2/venv/lib/python3.11/site-packages (1.66.0)
+Requirement already satisfied: greenlet<4.0.0,>=3.1.1 in ./.tmp/round2/venv/lib/python3.11/site-packages (from playwright) (3.5.6)
+ENTRY_EXIT_CODE=0
+
+$ python -m playwright install --with-deps chromium
+Installing dependencies...
+Hit:1 http://security.ubuntu.com/ubuntu noble-security InRelease
+Hit:2 http://archive.ubuntu.com/ubuntu noble InRelease
+Hit:3 http://archive.ubuntu.com/ubuntu noble-updates InRelease
+Hit:4 https://deb.nodesource.com/node_22.x nodistro InRelease
+Hit:5 http://archive.ubuntu.com/ubuntu noble-backports InRelease
+Reading package lists...
+Reading package lists...
+Building dependency tree...
+Reading state information...
+libasound2t64 is already the newest version (1.2.11-1ubuntu0.6).
+libatk-bridge2.0-0t64 is already the newest version (2.52.0-1build1).
+libatk1.0-0t64 is already the newest version (2.52.0-1build1).
+libatspi2.0-0t64 is already the newest version (2.52.0-1build1).
+libcairo2 is already the newest version (1.18.0-3build1).
+libcups2t64 is already the newest version (2.4.7-1.2ubuntu7.17).
+libdbus-1-3 is already the newest version (1.14.10-4ubuntu4.2).
+libdrm2 is already the newest version (2.4.125-1ubuntu0.1~24.04.2).
+libgbm1 is already the newest version (25.2.8-0ubuntu0.24.04.5).
+libglib2.0-0t64 is already the newest version (2.80.0-6ubuntu3.10).
+libnspr4 is already the newest version (2:4.35-1.1build1).
+libnss3 is already the newest version (2:3.98-1ubuntu0.3).
+libpango-1.0-0 is already the newest version (1.52.1+ds-1ubuntu0.24.04.1).
+libx11-6 is already the newest version (2:1.8.7-1ubuntu0.1).
+libxcb1 is already the newest version (1.15-1ubuntu2).
+libxcomposite1 is already the newest version (1:0.4.5-1build3).
+libxdamage1 is already the newest version (1:1.1.6-1build1).
+libxext6 is already the newest version (2:1.3.4-1build2).
+libxfixes3 is already the newest version (1:6.0.0-2build1).
+libxkbcommon0 is already the newest version (1.6.0-1build1).
+libxrandr2 is already the newest version (2:1.5.2-2build1).
+xvfb is already the newest version (2:21.1.12-1ubuntu1.9).
+fonts-noto-color-emoji is already the newest version (2.047-0ubuntu0.24.04.1).
+fonts-unifont is already the newest version (1:15.1.01-1build1).
+libfontconfig1 is already the newest version (2.15.0-1.1ubuntu2).
+libfreetype6 is already the newest version (2.13.2+dfsg-1ubuntu0.2).
+xfonts-cyrillic is already the newest version (1:1.0.5+nmu1).
+xfonts-scalable is already the newest version (1:1.0.3-1.3).
+fonts-liberation is already the newest version (1:2.1.5-3).
+fonts-ipafont-gothic is already the newest version (00303-21ubuntu1).
+fonts-wqy-zenhei is already the newest version (0.9.45-8).
+fonts-tlwg-loma-otf is already the newest version (1:0.7.3-1).
+fonts-freefont-ttf is already the newest version (20211204+svn4273-2).
+The following packages were automatically installed and are no longer required:
+  gyp handlebars libcares2 libjs-async libjs-events libjs-inherits
+  libjs-is-typedarray libjs-prettify libjs-regenerate libjs-source-map
+  libjs-sprintf-js libjs-typedarray-to-buffer libre2-10 libssl-dev libuv1-dev
+  node-abbrev node-ampproject-remapping node-ansi-escapes node-ansi-regex
+  node-ansi-styles node-aproba node-are-we-there-yet node-argparse node-arrify
+  node-async node-async-each node-auto-bind
+  node-babel-plugin-add-module-exports node-babel7-runtime node-balanced-match
+  node-base64-js node-binary-extensions node-brace-expansion node-busboy
+  node-camelcase node-caniuse-lite node-chownr node-chrome-trace-event
+  node-ci-info node-cjs-module-lexer node-cli-boxes node-cli-cursor node-clone
+  node-clone-deep node-collection-visit node-color-convert node-color-name
+  node-colors node-commander node-commondir node-concat-stream
+  node-console-control-strings node-convert-source-map node-core-js
+  node-core-js-pure node-core-util-is node-data-uri-to-buffer
+  node-decompress-response node-deep-is node-defaults node-define-property
+  node-delegates node-depd node-diff node-electron-to-chromium node-encoding
+  node-end-of-stream node-err-code node-error-ex node-es-module-lexer
+  node-escape-string-regexp node-eslint-utils node-eslint-visitor-keys
+  node-esquery node-estraverse node-esutils node-events node-fancy-log
+  node-fast-deep-equal node-fast-levenshtein node-fetch node-find-up
+  node-flatted node-for-in node-for-own node-foreground-child
+  node-fs-readdir-recursive node-fs-write-stream-atomic node-fs.realpath
+  node-function-bind node-functional-red-black-tree node-get-caller-file
+  node-get-stream node-get-value node-glob node-globals node-got
+  node-graceful-fs node-growl node-has-flag node-has-unicode node-has-value
+  node-has-values node-hosted-git-info node-iconv-lite node-ieee754 node-iferr
+  node-imurmurhash node-indent-string node-inflight node-inherits node-ini
+  node-interpret node-ip node-ip-regex node-is-arrayish node-is-binary-path
+  node-is-buffer node-is-descriptor node-is-extendable node-is-extglob
+  node-is-path-cwd node-is-plain-obj node-is-plain-object node-is-stream
+  node-is-typedarray node-is-windows node-isarray node-isexe node-isobject
+  node-js-tokens node-jsesc node-json-buffer node-json-parse-better-errors
+  node-json-schema node-json-schema-traverse node-json-stable-stringify
+  node-jsonify node-jsonparse node-kind-of node-levn node-loader-runner
+  node-locate-path node-lodash-packages node-log-driver node-lowercase-keys
+  node-lru-cache node-map-visit node-memfs node-merge-stream
+  node-mimic-response node-minimatch node-minimist node-minipass
+  node-mixin-deep node-mute-stream node-n3 node-negotiator node-neo-async
+  node-npm-run-path node-object-inspect node-object-visit node-once
+  node-optimist node-optionator node-osenv node-p-cancelable node-p-limit
+  node-p-locate node-p-map node-pascalcase node-path-dirname node-path-exists
+  node-path-is-absolute node-path-is-inside node-path-type node-pify
+  node-pkg-dir node-postcss-value-parser node-prelude-ls
+  node-process-nextick-args node-promise-inflight node-promise-retry
+  node-promzard node-prr node-pump node-punycode node-quick-lru
+  node-randombytes node-read node-readable-stream node-rechoir node-regenerate
+  node-regenerate-unicode-properties node-regenerator-runtime
+  node-regenerator-transform node-regexpp node-regjsgen node-repeat-string
+  node-require-directory node-require-from-string node-resolve
+  node-resolve-cwd node-resolve-from node-restore-cursor node-resumer
+  node-retry node-run-queue node-safe-buffer node-sellside-emitter
+  node-serialize-javascript node-set-blocking node-set-immediate-shim
+  node-shebang-command node-shebang-regex node-shell-quote node-signal-exit
+  node-slash node-slice-ansi node-source-list-map node-source-map
+  node-source-map-support node-spdx-correct node-spdx-exceptions
+  node-spdx-expression-parse node-spdx-license-ids node-sprintf-js node-ssri
+  node-stack-utils node-string-decoder node-strip-bom node-strip-json-comments
+  node-supports-color node-tapable node-terser node-text-table node-through
+  node-time-stamp node-to-fast-properties node-tslib node-type-check
+  node-typedarray node-typedarray-to-buffer node-undici
+  node-unicode-canonical-property-names-ecmascript
+  node-unicode-match-property-value-ecmascript
+  node-unicode-property-aliases-ecmascript node-unique-filename
+  node-unset-value node-uri-js node-util-deprecate node-uuid node-v8flags
+  node-validate-npm-package-license node-wcwidth.js node-webpack-sources
+  node-wordwrap node-wrappy node-write-file-atomic node-xtend node-y18n
+  node-yallist node-yaml
+Use 'apt autoremove' to remove them.
+0 upgraded, 0 newly installed, 0 to remove and 128 not upgraded.
+Removing unused browser at /root/.cache/ms-playwright/chromium-1194
+ENTRY_EXIT_CODE=0
+
+$ python -m compileall -q pdfquay
+ENTRY_EXIT_CODE=0
+
+$ python -m unittest discover -s tests -v
+test_generated_batches_preserve_content_geometry_and_rotation (test_batch_split.BatchSplitTest.test_generated_batches_preserve_content_geometry_and_rotation) ... ok
+test_ranges_handle_single_page_and_exact_batches (test_batch_split.BatchSplitTest.test_ranges_handle_single_page_and_exact_batches) ... ok
+test_ranges_include_final_partial_batch (test_batch_split.BatchSplitTest.test_ranges_include_final_partial_batch) ... ok
+test_ranges_reject_non_positive_or_non_integer_values (test_batch_split.BatchSplitTest.test_ranges_reject_non_positive_or_non_integer_values) ... ok
+test_download_rejects_invalid_page_counts_with_chinese_errors (test_batch_split.BatchSplitWebTest.test_download_rejects_invalid_page_counts_with_chinese_errors) ... ok
+test_download_returns_ordered_batches_with_page_ranges_and_metadata (test_batch_split.BatchSplitWebTest.test_download_returns_ordered_batches_with_page_ranges_and_metadata) ... ok
+test_extract_preserves_source_and_requested_page_order (test_core.CoreSmokeTest.test_extract_preserves_source_and_requested_page_order) ... ok
+test_page_ranges_preserve_requested_order (test_core.CoreSmokeTest.test_page_ranges_preserve_requested_order) ... ok
+test_page_ranges_reject_invalid_input (test_core.CoreSmokeTest.test_page_ranges_reject_invalid_input) ... ok
+test_rotate_bytes_rejects_invalid_angles_and_page_indexes (test_core.CoreSmokeTest.test_rotate_bytes_rejects_invalid_angles_and_page_indexes) ... ok
+test_rotate_bytes_rotates_only_selected_pages_and_preserves_all_pages (test_core.CoreSmokeTest.test_rotate_bytes_rotates_only_selected_pages_and_preserves_all_pages) ... ok
+test_interleaves_equal_and_one_short_back_inputs (test_duplex_reassembly.DuplexPageMappingTest.test_interleaves_equal_and_one_short_back_inputs) ... ok
+test_reassembles_interleaved_pages_preserving_content_size_and_rotation (test_duplex_reassembly.DuplexPageMappingTest.test_reassembles_interleaved_pages_preserving_content_size_and_rotation) ... ok
+test_rejects_illegal_source_page_count_difference (test_duplex_reassembly.DuplexPageMappingTest.test_rejects_illegal_source_page_count_difference) ... ok
+test_rejects_incomplete_duplicate_and_noncanonical_mappings (test_duplex_reassembly.DuplexPageMappingTest.test_rejects_incomplete_duplicate_and_noncanonical_mappings) ... ok
+test_rejects_invalid_page_counts (test_duplex_reassembly.DuplexPageMappingTest.test_rejects_invalid_page_counts) ... ok
+test_merges_multiple_pdfs_in_supplied_file_and_page_order (test_merge.MergePdfsTest.test_merges_multiple_pdfs_in_supplied_file_and_page_order) ... ok
+test_rejects_corrupt_or_encrypted_input_without_writing_or_mutating (test_merge.MergePdfsTest.test_rejects_corrupt_or_encrypted_input_without_writing_or_mutating) ... invalid pdf header: b'not a'
+EOF marker not found
+ok
+test_rejects_empty_input_and_input_output_alias_without_mutation (test_merge.MergePdfsTest.test_rejects_empty_input_and_input_output_alias_without_mutation) ... ok
+test_merge_bytes_preserves_file_and_page_order_without_mutating_sources (test_ordered_merge.OrderedMergeCoreTest.test_merge_bytes_preserves_file_and_page_order_without_mutating_sources) ... ok
+test_merge_bytes_rejects_fewer_than_two_files_and_invalid_documents (test_ordered_merge.OrderedMergeCoreTest.test_merge_bytes_rejects_fewer_than_two_files_and_invalid_documents) ... invalid pdf header: b'bad P'
+EOF marker not found
+EOF marker not found
+ok
+test_download_merges_files_in_order_as_attachment (test_ordered_merge.OrderedMergeWebTest.test_download_merges_files_in_order_as_attachment) ... ok
+test_info_reports_ordered_file_page_counts (test_ordered_merge.OrderedMergeWebTest.test_info_reports_ordered_file_page_counts) ... ok
+test_routes_reject_missing_single_invalid_and_encrypted_uploads (test_ordered_merge.OrderedMergeWebTest.test_routes_reject_missing_single_invalid_and_encrypted_uploads) ... invalid pdf header: b'not a'
+EOF marker not found
+invalid pdf header: b'not a'
+EOF marker not found
+ok
+test_upload_limit_counts_file_bytes_and_allows_multipart_overhead (test_ordered_merge.OrderedMergeWebTest.test_upload_limit_counts_file_bytes_and_allows_multipart_overhead) ... invalid pdf header: b'1234'
+EOF marker not found
+EOF marker not found
+ok
+test_read_and_write_two_level_outline_preserves_original_pages (test_outline_editor.OutlineEditorSmokeTest.test_read_and_write_two_level_outline_preserves_original_pages) ... /data/factory-workspaces/auto-20280207-pdfquay-batch-split-ci-recovery/pdfquay/outline_editor/__init__.py:75: DeprecationWarning: Passing positional arguments to PdfWriter.add_outline_item() is deprecated and will be removed in pypdf 8.0.0. Use keyword arguments instead.
+  item_ref = writer.add_outline_item(title, page - 1, parent=parent if level == 2 else None)
+ok
+test_download_preserves_submitted_outline_pages_and_rotation (test_outline_web.OutlineWebTest.test_download_preserves_submitted_outline_pages_and_rotation) ... ok
+test_download_rejects_invalid_outlines_with_chinese_errors (test_outline_web.OutlineWebTest.test_download_rejects_invalid_outlines_with_chinese_errors) ... ok
+test_outline_api_reads_existing_two_level_bookmarks (test_outline_web.OutlineWebTest.test_outline_api_reads_existing_two_level_bookmarks) ... ok
+test_cli_refuses_source_existing_output_and_missing_parent (test_page_extraction.PageExtractionCliTest.test_cli_refuses_source_existing_output_and_missing_parent) ... ok
+test_cli_rejects_bad_ranges_without_writing_output (test_page_extraction.PageExtractionCliTest.test_cli_rejects_bad_ranges_without_writing_output) ... ok
+test_cli_writes_one_pdf_in_requested_order (test_page_extraction.PageExtractionCliTest.test_cli_writes_one_pdf_in_requested_order) ... ok
+test_bytes_reject_invalid_and_encrypted_pdfs (test_page_extraction.PageExtractionCoreTest.test_bytes_reject_invalid_and_encrypted_pdfs) ... invalid pdf header: b'not a'
+EOF marker not found
+ok
+test_bytes_reject_invalid_indexes (test_page_extraction.PageExtractionCoreTest.test_bytes_reject_invalid_indexes) ... ok
+test_file_extraction_preserves_order_duplicates_and_geometry (test_page_extraction.PageExtractionCoreTest.test_file_extraction_preserves_order_duplicates_and_geometry) ... ok
+test_file_extraction_refuses_to_overwrite_source (test_page_extraction.PageExtractionCoreTest.test_file_extraction_refuses_to_overwrite_source) ... ok
+test_file_extraction_rejects_invalid_indexes_without_writing (test_page_extraction.PageExtractionCoreTest.test_file_extraction_rejects_invalid_indexes_without_writing) ... ok
+test_ranges_and_bytes_preserve_order_duplicates_and_geometry (test_page_extraction.PageExtractionCoreTest.test_ranges_and_bytes_preserve_order_duplicates_and_geometry) ... ok
+test_ranges_reject_empty_malformed_and_out_of_range_values (test_page_extraction.PageExtractionCoreTest.test_ranges_reject_empty_malformed_and_out_of_range_values) ... ok
+test_ranges_support_intervals_single_pages_and_written_order (test_page_extraction.PageExtractionCoreTest.test_ranges_support_intervals_single_pages_and_written_order) ... ok
+test_single_page_extraction_preserves_crop_geometry (test_page_extraction.PageExtractionCoreTest.test_single_page_extraction_preserves_crop_geometry) ... ok
+test_split_bytes_rejects_empty_groups_and_out_of_range_indexes (test_page_extraction.PageExtractionCoreTest.test_split_bytes_rejects_empty_groups_and_out_of_range_indexes) ... ok
+test_split_bytes_writes_each_page_group_as_separate_pdf (test_page_extraction.PageExtractionCoreTest.test_split_bytes_writes_each_page_group_as_separate_pdf) ... ok
+test_download_rejects_invalid_ranges_with_chinese_json (test_page_extraction.PageExtractionWebTest.test_download_rejects_invalid_ranges_with_chinese_json) ... ok
+test_download_routes_return_one_pdf_with_order_and_duplicates (test_page_extraction.PageExtractionWebTest.test_download_routes_return_one_pdf_with_order_and_duplicates) ... ok
+test_info_normalizes_ranges_without_sorting_or_removing_duplicates (test_page_extraction.PageExtractionWebTest.test_info_normalizes_ranges_without_sorting_or_removing_duplicates) ... ok
+test_preview_rejects_out_of_range_output_positions (test_page_extraction.PageExtractionWebTest.test_preview_rejects_out_of_range_output_positions) ... ok
+test_preview_uses_output_position_to_select_original_page (test_page_extraction.PageExtractionWebTest.test_preview_uses_output_position_to_select_original_page) ... ok
+test_routes_reject_missing_invalid_and_encrypted_uploads (test_page_extraction.PageExtractionWebTest.test_routes_reject_missing_invalid_and_encrypted_uploads) ... invalid pdf header: b'not a'
+EOF marker not found
+invalid pdf header: b'not a'
+EOF marker not found
+invalid pdf header: b'not a'
+EOF marker not found
+invalid pdf header: b'not a'
+EOF marker not found
+invalid pdf header: b'not a'
+EOF marker not found
+ok
+test_split_download_rejects_missing_and_invalid_ranges_with_chinese_json (test_page_extraction.PageExtractionWebTest.test_split_download_rejects_missing_and_invalid_ranges_with_chinese_json) ... ok
+test_split_download_returns_zip_with_one_pdf_per_repeated_range (test_page_extraction.PageExtractionWebTest.test_split_download_returns_zip_with_one_pdf_per_repeated_range) ... ok
+test_cli_outputs_new_file_and_rejects_overwriting_source (test_page_numbers.PageNumbersSmokeTest.test_cli_outputs_new_file_and_rejects_overwriting_source) ... ok
+test_numbering_preserves_mixed_page_geometry_and_content (test_page_numbers.PageNumbersSmokeTest.test_numbering_preserves_mixed_page_geometry_and_content) ... ok
+test_three_footer_positions_render_in_their_visual_regions (test_page_numbers.PageNumbersSmokeTest.test_three_footer_positions_render_in_their_visual_regions) ... ok
+test_web_preview_and_download_process_uploaded_pdf (test_page_numbers.PageNumbersSmokeTest.test_web_preview_and_download_process_uploaded_pdf) ... ok
+test_cli_orders_pages_rotates_and_preserves_source (test_page_organizer_cli.PageOrganizerCliSmokeTest.test_cli_orders_pages_rotates_and_preserves_source) ... ok
+test_download_accepts_each_supported_angle (test_page_rotation.PageRotationWebTest.test_download_accepts_each_supported_angle) ... ok
+test_download_rejects_invalid_pdfs (test_page_rotation.PageRotationWebTest.test_download_rejects_invalid_pdfs) ... invalid pdf header: b'not a'
+EOF marker not found
+ok
+test_download_rejects_missing_and_invalid_ranges (test_page_rotation.PageRotationWebTest.test_download_rejects_missing_and_invalid_ranges) ... ok
+test_download_rejects_unsupported_angles (test_page_rotation.PageRotationWebTest.test_download_rejects_unsupported_angles) ... ok
+test_download_reports_oversized_uploads (test_page_rotation.PageRotationWebTest.test_download_reports_oversized_uploads) ... ok
+test_download_rotates_only_selected_one_based_pages (test_page_rotation.PageRotationWebTest.test_download_rotates_only_selected_one_based_pages) ... ok
+
+----------------------------------------------------------------------
+Ran 62 tests in 36.025s
+
+OK
+ENTRY_EXIT_CODE=0
+
+$ python tests/e2e_smoke.py
+pypdf reopened saved CLI and HTTP downloads: 5 numbered pages in BODY-PAGE-1..5 order; organizer download order verified
+PDFQuay CLI and local web smoke tests passed
+ENTRY_EXIT_CODE=0
+
+$ python scripts/smoke_page_extract.py
+PDFQuay page-extract HTTP smoke test passed
+ENTRY_EXIT_CODE=0
+
+$ python scripts/smoke_pdf_page_extract.py
+PDFQuay page-extract browser smoke test passed
+pypdf verified page order [4, 2, 3, 2] and preserved source rotations
+Source SHA-256 unchanged: 77c8086ec9e719f7d4ba077c3c7daff760f6bb46b0ec3f03e2085abf9f72b656
+Browser console.error, pageerror, HTTP 5xx: 0
+ENTRY_EXIT_CODE=0
+
+$ python scripts/smoke_pdf_page_rotation.py
+PDFQuay page-rotation browser smoke test passed
+UI and API range errors matched their Chinese messages
+pypdf verified five pages in order and additive selected-page rotations
+Downloaded PDF saved to /data/factory-workspaces/auto-20280207-pdfquay-batch-split-ci-recovery/acceptance/evidence/round2/batch-split-browser/downloaded-rotated.pdf
+Screenshot saved to /data/factory-workspaces/auto-20280207-pdfquay-batch-split-ci-recovery/acceptance/evidence/round2/batch-split-browser/page-rotation-after-download.png
+Source SHA-256 unchanged: cc26d1cb018d633b05460647d62929bef9214a53cc66d448d7f2dbe63abf7fa2
+Browser console.error, pageerror, HTTP 5xx: 0
+ENTRY_EXIT_CODE=0
+
+$ python scripts/smoke_pdf_split_pages.py
+PDFQuay 按页码拆分 HTTP 冒烟检查通过
+ENTRY_EXIT_CODE=0
+
+$ python scripts/smoke_pdf_batch_split.py
+Traceback (most recent call last):
+  File "/data/factory-workspaces/auto-20280207-pdfquay-batch-split-ci-recovery/scripts/smoke_pdf_batch_split.py", line 585, in <module>
+    main()
+  File "/data/factory-workspaces/auto-20280207-pdfquay-batch-split-ci-recovery/scripts/smoke_pdf_batch_split.py", line 535, in main
+    seven_zip, one_batch_zip, one_zip, browser_errors = run_browser_flow(
+                                                        ^^^^^^^^^^^^^^^^^
+  File "/data/factory-workspaces/auto-20280207-pdfquay-batch-split-ci-recovery/scripts/smoke_pdf_batch_split.py", line 411, in run_browser_flow
+    browser = playwright.chromium.launch(**launch_options)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/data/factory-workspaces/auto-20280207-pdfquay-batch-split-ci-recovery/.tmp/round2/venv/lib/python3.11/site-packages/playwright/sync_api/_generated.py", line 4193, in launch
+    self._sync(
+  File "/data/factory-workspaces/auto-20280207-pdfquay-batch-split-ci-recovery/.tmp/round2/venv/lib/python3.11/site-packages/playwright/_impl/_sync_base.py", line 125, in _sync
+    return task.result()
+           ^^^^^^^^^^^^^
+  File "/data/factory-workspaces/auto-20280207-pdfquay-batch-split-ci-recovery/.tmp/round2/venv/lib/python3.11/site-packages/playwright/_impl/channel_owner.py", line 394, in finish
+    raise e from None
+  File "/data/factory-workspaces/auto-20280207-pdfquay-batch-split-ci-recovery/.tmp/round2/venv/lib/python3.11/site-packages/playwright/_impl/channel_owner.py", line 353, in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/data/factory-workspaces/auto-20280207-pdfquay-batch-split-ci-recovery/.tmp/round2/venv/lib/python3.11/site-packages/playwright/_impl/utils/zones.py", line 58, in run_async
+    return await func()
+           ^^^^^^^^^^^^
+  File "/data/factory-workspaces/auto-20280207-pdfquay-batch-split-ci-recovery/.tmp/round2/venv/lib/python3.11/site-packages/playwright/_impl/browser_type.py", line 166, in launch
+    await self._channel.launch(
+  File "/data/factory-workspaces/auto-20280207-pdfquay-batch-split-ci-recovery/.tmp/round2/venv/lib/python3.11/site-packages/playwright/_impl/channel_owner.py", line 410, in _mapped
+    return mapper(await awaitable)
+                  ^^^^^^^^^^^^^^^
+playwright._impl._errors.TargetClosedError: BrowserType.launch: Target page, context or browser has been closed
+Browser logs:
+
+<launching> /root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome --disable-field-trial-config --disable-background-networking --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-back-forward-cache --disable-breakpad --disable-component-extensions-with-background-pages --disable-component-update --no-default-browser-check --disable-default-apps --disable-dev-shm-usage --disable-edgeupdater --disable-extensions --disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,DestroyProfileOnBrowserClose,HttpsUpgrades,HttpsFirstBalancedModeAutoEnable,LensOverlay,MediaRouter,PaintHolding,SuppressFullscreenFromUnfocusedView,ThirdPartyStoragePartitioning,AvoidCorsURLLoaderRestartOnRedirect,TcpPortRandomizationWin,OptimizationHints,NetworkTimeServiceQuerying,AimEnabled,PreconnectToSearch,msForceBrowserSignIn,msEdgeUpdateLaunchServicesPreferredVersion --enable-features=CDPScreenshotNewSurface,SkipListAccountsWithoutGaiaCookies --allow-pre-commit-input --disable-hang-monitor --disable-ipc-flooding-protection --disable-popup-blocking --disable-prompt-on-repost --disable-renderer-backgrounding --disable-updater-scheduler --force-color-profile=srgb --metrics-recording-only --optimization-guide-performance-class=8 --no-first-run --password-store=basic --use-mock-keychain --no-service-autorun --disable-search-engine-choice-screen --unsafely-disable-devtools-self-xss-warnings --enable-unsafe-swiftshader --edge-skip-compat-layer-relaunch --disable-stack-profiler --disable-infobars --disable-sync --do-not-de-elevate --headless --hide-scrollbars --mute-audio --blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4 --no-sandbox --user-data-dir=/data/factory-tmp/auto-20280207-pdfquay-batch-split-ci-recovery/playwright_chromiumdev_profile-5zsCvp --remote-debugging-pipe --no-startup-window
+<launched> pid=4003993
+[pid=4003993][err] [4003993:4003993:1219/104408.469187:FATAL:chrome/browser/process_singleton_posix.cc:315] Socket path too long: /data/factory-tmp/auto-20280207-pdfquay-batch-split-ci-recovery/org.chromium.Chromium.XpVJzp/SingletonSocket.
+[pid=4003993][err] [1219/104408.496369:ERROR:third_party/crashpad/crashpad/util/file/file_io_posix.cc:146] open /sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq: No such file or directory (2)
+[pid=4003993][err] [1219/104408.496473:ERROR:third_party/crashpad/crashpad/util/file/file_io_posix.cc:146] open /sys/devices/system/cpu/cpu0/cpufreq/scaling_max_freq: No such file or directory (2)
+[pid=4003993][err] Received signal 6
+[pid=4003993][err] #0 0x610eafb13b83 (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x670ab82)
+[pid=4003993][err] #1 0x610eb5b3cef4 (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0xc733ef3)
+[pid=4003993][err] #2 0x753f5ca45330 (/usr/lib/x86_64-linux-gnu/libc.so.6+0x4532f)
+[pid=4003993][err] #3 0x753f5ca4527e (/usr/lib/x86_64-linux-gnu/libc.so.6+0x4527d)
+[pid=4003993][err] #4 0x753f5ca288ff (/usr/lib/x86_64-linux-gnu/libc.so.6+0x288fe)
+[pid=4003993][err] #5 0x610eb5b337e5 (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0xc72a7e4)
+[pid=4003993][err] #6 0x610eb5af35cd (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0xc6ea5cc)
+[pid=4003993][err] #7 0x610eb5af351d (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0xc6ea51c)
+[pid=4003993][err] #8 0x610eaea41a14 (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x5638a13)
+[pid=4003993][err] #9 0x610eb0346529 (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x6f3d528)
+[pid=4003993][err] #10 0x610eaf8d09e6 (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x64c79e5)
+[pid=4003993][err] #11 0x610eaf8d0fbf (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x64c7fbe)
+[pid=4003993][err] #12 0x610eaf8d0f74 (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x64c7f73)
+[pid=4003993][err] #13 0x610eb05d172d (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x71c872c)
+[pid=4003993][err] #14 0x610eb05d07c3 (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x71c77c2)
+[pid=4003993][err] #15 0x610eafc5d478 (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x6854477)
+[pid=4003993][err] #16 0x610eaf5b381b (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x61aa81a)
+[pid=4003993][err] #17 0x610eaf5b3f44 (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x61aaf43)
+[pid=4003993][err] #18 0x753f5ca2a1ca (/usr/lib/x86_64-linux-gnu/libc.so.6+0x2a1c9)
+[pid=4003993][err] #19 0x753f5ca2a28b (/usr/lib/x86_64-linux-gnu/libc.so.6+0x2a28a)
+[pid=4003993][err] #20 0x610eb0d2854a (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x791f549)
+[pid=4003993][err]   r8: 00001ddc0000867c  r9: 0000000000000001 r10: 0000000000000008 r11: 0000000000000246
+[pid=4003993][err]  r12: 0000000000000006 r13: 0000610c00000000 r14: 0000000000000016 r15: 00007ffd46a79ab0
+[pid=4003993][err]   di: 00000000003d1899  si: 00000000003d1899  bp: 00007ffd46a79430  bx: 00000000003d1899
+[pid=4003993][err]   dx: 0000000000000006  ax: 0000000000000000  cx: 0000753f5ca9e8fc  sp: 00007ffd46a793f0
+[pid=4003993][err]   ip: 0000753f5ca9e8fc efl: 0000000000000246 cgf: 002b000000000033 erf: 0000000000000000
+[pid=4003993][err]  trp: 0000000000000000 msk: 0000000000000000 cr2: 0000000000000000
+[pid=4003993][err] [end of stack trace]
+Call log:
+  - <launching> /root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome --disable-field-trial-config --disable-background-networking --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-back-forward-cache --disable-breakpad --disable-component-extensions-with-background-pages --disable-component-update --no-default-browser-check --disable-default-apps --disable-dev-shm-usage --disable-edgeupdater --disable-extensions --disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,DestroyProfileOnBrowserClose,HttpsUpgrades,HttpsFirstBalancedModeAutoEnable,LensOverlay,MediaRouter,PaintHolding,SuppressFullscreenFromUnfocusedView,ThirdPartyStoragePartitioning,AvoidCorsURLLoaderRestartOnRedirect,TcpPortRandomizationWin,OptimizationHints,NetworkTimeServiceQuerying,AimEnabled,PreconnectToSearch,msForceBrowserSignIn,msEdgeUpdateLaunchServicesPreferredVersion --enable-features=CDPScreenshotNewSurface,SkipListAccountsWithoutGaiaCookies --allow-pre-commit-input --disable-hang-monitor --disable-ipc-flooding-protection --disable-popup-blocking --disable-prompt-on-repost --disable-renderer-backgrounding --disable-updater-scheduler --force-color-profile=srgb --metrics-recording-only --optimization-guide-performance-class=8 --no-first-run --password-store=basic --use-mock-keychain --no-service-autorun --disable-search-engine-choice-screen --unsafely-disable-devtools-self-xss-warnings --enable-unsafe-swiftshader --edge-skip-compat-layer-relaunch --disable-stack-profiler --disable-infobars --disable-sync --do-not-de-elevate --headless --hide-scrollbars --mute-audio --blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4 --no-sandbox --user-data-dir=/data/factory-tmp/auto-20280207-pdfquay-batch-split-ci-recovery/playwright_chromiumdev_profile-5zsCvp --remote-debugging-pipe --no-startup-window
+  - <launched> pid=4003993
+  - [pid=4003993][err] [4003993:4003993:1219/104408.469187:FATAL:chrome/browser/process_singleton_posix.cc:315] Socket path too long: /data/factory-tmp/auto-20280207-pdfquay-batch-split-ci-recovery/org.chromium.Chromium.XpVJzp/SingletonSocket.
+  - [pid=4003993][err] [1219/104408.496369:ERROR:third_party/crashpad/crashpad/util/file/file_io_posix.cc:146] open /sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq: No such file or directory (2)
+  - [pid=4003993][err] [1219/104408.496473:ERROR:third_party/crashpad/crashpad/util/file/file_io_posix.cc:146] open /sys/devices/system/cpu/cpu0/cpufreq/scaling_max_freq: No such file or directory (2)
+  - [pid=4003993][err] Received signal 6
+  - [pid=4003993][err] #0 0x610eafb13b83 (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x670ab82)
+  - [pid=4003993][err] #1 0x610eb5b3cef4 (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0xc733ef3)
+  - [pid=4003993][err] #2 0x753f5ca45330 (/usr/lib/x86_64-linux-gnu/libc.so.6+0x4532f)
+  - [pid=4003993][err] #3 0x753f5ca4527e (/usr/lib/x86_64-linux-gnu/libc.so.6+0x4527d)
+  - [pid=4003993][err] #4 0x753f5ca288ff (/usr/lib/x86_64-linux-gnu/libc.so.6+0x288fe)
+  - [pid=4003993][err] #5 0x610eb5b337e5 (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0xc72a7e4)
+  - [pid=4003993][err] #6 0x610eb5af35cd (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0xc6ea5cc)
+  - [pid=4003993][err] #7 0x610eb5af351d (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0xc6ea51c)
+  - [pid=4003993][err] #8 0x610eaea41a14 (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x5638a13)
+  - [pid=4003993][err] #9 0x610eb0346529 (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x6f3d528)
+  - [pid=4003993][err] #10 0x610eaf8d09e6 (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x64c79e5)
+  - [pid=4003993][err] #11 0x610eaf8d0fbf (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x64c7fbe)
+  - [pid=4003993][err] #12 0x610eaf8d0f74 (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x64c7f73)
+  - [pid=4003993][err] #13 0x610eb05d172d (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x71c872c)
+  - [pid=4003993][err] #14 0x610eb05d07c3 (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x71c77c2)
+  - [pid=4003993][err] #15 0x610eafc5d478 (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x6854477)
+  - [pid=4003993][err] #16 0x610eaf5b381b (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x61aa81a)
+  - [pid=4003993][err] #17 0x610eaf5b3f44 (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x61aaf43)
+  - [pid=4003993][err] #18 0x753f5ca2a1ca (/usr/lib/x86_64-linux-gnu/libc.so.6+0x2a1c9)
+  - [pid=4003993][err] #19 0x753f5ca2a28b (/usr/lib/x86_64-linux-gnu/libc.so.6+0x2a28a)
+  - [pid=4003993][err] #20 0x610eb0d2854a (/root/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome+0x791f549)
+  - [pid=4003993][err]   r8: 00001ddc0000867c  r9: 0000000000000001 r10: 0000000000000008 r11: 0000000000000246
+  - [pid=4003993][err]  r12: 0000000000000006 r13: 0000610c00000000 r14: 0000000000000016 r15: 00007ffd46a79ab0
+  - [pid=4003993][err]   di: 00000000003d1899  si: 00000000003d1899  bp: 00007ffd46a79430  bx: 00000000003d1899
+  - [pid=4003993][err]   dx: 0000000000000006  ax: 0000000000000000  cx: 0000753f5ca9e8fc  sp: 00007ffd46a793f0
+  - [pid=4003993][err]   ip: 0000753f5ca9e8fc efl: 0000000000000246 cgf: 002b000000000033 erf: 0000000000000000
+  - [pid=4003993][err]  trp: 0000000000000000 msk: 0000000000000000 cr2: 0000000000000000
+  - [pid=4003993][err] [end of stack trace]
+  - [pid=4003993] <gracefully close start>
+  - [pid=4003993] <kill>
+  - [pid=4003993] <will force kill>
+  - [pid=4003993] <process did exit: exitCode=null, signal=SIGABRT>
+  - [pid=4003993] starting temporary directories cleanup
+  - [pid=4003993] finished temporary directories cleanup
+  - [pid=4003993] <gracefully close end>
+
+ENTRY_EXIT_CODE=1

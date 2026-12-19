@@ -1,0 +1,10 @@
+PDFQuay fixed-count batch-split browser smoke test passed
+Browser verified 7 pages at 3/page and 8/page, invalid values, and 1 page at 10/page
+ZIP verified 3/3/1 and 7/1 member counts, page content, rotations, media boxes, and crop boxes
+Downloaded seven-page ZIP saved to /data/factory-workspaces/auto-20280207-pdfquay-batch-split-ci-recovery/acceptance/evidence/round3/final-batch-split/batch-seven-pages.zip
+Downloaded oversized-batch ZIP saved to /data/factory-workspaces/auto-20280207-pdfquay-batch-split-ci-recovery/acceptance/evidence/round3/final-batch-split/batch-seven-pages-one-file.zip
+Downloaded one-page ZIP saved to /data/factory-workspaces/auto-20280207-pdfquay-batch-split-ci-recovery/acceptance/evidence/round3/final-batch-split/batch-one-page.zip
+Screenshots and diagnostics saved under /data/factory-workspaces/auto-20280207-pdfquay-batch-split-ci-recovery/acceptance/evidence/round3/final-batch-split
+Service log saved to /data/factory-workspaces/auto-20280207-pdfquay-batch-split-ci-recovery/acceptance/evidence/round3/final-batch-split/service.log (22 lines)
+Source SHA-256 unchanged: 5f6beb8026be9e63e5f7a8bd0bcbb6b39b1398eea4e800f54dc5601ae6bcca9c; one-page source: f4b781926518f5e70dce95944407c9b7fa1ef1d8c670a5293efe68ccd9ae7a75
+Browser console.error, pageerror, HTTP 5xx: 0

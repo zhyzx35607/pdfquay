@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 import hashlib
 import io
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -14,7 +16,7 @@ import time
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 import pymupdf
 from playwright.sync_api import Locator, Page, sync_playwright
@@ -218,6 +220,21 @@ def browser_launch_options(playwright: Any) -> dict[str, object]:
     return {"headless": True, "executable_path": str(unique[-1])}
 
 
+@contextmanager
+def short_playwright_tmpdir() -> Iterator[None]:
+    """Keep Chromium's Unix-domain socket paths below the platform limit."""
+    previous_tmpdir = os.environ.get("TMPDIR")
+    with tempfile.TemporaryDirectory(prefix="pq-", dir="/tmp") as directory:
+        try:
+            os.environ["TMPDIR"] = directory
+            yield
+        finally:
+            if previous_tmpdir is None:
+                os.environ.pop("TMPDIR", None)
+            else:
+                os.environ["TMPDIR"] = previous_tmpdir
+
+
 def evidence_directory() -> Path:
     configured = os.environ.get("PDFQUAY_SMOKE_EVIDENCE_DIR")
     directory = (
@@ -351,6 +368,7 @@ def inspect_archive(
     source_name: str,
     expected_groups: list[list[int]],
     source_details: PdfDetails,
+    extracted_directory: Path | None = None,
 ) -> None:
     base_name = Path(source_name).stem
     expected_names = [
@@ -359,8 +377,17 @@ def inspect_archive(
     ]
     with zipfile.ZipFile(archive_path) as archive:
         assert archive.namelist() == expected_names, archive.namelist()
+        assert all(Path(member_name).name == member_name for member_name in expected_names)
         for member_name, expected_pages in zip(expected_names, expected_groups, strict=True):
             assert_pdf_group(archive.read(member_name), expected_pages, source_details)
+        if extracted_directory is not None:
+            shutil.rmtree(extracted_directory, ignore_errors=True)
+            extracted_directory.mkdir(parents=True)
+            archive.extractall(extracted_directory, members=expected_names)
+            for member_name, expected_pages in zip(expected_names, expected_groups, strict=True):
+                extracted_pdf = extracted_directory / member_name
+                assert extracted_pdf.is_file(), extracted_pdf
+                assert_pdf_group(extracted_pdf.read_bytes(), expected_pages, source_details)
 
 
 def run_browser_flow(
@@ -378,13 +405,16 @@ def run_browser_flow(
     seven_page_one_batch_zip.unlink(missing_ok=True)
     one_page_zip.unlink(missing_ok=True)
     try:
-        with sync_playwright() as playwright:
-            browser = playwright.chromium.launch(**browser_launch_options(playwright))
+        with short_playwright_tmpdir(), sync_playwright() as playwright:
+            launch_options = browser_launch_options(playwright)
+            browser = playwright.chromium.launch(**launch_options)
             context = browser.new_context(accept_downloads=True)
             page = context.new_page()
             page.on(
                 "console",
-                lambda message: browser_errors.append(f"console.{message.type}: {message.text}")
+                lambda message: browser_errors.append(
+                    f"console.{message.type}: {message.text}"
+                )
                 if message.type == "error"
                 else None,
             )
@@ -412,7 +442,9 @@ def run_browser_flow(
 
                 page.wait_for_timeout(100)
                 assert_displayed_ranges(container, [(1, 3), (4, 6), (7, 7)])
-                page.screenshot(path=str(evidence / "batch-seven-pages-valid.png"), full_page=True)
+                page.screenshot(
+                    path=str(evidence / "batch-seven-pages-valid.png"), full_page=True
+                )
 
                 input_locator.fill(str(PAGE_COUNT + 1))
                 input_locator.press("Tab")
@@ -449,7 +481,9 @@ def run_browser_flow(
                 button = download_button(panel)
                 page.wait_for_timeout(100)
                 assert_displayed_ranges(container, [(1, 1)])
-                page.screenshot(path=str(evidence / "batch-one-page-valid.png"), full_page=True)
+                page.screenshot(
+                    path=str(evidence / "batch-one-page-valid.png"), full_page=True
+                )
                 save_browser_download(page, button, one_page_zip)
             finally:
                 context.close()
@@ -477,8 +511,10 @@ def main() -> None:
         root = Path(temporary)
         server_temporary = root / "server-temp"
         server_temporary.mkdir()
-        source = root / "smoke-batch-source.pdf"
-        one_page_source = root / "smoke-batch-one-page.pdf"
+        source = evidence / "smoke-batch-source.pdf"
+        one_page_source = evidence / "smoke-batch-one-page.pdf"
+        source.unlink(missing_ok=True)
+        one_page_source.unlink(missing_ok=True)
         create_pdf(source)
         create_pdf(one_page_source, page_count=1)
         source_bytes = source.read_bytes()
@@ -503,6 +539,7 @@ def main() -> None:
                 source.name,
                 [[1, 2, 3], [4, 5, 6], [7]],
                 source_details,
+                evidence / "extracted-seven-page-zip",
             )
             inspect_archive(
                 one_batch_zip,
@@ -521,9 +558,26 @@ def main() -> None:
         assert hashlib.sha256(one_page_source.read_bytes()).hexdigest() == one_page_hash
         assert not any(server_temporary.iterdir()), list(server_temporary.iterdir())
 
+    extracted_directory = evidence / "extracted-seven-page-zip"
+    extracted_names = [
+        f"{source.stem}_01_1-3.pdf",
+        f"{source.stem}_02_4-6.pdf",
+        f"{source.stem}_03_7-7.pdf",
+    ]
+    extracted_verification = []
+    for member_name in extracted_names:
+        details = inspect_pdf((extracted_directory / member_name).read_bytes())
+        extracted_verification.append(
+            f"{member_name}: {len(details.markers)} pages; markers={details.markers}"
+        )
+
     (evidence / "verification.txt").write_text(
-        "Seven-page source batches: 3/3/1\n"
-        "Seven-page source with oversized batch: 7\n"
+        "Web UI upload and batch ZIP download: passed\n"
+        "Seven-page source split at 3 pages per file: 3/3/1\n"
+        "Downloaded ZIP extracted to: extracted-seven-page-zip/\n"
+        "Extracted PDF content checks:\n"
+        + "\n".join(extracted_verification)
+        + "\nSeven-page source with oversized batch: 7\n"
         "One-page source with oversized batch: 1\n"
         "Rejected values: 0, -1, 1.5\n"
         f"Seven-page source SHA-256 unchanged: {source_hash}\n"
@@ -535,6 +589,7 @@ def main() -> None:
     print("PDFQuay fixed-count batch-split browser smoke test passed")
     print("Browser verified 7 pages at 3/page and 8/page, invalid values, and 1 page at 10/page")
     print("ZIP verified 3/3/1 and 7/1 member counts, page content, rotations, media boxes, and crop boxes")
+    print(f"Seven-page ZIP extracted and independently verified at {extracted_directory}")
     print(f"Downloaded seven-page ZIP saved to {seven_zip}")
     print(f"Downloaded oversized-batch ZIP saved to {one_batch_zip}")
     print(f"Downloaded one-page ZIP saved to {one_zip}")

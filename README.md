@@ -281,7 +281,7 @@ pdfquay serve --host 127.0.0.1 --port 8000
 
 ### 冒烟检查
 
-先按上方步骤安装项目依赖，再在已激活的虚拟环境中安装 Playwright Python 包；运行环境还须已有兼容的 Chromium。脚本会自动启动临时本机服务并使用本地生成的 PDF 样例，无需先手动启动服务；脚本不会下载或安装浏览器。从仓库根目录运行：
+先按上方步骤安装项目依赖，再在已激活的虚拟环境中安装 Playwright Python 包；运行环境还须已有兼容的 Chromium。脚本会自动启动临时本机服务并通过真实浏览器上传本地生成的 PDF 样例，无需先手动启动服务；脚本不会下载或安装浏览器。从仓库根目录运行：
 
 ```bash
 python -m pip install playwright
@@ -369,6 +369,12 @@ pdfquay organize input.pdf -o organized.pdf \
 - 加密或需要密码的 PDF 暂不支持处理，请先解除密码保护。
 - 网页服务默认只监听 `127.0.0.1`。文件在服务进程所在的本机处理，不会发送到云端。
 - 预览和导出不会修改原始 PDF；处理结果另存为新文件。
+
+## 故障排查与恢复
+
+- 若系统禁止全局安装 Python 套件（PEP 668），请按“首次使用”创建并启用虚拟环境，再运行 `python -m pip install .`。
+- 若冒烟检查提示缺少 Playwright 或 Chromium，依次运行 `python -m pip install playwright` 和 `python -m playwright install chromium`，再从仓库根目录重跑 `python scripts/smoke_pdf_batch_split.py`。脚本会启动临时网页服务，但不会自行安装浏览器。
+- 上传文件须为可读取、未加密的 PDF，单次请求总量不得超过 50 MiB；“每卷页数”须为大于或等于 `1` 的整数。修复文件或输入后重试，原始 PDF 不会被覆盖。
 
 ## 运行检查
 

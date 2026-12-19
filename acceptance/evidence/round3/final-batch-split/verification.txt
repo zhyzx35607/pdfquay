@@ -1,0 +1,6 @@
+Seven-page source batches: 3/3/1
+Seven-page source with oversized batch: 7
+One-page source with oversized batch: 1
+Rejected values: 0, -1, 1.5
+Seven-page source SHA-256 unchanged: 5f6beb8026be9e63e5f7a8bd0bcbb6b39b1398eea4e800f54dc5601ae6bcca9c
+One-page source SHA-256 unchanged: f4b781926518f5e70dce95944407c9b7fa1ef1d8c670a5293efe68ccd9ae7a75
