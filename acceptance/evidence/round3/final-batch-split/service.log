@@ -1,0 +1,22 @@
+ * Serving Flask app 'pdfquay.web'
+ * Debug mode: off
+WARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.
+ * Running on http://127.0.0.1:35051
+Press CTRL+C to quit
+127.0.0.1 - - [19/Dec/2026 11:08:02] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:08:02] "GET /static/app.js HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:08:02] "GET /static/app.css HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:08:03] "POST /api/organize/info HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:08:03] "POST /api/extract/info HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:08:03] "POST /api/outline HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:08:03] "POST /api/extract/preview HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:08:05] "POST /api/extract/preview HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:08:06] "POST /api/batch-split/download HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:08:10] "POST /api/extract/preview HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:08:11] "POST /api/batch-split/download HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:08:11] "POST /api/organize/info HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:08:11] "POST /api/extract/info HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:08:12] "POST /api/outline HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:08:12] "POST /api/extract/preview HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:08:12] "POST /api/extract/preview HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 11:08:14] "POST /api/batch-split/download HTTP/1.1" 200 -
