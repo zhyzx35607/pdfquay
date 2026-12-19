@@ -1,17 +1,24 @@
-"""Web API tests for rotating selected PDF pages."""
+"""Web API and optional browser tests for rotating selected PDF pages."""
 
 from __future__ import annotations
 
 import hashlib
 import io
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 import pymupdf
+from werkzeug.serving import make_server
 
 from pdfquay.web import create_app
+
+try:
+    from playwright.sync_api import sync_playwright
+except ImportError:
+    sync_playwright = None
 
 
 class PageRotationWebTest(unittest.TestCase):
@@ -104,6 +111,54 @@ class PageRotationWebTest(unittest.TestCase):
         self.assertEqual(response.status_code, 413)
         self.assertEqual(response.mimetype, "application/json")
         self.assertRegex(response.json["error"], r"[\u4e00-\u9fff]")
+
+    @unittest.skipIf(sync_playwright is None, "Playwright is an optional test dependency")
+    def test_rotation_summary_shows_selected_page_count_and_angle(self):
+        with sync_playwright() as playwright:
+            try:
+                browser = playwright.chromium.launch(headless=True)
+            except Exception as error:
+                self.skipTest(f"No compatible Playwright Chromium is available: {error}")
+
+            server = make_server("127.0.0.1", 0, create_app(), threaded=True)
+            server_thread = threading.Thread(target=server.serve_forever, daemon=True)
+            server_thread.start()
+            context = None
+            try:
+                context = browser.new_context()
+                page = context.new_page()
+                page.goto(
+                    f"http://127.0.0.1:{server.server_port}",
+                    wait_until="domcontentloaded",
+                )
+                page.locator(".tool-tab[data-tool='rotate']").click()
+                page.locator("#file-input").set_input_files(str(self.source))
+                page.wait_for_function(
+                    "document.querySelector('#rotate-ranges').disabled === false"
+                )
+
+                ranges = page.locator("#rotate-ranges")
+                ranges.fill("5")
+                self.assertIn("页码须在 1 到 4 之间", page.locator("#rotate-range-error").text_content())
+                self.assertFalse(page.locator("#download-rotated").is_enabled())
+
+                ranges.fill("1,3-4")
+                self.assertEqual(page.locator("#rotate-range-error").text_content(), "")
+                summary = page.locator("#rotate-summary")
+                self.assertEqual(
+                    summary.text_content(), "将顺时针旋转 3 页，角度为 90°。"
+                )
+
+                page.locator('input[name="rotate-angle"][value="270"] + span').click()
+                self.assertEqual(
+                    summary.text_content(), "将顺时针旋转 3 页，角度为 270°。"
+                )
+            finally:
+                if context is not None:
+                    context.close()
+                server.shutdown()
+                server_thread.join()
+                browser.close()
 
 
 if __name__ == "__main__":
