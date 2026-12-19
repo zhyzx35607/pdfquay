@@ -737,6 +737,23 @@ async function renderOrganizerPreview() {
   }
 }
 
+function renderExtractionOrder(pages = [], message = "", isError = false) {
+  extractPageList.replaceChildren();
+  if (pages.length) {
+    pages.forEach((page, index) => {
+      const item = document.createElement("li");
+      item.textContent = `输出第 ${index + 1} 页，原 PDF 第 ${page} 页`;
+      extractPageList.append(item);
+    });
+    return;
+  }
+
+  const item = document.createElement("li");
+  item.className = isError ? "extract-order-message extract-order-error" : "extract-order-message";
+  item.textContent = message;
+  extractPageList.append(item);
+}
+
 async function loadExtractionInfo(sequence, fileSequence) {
   const file = sourceFile;
   const ranges = extractRanges.value.trim();
@@ -756,7 +773,7 @@ async function loadExtractionInfo(sequence, fileSequence) {
     extractedPages = result.pages;
     extractionValid = true;
     extractionError = "";
-    extractPageList.textContent = extractedPages.join(", ");
+    renderExtractionOrder(extractedPages);
     updateExtractionControls();
     updatePager();
     if (activeTool === "extract") renderPreview();
@@ -765,7 +782,7 @@ async function loadExtractionInfo(sequence, fileSequence) {
     extractedPages = [];
     extractionValid = false;
     extractionError = error.message;
-    extractPageList.textContent = error.message;
+    renderExtractionOrder([], error.message, true);
     updateExtractionControls();
     updatePager();
     if (activeTool === "extract") {
@@ -783,12 +800,12 @@ function scheduleExtractionInfo() {
   extractionValid = false;
   extractionError = "";
   const ranges = extractRanges.value.trim();
-  extractPageList.textContent = ranges ? "正在解析页码范围…" : "请输入页码范围。";
+  renderExtractionOrder([], ranges ? "正在解析页码范围…" : "请输入页码范围。");
   updateExtractionControls();
   updatePager();
   previewSequence += 1;
   if (activeTool === "extract") {
-    setEmpty(ranges ? "正在解析页码范围" : "请输入页码范围", ranges ? "请稍候" : "例如 1-3,5,5");
+    setEmpty(ranges ? "正在解析页码范围" : "请输入页码范围", ranges ? "请稍候" : "例如 5,1-3,5");
     pageLabel.textContent = "—";
   }
   if (!sourceFile || !totalPages || !ranges) return;
@@ -838,7 +855,7 @@ async function loadFile(file) {
   extractionValid = false;
   extractionError = "";
   extractRanges.value = "";
-  extractPageList.textContent = "读取文件后显示";
+  renderExtractionOrder([], "读取文件后显示");
   outline = [];
   organizerPages = [];
   removedOrganizerPages = [];
@@ -872,7 +889,7 @@ async function loadFile(file) {
     });
     organizerPages = Array.from({ length: totalPages }, (_, index) => ({ page: index + 1 }));
     extractRanges.value = `1-${totalPages}`;
-    extractPageList.textContent = "正在解析页码范围…";
+    renderExtractionOrder([], "正在解析页码范围…");
     pageCount.textContent = totalPages + " 页";
     pageLabel.textContent = "第 1 页，共 " + totalPages + " 页";
     download.disabled = false;
@@ -902,6 +919,7 @@ async function loadFile(file) {
     extractionValid = false;
     extractedPages = [];
     extractionError = error.message;
+    renderExtractionOrder([], error.message, true);
     updateExtractionControls();
     updateSplitControls();
     updateRotationControls();

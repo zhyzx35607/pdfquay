@@ -74,6 +74,20 @@ class ExtractionFixture(unittest.TestCase):
 
 
 class PageExtractionCoreTest(ExtractionFixture):
+    def test_ranges_support_intervals_single_pages_and_written_order(self):
+        self.assertEqual(parse_page_ranges("2-4,1,3", 5), [1, 2, 3, 0, 2])
+        self.assertEqual(parse_page_ranges("4", 5), [3])
+        # Repeated selections are intentional and preserve their output position.
+        self.assertEqual(parse_page_ranges("2,2", 5), [1, 1])
+
+    def test_ranges_reject_empty_malformed_and_out_of_range_values(self):
+        for spec in ("", "1,,2", "3-1", "6"):
+            with self.subTest(spec=spec), self.assertRaises(ValueError):
+                parse_page_ranges(spec, 5)
+
+        with self.assertRaisesRegex(ValueError, r"[\u4e00-\u9fff]"):
+            parse_page_ranges("9" * 5000, 5)
+
     def test_file_extraction_preserves_order_duplicates_and_geometry(self):
         output = self.directory / "extracted.pdf"
         pages = parse_page_ranges("5,2,2,1-2", 5)
@@ -81,6 +95,13 @@ class PageExtractionCoreTest(ExtractionFixture):
         extract_pages(self.source, output, pages)
 
         self.assert_extracted_pages(output.read_bytes(), [5, 2, 2, 1, 2])
+
+    def test_single_page_extraction_preserves_crop_geometry(self):
+        output = self.directory / "single-page.pdf"
+
+        extract_pages(self.source, output, [3])
+
+        self.assert_extracted_pages(output.read_bytes(), [4])
 
     def test_file_extraction_rejects_invalid_indexes_without_writing(self):
         output = self.directory / "extracted.pdf"
@@ -240,7 +261,7 @@ class PageExtractionWebTest(ExtractionFixture):
             ("/api/extract/download", "ranges"),
             ("/api/extract-pages", "pages"),
         ):
-            for pages in ("", "0", "6", "3-1", "1,,2", "1.5"):
+            for pages in ("", "0", "6", "3-1", "1,,2", "1.5", "9" * 5000):
                 with self.subTest(endpoint=endpoint, pages=pages):
                     response = self.post(endpoint, {field: pages})
                     self.assert_chinese_error(response)

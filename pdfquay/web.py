@@ -215,9 +215,11 @@ def create_app() -> Flask:
     @app.post("/api/extract/info")
     def api_extract_info():
         try:
-            data, _name = uploaded_pdf()
+            data, _name = uploaded_pdf(reject_oversize=True)
             page_count, pages = extraction_from_form(data)
             return jsonify(page_count=page_count, pages=[page + 1 for page in pages])
+        except RequestEntityTooLarge:
+            raise
         except ValueError as error:
             return jsonify(error=str(error)), 400
         except Exception:
@@ -226,7 +228,7 @@ def create_app() -> Flask:
     @app.post("/api/extract/preview")
     def api_extract_preview():
         try:
-            data, _name = uploaded_pdf()
+            data, _name = uploaded_pdf(reject_oversize=True)
             _page_count, pages = extraction_from_form(data)
             try:
                 output_page = int(request.form.get("page", "1"))
@@ -246,6 +248,8 @@ def create_app() -> Flask:
                 mimetype="image/png",
                 headers={"X-Page": str(output_page)},
             )
+        except RequestEntityTooLarge:
+            raise
         except ValueError as error:
             return jsonify(error=str(error)), 400
         except Exception:
@@ -255,7 +259,7 @@ def create_app() -> Flask:
     @app.post("/api/extract/download")
     def api_extract_download():
         try:
-            data, original_name = uploaded_pdf()
+            data, original_name = uploaded_pdf(reject_oversize=True)
             _page_count, pages = extraction_from_form(data)
             result = extract_pages_bytes(data, pages)
             safe_name = secure_filename(Path(original_name).name) or "文档.pdf"
@@ -267,6 +271,8 @@ def create_app() -> Flask:
                 as_attachment=True,
                 download_name=f"已抽取_{safe_name}",
             )
+        except RequestEntityTooLarge:
+            raise
         except ValueError as error:
             return jsonify(error=str(error)), 400
         except Exception:
