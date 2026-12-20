@@ -9,6 +9,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from contextlib import ExitStack
 from io import BytesIO
 from pathlib import Path
+from typing import Any
 
 from pypdf import PdfReader, PdfWriter
 from pypdf.errors import PdfReadError
@@ -342,6 +343,82 @@ def split_pages_bytes(
             raise ValueError("无法生成拆分后的 PDF，请检查源文件后重试。") from error
         results.append(output.getvalue())
     return results
+
+
+def bookmark_chapter_items_bytes(source: bytes) -> list[dict[str, Any]]:
+    """Return chapter page ranges from the PDF's level-one bookmarks.
+
+    Page numbers in each item are 1-based and inclusive, while ``page_indexes``
+    contains 0-based indexes suitable for :func:`split_pages_bytes`.
+    """
+    reader = _open_pdf_bytes(source)
+    page_count = len(reader.pages)
+    try:
+        outline = reader.outline
+    except Exception as error:
+        raise ValueError("无法读取 PDF 一级书签，请检查文件后重试。") from error
+
+    destinations = [item for item in outline if not isinstance(item, list)]
+    if not destinations:
+        raise ValueError("PDF 中没有一级书签，无法按章节拆分。")
+
+    chapters: list[tuple[str, int]] = []
+    for number, destination in enumerate(destinations, start=1):
+        title = getattr(destination, "title", None)
+        if not isinstance(title, str) or not title.strip():
+            raise ValueError(f"第 {number} 个一级书签标题无效。")
+        try:
+            page_index = reader.get_destination_page_number(destination)
+        except Exception as error:
+            raise ValueError(
+                f"第 {number} 个一级书签“{title}”的目标页无法解析。"
+            ) from error
+        if (
+            isinstance(page_index, bool)
+            or not isinstance(page_index, int)
+            or page_index < 0
+            or page_index >= page_count
+        ):
+            raise ValueError(
+                f"第 {number} 个一级书签“{title}”的目标页无法解析或超出 PDF 页数范围。"
+            )
+        if chapters and page_index == chapters[-1][1]:
+            raise ValueError("多个一级书签指向同一物理页，无法确定章节边界。请调整书签后重试。")
+        if chapters and page_index < chapters[-1][1]:
+            raise ValueError("一级书签目标页不能倒序。请按实际 PDF 页序调整书签后重试。")
+        chapters.append((title, page_index))
+
+    items: list[dict[str, Any]] = []
+    first_chapter_index = chapters[0][1]
+    if first_chapter_index > 0:
+        items.append(
+            {
+                "id": "preface",
+                "title": "前置页",
+                "start_page": 1,
+                "end_page": first_chapter_index,
+                "page_count": first_chapter_index,
+                "page_indexes": list(range(first_chapter_index)),
+            }
+        )
+
+    for number, (title, start_index) in enumerate(chapters, start=1):
+        end_index = (
+            chapters[number][1] - 1
+            if number < len(chapters)
+            else page_count - 1
+        )
+        items.append(
+            {
+                "id": f"chapter-{number}",
+                "title": title,
+                "start_page": start_index + 1,
+                "end_page": end_index + 1,
+                "page_count": end_index - start_index + 1,
+                "page_indexes": list(range(start_index, end_index + 1)),
+            }
+        )
+    return items
 
 
 def pdf_page_count_bytes(source: bytes) -> int:

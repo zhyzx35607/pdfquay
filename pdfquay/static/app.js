@@ -25,6 +25,9 @@ const batchSizeError = document.querySelector("#batch-size-error");
 const batchRangeList = document.querySelector("#batch-ranges");
 const fixedSplitControls = document.querySelector("#fixed-split-controls");
 const manualSplitControls = document.querySelector("#manual-split-controls");
+const bookmarkSplitControls = document.querySelector("#bookmark-split-controls");
+const bookmarkSplitStatus = document.querySelector("#bookmark-split-status");
+const bookmarkSplitItemsList = document.querySelector("#bookmark-split-items");
 const splitRangeList = document.querySelector("#split-ranges");
 const addSplitRange = document.querySelector("#add-split-range");
 const downloadSplit = document.querySelector("#download-batch-split");
@@ -74,6 +77,12 @@ let extractionSequence = 0;
 let extractionTimer = null;
 let splitRanges = [""];
 let splitDownloading = false;
+let bookmarkSplitItems = [];
+let bookmarkSplitPageCount = 0;
+let bookmarkSplitStatusState = "idle";
+let bookmarkSplitError = "";
+let bookmarkSplitSelectedIds = new Set();
+let bookmarkSplitSequence = 0;
 let fileLoadSequence = 0;
 let outline = [];
 let organizerPages = [];
@@ -455,7 +464,23 @@ function splitRangesForActiveMode() {
   return activeSplitMode() === "fixed" ? batchSplitRanges() : splitRanges;
 }
 
+function selectedBookmarkSplitItems() {
+  return bookmarkSplitItems.filter((item) => bookmarkSplitSelectedIds.has(item.id));
+}
+
 function splitPreviewPages() {
+  if (activeSplitMode() === "bookmark") {
+    return selectedBookmarkSplitItems().flatMap((item, rangeIndex) => {
+      const first = Number(item.start_page);
+      const last = Number(item.end_page);
+      if (!Number.isSafeInteger(first) || !Number.isSafeInteger(last) || first < 1 || first > last) return [];
+      return Array.from({ length: last - first + 1 }, (_, offset) => ({
+        pdf: rangeIndex + 1,
+        page: offset + 1,
+        sourcePage: first + offset,
+      }));
+    });
+  }
   const ranges = splitRangesForActiveMode();
   if (!sourceFile || !totalPages || !ranges.length || ranges.some(splitRangeError)) return [];
   return ranges.flatMap((range, rangeIndex) => {
@@ -478,13 +503,16 @@ function updateSplitControls() {
   const hasPages = Boolean(sourceFile && totalPages);
   const fixedMode = mode === "fixed";
   const manualMode = mode === "manual";
+  const bookmarkMode = mode === "bookmark";
   fixedSplitControls.hidden = !fixedMode;
   manualSplitControls.hidden = !manualMode;
+  bookmarkSplitControls.hidden = !bookmarkMode;
   splitModeInputs.forEach((input) => {
     input.disabled = splitDownloading;
   });
   pagesPerFile.disabled = !hasPages || !fixedMode || splitDownloading;
   addSplitRange.disabled = !hasPages || !manualMode || splitDownloading;
+  renderBookmarkSplitItems();
 
   const batchError = pagesPerFileError();
   batchSizeError.textContent = hasPages && fixedMode ? batchError : "";
@@ -508,22 +536,131 @@ function updateSplitControls() {
     error.classList.toggle("is-valid", Boolean(hasPages && manualMode && !errors[index]));
     error.classList.toggle("is-muted", !hasPages || !manualMode);
   });
-  const activeRanges = splitRangesForActiveMode();
+  const activeRanges = bookmarkMode ? [] : splitRangesForActiveMode();
   const activeErrors = activeRanges.map(splitRangeError);
-  downloadSplit.disabled = splitDownloading
-    || !hasPages
-    || !activeRanges.length
-    || activeErrors.some(Boolean)
-    || (fixedMode && Boolean(batchError));
+  const selectedBookmarks = selectedBookmarkSplitItems();
+  downloadSplit.disabled = splitDownloading || !hasPages || (bookmarkMode
+    ? bookmarkSplitStatusState !== "ready" || !selectedBookmarks.length
+    : !activeRanges.length || activeErrors.some(Boolean) || (fixedMode && Boolean(batchError)));
   if (activeTool === "split") {
     pageIndex = pages.length ? Math.min(pageIndex, pages.length - 1) : 0;
     pageCount.textContent = !sourceFile
       ? "等待文件"
-      : !totalPages ? "读取中" : fixedMode && batchError
-        ? "每卷页数无效" : activeErrors.some(Boolean) || !activeRanges.length
-          ? "范围无效" : `${pages.length} 个拆分页面 · ${activeRanges.length} 个 PDF`;
+      : !totalPages ? "读取中" : bookmarkMode
+        ? bookmarkSplitStatusState === "loading" ? "正在读取章节书签"
+          : bookmarkSplitStatusState === "error" ? "书签读取失败"
+            : bookmarkSplitStatusState !== "ready" ? "等待章节书签"
+              : !bookmarkSplitItems.length ? "没有章节书签"
+                : !selectedBookmarks.length ? "请选择章节书签"
+                  : `${pages.length} 个拆分页面 · ${selectedBookmarks.length} 个章节`
+        : fixedMode && batchError
+          ? "每卷页数无效" : activeErrors.some(Boolean) || !activeRanges.length
+            ? "范围无效" : `${pages.length} 个拆分页面 · ${activeRanges.length} 个 PDF`;
     updatePager();
   }
+}
+
+function renderBookmarkSplitItems() {
+  bookmarkSplitItemsList.replaceChildren();
+  const disabled = !sourceFile || !totalPages || bookmarkSplitStatusState !== "ready" || splitDownloading;
+  bookmarkSplitStatus.classList.toggle("is-error", bookmarkSplitStatusState === "error");
+  if (!sourceFile || !totalPages) {
+    bookmarkSplitStatus.textContent = "选择 PDF 后读取章节书签。";
+    return;
+  }
+  if (bookmarkSplitStatusState === "idle" || bookmarkSplitStatusState === "loading") {
+    bookmarkSplitStatus.textContent = "正在读取章节书签…";
+    return;
+  }
+  if (bookmarkSplitStatusState === "error") {
+    bookmarkSplitStatus.textContent = bookmarkSplitError || "无法读取章节书签，请重试。";
+    return;
+  }
+  if (!bookmarkSplitItems.length) {
+    bookmarkSplitStatus.textContent = "没有可用于拆分的章节书签。";
+    const message = document.createElement("p");
+    message.className = "bookmark-split-empty";
+    message.textContent = "请先为 PDF 添加章节书签，再重新选择文件。";
+    bookmarkSplitItemsList.append(message);
+    return;
+  }
+  bookmarkSplitStatus.textContent = `共 ${bookmarkSplitItems.length} 个可拆分章节；已选择 ${selectedBookmarkSplitItems().length} 个。`;
+  bookmarkSplitItems.forEach((item) => {
+    const label = document.createElement("label");
+    label.className = "bookmark-split-item";
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.checked = bookmarkSplitSelectedIds.has(item.id);
+    checkbox.disabled = disabled;
+    checkbox.dataset.bookmarkItemId = item.id;
+    const copy = document.createElement("span");
+    copy.className = "bookmark-split-item-copy";
+    const title = document.createElement("strong");
+    title.textContent = item.title || "未命名章节";
+    const range = document.createElement("small");
+    range.textContent = item.start_page === item.end_page
+      ? `第 ${item.start_page} 页 · 1 页`
+      : `第 ${item.start_page}–${item.end_page} 页 · ${item.page_count || item.end_page - item.start_page + 1} 页`;
+    copy.append(title, range);
+    label.append(checkbox, copy);
+    bookmarkSplitItemsList.append(label);
+  });
+}
+
+async function refreshBookmarkSplitPreview() {
+  const file = sourceFile;
+  if (!file || !totalPages || bookmarkSplitStatusState === "loading" || bookmarkSplitStatusState === "ready") return;
+  const requestSequence = ++bookmarkSplitSequence;
+  const fileSequence = fileLoadSequence;
+  bookmarkSplitStatusState = "loading";
+  bookmarkSplitError = "";
+  bookmarkSplitItems = [];
+  bookmarkSplitSelectedIds = new Set();
+  updateSplitControls();
+  const data = new FormData();
+  data.append("file", file);
+  try {
+    const response = await fetch("/api/split/bookmarks/preview", { method: "POST", body: data });
+    if (!response.ok) return await readError(response, "无法读取章节书签。");
+    const result = await response.json();
+    if (requestSequence !== bookmarkSplitSequence || fileSequence !== fileLoadSequence || file !== sourceFile) return;
+    const responsePageCount = Number(result.page_count);
+    if (!Number.isSafeInteger(responsePageCount) || responsePageCount !== totalPages || !Array.isArray(result.items)) {
+      throw new Error("章节书签预览数据无效，请重新选择 PDF 后重试。");
+    }
+    bookmarkSplitPageCount = responsePageCount;
+    const items = result.items.map((item) => {
+      const id = typeof item.id === "string" ? item.id.trim() : "";
+      const startPage = Number(item.start_page);
+      const endPage = Number(item.end_page);
+      const itemPageCount = Number(item.page_count);
+      if (!id || !Number.isSafeInteger(startPage) || !Number.isSafeInteger(endPage)
+        || !Number.isSafeInteger(itemPageCount) || startPage < 1 || endPage < startPage
+        || endPage > responsePageCount || itemPageCount !== endPage - startPage + 1) {
+        throw new Error("章节书签页码无效，请重新选择 PDF 后重试。");
+      }
+      return {
+        id,
+        title: String(item.title || ""),
+        start_page: startPage,
+        end_page: endPage,
+        page_count: itemPageCount,
+      };
+    });
+    if (new Set(items.map((item) => item.id)).size !== items.length) {
+      throw new Error("章节书签标识重复，请重新选择 PDF 后重试。");
+    }
+    bookmarkSplitItems = items;
+    bookmarkSplitSelectedIds = new Set(bookmarkSplitItems.map((item) => item.id));
+    bookmarkSplitStatusState = "ready";
+  } catch (error) {
+    if (requestSequence !== bookmarkSplitSequence || fileSequence !== fileLoadSequence || file !== sourceFile) return;
+    bookmarkSplitStatusState = "error";
+    bookmarkSplitError = error.message || "无法读取章节书签。";
+  }
+  if (requestSequence !== bookmarkSplitSequence || fileSequence !== fileLoadSequence || file !== sourceFile) return;
+  updateSplitControls();
+  if (activeTool === "split" && activeSplitMode() === "bookmark") renderPreview();
 }
 
 function renderBatchRanges() {
@@ -635,6 +772,13 @@ function batchSplitFormData(file, count) {
   const data = new FormData();
   data.append("file", file);
   data.append("pages_per_file", String(count));
+  return data;
+}
+
+function bookmarkSplitFormData(file, itemIds) {
+  const data = new FormData();
+  data.append("file", file);
+  itemIds.forEach((itemId) => data.append("item_ids", itemId));
   return data;
 }
 
@@ -1334,6 +1478,12 @@ async function loadFile(file) {
   sourceFile = file;
   totalPages = 0;
   splitRanges = [""];
+  bookmarkSplitSequence += 1;
+  bookmarkSplitItems = [];
+  bookmarkSplitPageCount = 0;
+  bookmarkSplitStatusState = "idle";
+  bookmarkSplitError = "";
+  bookmarkSplitSelectedIds = new Set();
   renderSplitRanges();
   rotateRanges.value = "";
   extractedPages = [];
@@ -1384,6 +1534,7 @@ async function loadFile(file) {
     updatePager();
     updateExtractionControls();
     renderSplitRanges();
+    if (activeTool === "split" && activeSplitMode() === "bookmark") refreshBookmarkSplitPreview();
     updateRotationControls();
     const extractionRequestSequence = ++extractionSequence;
     await loadExtractionInfo(extractionRequestSequence, sequence);
@@ -1462,7 +1613,19 @@ async function renderSplitPreview() {
       URL.revokeObjectURL(previewUrl);
       previewUrl = null;
     }
-    setEmpty("等待有效的拆分范围", "请填写一个或多个有效页码范围。");
+    if (activeSplitMode() === "bookmark") {
+      if (bookmarkSplitStatusState === "error") {
+        setEmpty("无法读取章节书签", bookmarkSplitError || "请重新选择按章节书签拆分。 ");
+      } else if (bookmarkSplitStatusState === "loading" || bookmarkSplitStatusState === "idle") {
+        setEmpty("正在读取章节书签", "读取完成后可预览待拆分页面。");
+      } else if (!bookmarkSplitItems.length) {
+        setEmpty("没有章节书签", "请先为 PDF 添加章节书签，再重新选择文件。");
+      } else {
+        setEmpty("请选择章节书签", "勾选一个或多个章节后预览待拆分页面。");
+      }
+    } else {
+      setEmpty("等待有效的拆分范围", "请填写一个或多个有效页码范围。");
+    }
     pageLabel.textContent = "—";
     updatePager();
     return;
@@ -1640,7 +1803,10 @@ function setTool(tool) {
   pageIndex = Math.min(pageIndex, Math.max(pageCountForActiveTool() - 1, 0));
   updatePager();
   if (sourceFile && tool !== "metadata" && tool !== "organizer" && tool !== "extract" && tool !== "split" && tool !== "duplex") pageCount.textContent = `${totalPages} 页`;
-  if (tool === "split") updateSplitControls();
+  if (tool === "split") {
+    updateSplitControls();
+    if (activeSplitMode() === "bookmark") refreshBookmarkSplitPreview();
+  }
   if (tool === "rotate") updateRotationControls();
   if (tool === "merge") {
     showMergePreview();
@@ -1815,8 +1981,21 @@ splitRangeList.addEventListener("click", (event) => {
 splitModeInputs.forEach((input) => {
   input.addEventListener("change", () => {
     updateSplitControls();
-    if (activeTool === "split") renderPreview();
+    if (activeTool === "split") {
+      if (activeSplitMode() === "bookmark") refreshBookmarkSplitPreview();
+      renderPreview();
+    }
   });
+});
+
+bookmarkSplitItemsList.addEventListener("change", (event) => {
+  const checkbox = event.target.closest("input[data-bookmark-item-id]");
+  if (!checkbox) return;
+  const itemId = checkbox.dataset.bookmarkItemId;
+  if (checkbox.checked) bookmarkSplitSelectedIds.add(itemId);
+  else bookmarkSplitSelectedIds.delete(itemId);
+  updateSplitControls();
+  if (activeTool === "split") renderPreview();
 });
 
 pagesPerFile.addEventListener("input", () => {
@@ -2044,12 +2223,17 @@ downloadSplit.addEventListener("click", async () => {
   const batchError = pagesPerFileError();
   const ranges = mode === "manual" ? [...splitRanges] : [];
   const errors = ranges.map(splitRangeError);
+  const bookmarkItemIds = mode === "bookmark" ? selectedBookmarkSplitItems().map((item) => item.id) : [];
   if (!sourceFile || !totalPages) return;
   if (mode === "fixed" && batchError) {
     updateSplitControls();
     return;
   }
   if (mode === "manual" && (!ranges.length || errors.some(Boolean))) {
+    updateSplitControls();
+    return;
+  }
+  if (mode === "bookmark" && (bookmarkSplitStatusState !== "ready" || !bookmarkItemIds.length)) {
     updateSplitControls();
     return;
   }
@@ -2061,18 +2245,24 @@ downloadSplit.addEventListener("click", async () => {
   updateSplitControls();
   status.textContent = mode === "fixed"
     ? "正在按每卷页数拆分 PDF 并打包 ZIP…"
-    : "正在按页码范围拆分 PDF 并打包 ZIP…";
+    : mode === "bookmark" ? "正在按章节书签拆分 PDF 并打包 ZIP…"
+      : "正在按页码范围拆分 PDF 并打包 ZIP…";
   try {
-    const response = await fetch(mode === "fixed" ? "/api/batch-split/download" : "/api/split/download", {
+    const endpoint = mode === "fixed" ? "/api/batch-split/download"
+      : mode === "bookmark" ? "/api/split/bookmarks/download" : "/api/split/download";
+    const body = mode === "fixed" ? batchSplitFormData(file, count)
+      : mode === "bookmark" ? bookmarkSplitFormData(file, bookmarkItemIds)
+        : splitFormData(file, ranges);
+    const response = await fetch(endpoint, {
       method: "POST",
-      body: mode === "fixed"
-        ? batchSplitFormData(file, count)
-        : splitFormData(file, ranges),
+      body,
     });
     if (!response.ok) return await readError(response, "PDF 拆分导出失败。");
     const archive = await response.blob();
     const baseName = file.name.replace(/\.pdf$/i, "") || "文档";
-    startDownload(archive, `已拆分_${baseName}.zip`);
+    const downloadName = mode === "bookmark"
+      ? `已拆分章节_${baseName}.zip` : `已拆分_${baseName}.zip`;
+    startDownload(archive, downloadName);
     if (fileSequence === fileLoadSequence) status.textContent = "已下载拆分后的 PDF ZIP，原文件保持不变。";
   } catch (error) {
     if (fileSequence === fileLoadSequence) status.textContent = error.message;

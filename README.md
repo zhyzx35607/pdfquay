@@ -5,6 +5,7 @@ pdfquay 是一款在本机运行的 PDF 整理工具。你可以重组分别扫�
 ## 功能亮点
 
 - **章节书签：**读取 PDF 中已有的书签，可新增一级章节并编辑标题、页码、顺序或删除条目；导出为可点击的阅读器书签，不会插入正文目录页。
+- **按章节书签拆分：**以一级书签作为章节起点，按原 PDF 页码范围将所选章节分别导出为 PDF 并打包成 ZIP。
 - **PDF 元数据：**查看文档属性并选择需要修改的字段，导出带有新元数据的 PDF；原始文件不会被覆盖。
 - **双面扫描重组：**将先扫描的全部正面页与随后扫描的背面页重新交错排列；可指定背面扫描顺序与正面相同或相反。
 - **有序合并：**网页端可调整文件顺序和所有输出页面的顺序，选择页面预览并恢复默认页序；也可移除不需要的文件，但不会移除页面。HTTP API 同样支持跨文件页面级重排和输出页预览。
@@ -409,6 +410,12 @@ python scripts/smoke_pdf_batch_split.py
 
 章节条目按列表顺序写入，页码从 1 开始；空标题、越界页码和空目录都会显示中文提示。当前操作用于添加一级章节书签，不会自动识别目录，也不会改变正文内容、页面顺序或旋转状态。下载会生成独立 PDF，不覆盖源文件。常见错误还包括文件类型或 50 MiB 大小限制，以及 PDF 无法读取或需要密码；修正填写内容，或先选择有效且未加密的 PDF 后再试。
 
+## 按章节书签拆分 PDF
+
+上传带有一级书签的 PDF 后，选择要拆分的条目并下载 ZIP。一级书签的目标页按原 PDF 的物理页码定义章节起点：每章从自己的起始页开始，到下一个一级书签起始页的前一页结束；最后一章延伸至 PDF 末页。首个一级书签之前的页面会作为独立条目列出。例如，10 页 PDF 的一级书签位于第 3 页和第 7 页时，拆分范围为前置页面 `1-2`、第一章 `3-6` 和第二章 `7-10`。
+
+每个选中的条目在 ZIP 中生成一个 PDF，且各出现一次；未选中的条目不会导出。无效输入、多个一级书签指向同一物理页，或 PDF 没有一级书签时，会显示中文错误且不能下载。拆分不会覆盖或修改原始 PDF。
+
 ## 查看和编辑 PDF 元数据
 
 1. 在浏览器中打开 pdfquay，选择“PDF 元数据”工具并上传 PDF。读取完成后，页面会显示文件中已有的文档属性。
@@ -520,6 +527,7 @@ python scripts/smoke_pdf_page_rotation.py
 python scripts/smoke_pdf_rotate_selected_pages.py
 python scripts/smoke_pdf_split_pages.py
 python scripts/smoke_pdf_batch_split.py
+python scripts/smoke_bookmark_chapter_split.py
 python scripts/smoke_ordered_pdf_merge.py
 python scripts/smoke_pdf_merge_reorder.py
 python scripts/smoke_pdf_clickable_outline.py
@@ -537,6 +545,8 @@ python scripts/smoke_duplex_scan_interleave.py
 `scripts/smoke_pdf_rotate_selected_pages.py` 使用真实浏览器上传 PDF、填写选页范围、选择角度并下载；检查页数、逐页文本与旋转值，并保留截图、下载文件、退出码和逐页结果；运行方式见“指定页面旋转”的“本地复验”。
 
 `scripts/smoke_pdf_split_pages.py` 是页面拆分的 HTTP 冒烟检查：通过真实本机 HTTP 请求验证 ZIP 中每个 PDF 的页数、页面内容及顺序，检查无效格式和越界页码均返回 HTTP 400 与明确中文提示，并确认原始文件未被修改。
+
+`scripts/smoke_bookmark_chapter_split.py` 验证按一级书签起点拆分章节的页码范围、ZIP 下载结果和输入错误响应，并确认原始 PDF 未被修改。
 
 `scripts/smoke_ordered_pdf_merge.py` 是有序合并的 HTTP 冒烟检查：通过重复的 `files` 表单字段按指定顺序上传多个 PDF，检查下载响应、合并后页面标记的顺序、无效文件的中文错误响应，以及原始文件是否保持不变。
 
