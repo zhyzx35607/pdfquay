@@ -1589,20 +1589,25 @@ function renderOutline() {
   outlineList.innerHTML = `<ol class="outline-tree">${outline.map((item, index) => renderEntry(item, String(index), 1, index, outline.length)).join("")}</ol>`;
 }
 
+const toolIntro = {
+  numbers: ["页码", "给 PDF 加上页码", "设置页码位置和格式，预览后下载已编号的 PDF。文件只在本机处理。"],
+  extract: ["提取页面", "提取 PDF 页面", "输入页码范围或顺序，提取指定页面并下载。文件只在本机处理。"],
+  split: ["拆分 PDF", "拆分 PDF 页面", "按页数或自定范围拆分 PDF，并下载生成的文件。文件只在本机处理。"],
+  outline: ["章节书签", "编辑 PDF 章节书签", "读取现有书签或添加章节，调整目标页后下载。文件只在本机处理。"],
+  organizer: ["页面整理", "整理 PDF 页面顺序", "拖动页面调整顺序，旋转方向或移除多余页面。文件只在本机处理。"],
+  rotate: ["旋转页面", "按页码旋转 PDF 页面", "选择页码范围和旋转角度，导出旋转后的 PDF。文件只在本机处理。"],
+  merge: ["合并 PDF", "按顺序合并 PDF 文件", "添加多个 PDF 并调整文件顺序，合并后一次下载。文件只在本机处理。"],
+  duplex: ["双面扫描", "重组双面扫描 PDF", "分别选择正面与背面扫描件，按扫描顺序交错重组 PDF。文件只在本机处理。"],
+  metadata: ["PDF 元数据", "查看与编辑 PDF 元数据", "读取 PDF 文档信息，勾选需要修改的字段并下载副本。"],
+};
+
 function setTool(tool) {
   activeTool = tool;
   fileInput.multiple = tool === "merge";
-  introEyebrow.lastChild.textContent = tool === "metadata"
-    ? " PDF 元数据" : tool === "merge" ? " 合并 PDF" : tool === "rotate" ? " 旋转页面" : " 页面整理";
-  introTitle.textContent = tool === "metadata"
-    ? "查看与编辑 PDF 元数据" : tool === "merge" ? "按顺序合并 PDF 文件" : tool === "rotate" ? "按页码旋转 PDF 页面" : "整理 PDF 页面顺序";
-  introDescription.textContent = tool === "metadata"
-    ? "读取 PDF 文档信息，勾选需要修改的字段并下载副本。"
-    : tool === "merge"
-      ? "添加多个 PDF 并调整文件顺序，合并后一次下载。文件只在本机处理。"
-      : tool === "rotate"
-        ? "选择页码范围和旋转角度，导出旋转后的 PDF。文件只在本机处理。"
-        : "拖动页面调整顺序，旋转方向或移除多余页面。文件只在本机处理。";
+  const [category, title, description] = toolIntro[tool];
+  introEyebrow.lastChild.textContent = ` ${category}`;
+  introTitle.textContent = title;
+  introDescription.textContent = description;
   uploadPanel.hidden = tool === "metadata";
   previewPanel.hidden = tool === "metadata";
   document.querySelectorAll(".tool-tab").forEach((button) => {

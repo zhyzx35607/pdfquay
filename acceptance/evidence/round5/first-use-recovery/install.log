@@ -1,0 +1,14 @@
+命令：/data/factory-workspaces/auto-20261220-pdfquay-first-use-recovery/.tmp/ci-tmp/pdfquay-first-use-ttvw_n2u/environment/venv/bin/python -m pip install --disable-pip-version-check --no-input --no-cache-dir /data/factory-workspaces/auto-20261220-pdfquay-first-use-recovery
+Looking in indexes: https://mirrors.aliyun.com/pypi/simple/
+Processing /data/factory-workspaces/auto-20261220-pdfquay-first-use-recovery
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Getting requirements to build wheel: started
+  Getting requirements to build wheel: finished with status 'done'
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Collecting Flask>=3.0 (from pdfquay==0.1.0)
+  Downloading https://mirrors.aliyun.com/pypi/packages/7f/9c/34f6962f9b9e9c71f6e5ed806e0d0ff03c9d1b0b2340088a0cf4bce09b18/flask-3.1.3-py3-none-any.whl (103 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 103.4/103.4 kB 461.1 kB/s eta 0:00:00
+Collecting PyMuPDF<2,>=1.24 (from pdfquay==0.1.0)
+  Downloading https://mirrors.aliyun.com/pypi/packages/c7/06/dace3e27af26690cb20bead80dbac42941b0841eb689b8aabbd67dde16f0/pymupdf-1.28.2-cp310-abi3-manylinux_2_28_x86_64.whl (25.8 MB)

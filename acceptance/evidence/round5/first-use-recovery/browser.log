@@ -1,0 +1,6 @@
+首页：HTTP 200；默认工具、页面标题和下载按钮状态正确。
+上传：选择 source.pdf 后，三页信息和预览已加载。
+下载：浏览器保存 已编号_source.pdf，页面显示成功状态。
+console.error：0
+pageerror：0
+HTTP 5xx：0

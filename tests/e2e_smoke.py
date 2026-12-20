@@ -238,6 +238,8 @@ def main() -> None:
             with urllib.request.urlopen(f"{url}/", timeout=10) as response:
                 interface = response.read().decode("utf-8")
                 assert "给 PDF 加上页码" in interface
+                assert "<title>给 PDF 加上页码 · pdfquay</title>" in interface
+                assert 'id="intro-eyebrow">PDF 工具 <span>/</span> 页码</p>' in interface
                 assert 'data-tool="organizer"' in interface
                 assert "页面整理" in interface
                 assert "/static/app.js" in interface
