@@ -644,9 +644,15 @@ def run_ui_invalid_count(
     front_path: Path,
     back_path: Path,
     screenshot_path: Path,
+    upload_order: tuple[str, str] = ("front", "back"),
 ) -> dict[str, Any]:
     activate_duplex_panel(page)
-    set_duplex_files(page, front_path, back_path)
+    inputs = duplex_file_inputs(page)
+    front_index, back_index = duplex_input_order(inputs)
+    input_indexes = {"front": front_index, "back": back_index}
+    input_paths = {"front": front_path, "back": back_path}
+    for side in upload_order:
+        inputs.nth(input_indexes[side]).set_input_files(input_paths[side])
     hint = page.get_by_text(INVALID_COUNT_ERROR, exact=True)
     hint.wait_for(state="visible", timeout=30000)
     assert hint.is_visible(), f"The invalid-count hint is not visible: {INVALID_COUNT_ERROR}"
@@ -908,10 +914,12 @@ def main() -> Path:
                         False,
                         http_log,
                     )
-                    assert status == 400, (status, invalid_payload)
+                    assert status == 200, (status, invalid_payload)
+                    assert invalid_payload.get("valid") is False, invalid_payload
                     assert invalid_payload.get("error") == INVALID_COUNT_ERROR, invalid_payload
                     summary["api_info_cases"]["invalid_count"] = {
                         "status": status,
+                        "valid": invalid_payload["valid"],
                         "error": invalid_payload["error"],
                     }
 
@@ -1024,29 +1032,12 @@ def main() -> Path:
                     summary["checks"]["invalid_count_ui_no_download_request"] = (
                         invalid_count_ui["download_request_count"] == 0
                     )
-                    invalid_info_url = f"{url}/api/duplex/info"
                     error_responses = [
                         response
                         for response in browser_responses
                         if response[0] >= 400
                     ]
-                    assert error_responses == [(400, invalid_info_url)], error_responses
-                    expected_validation_console_error = (
-                        "console.error: Failed to load resource: the server responded "
-                        "with a status of 400 (BAD REQUEST)"
-                    )
-                    validation_console_errors = browser_errors.count(
-                        expected_validation_console_error
-                    )
-                    assert validation_console_errors <= len(error_responses), (
-                        validation_console_errors,
-                        error_responses,
-                    )
-                    browser_errors[:] = [
-                        error
-                        for error in browser_errors
-                        if error != expected_validation_console_error
-                    ]
+                    assert not error_responses, error_responses
                     assert not browser_errors, "Browser errors or HTTP 5xx:\n" + "\n".join(
                         browser_errors
                     )

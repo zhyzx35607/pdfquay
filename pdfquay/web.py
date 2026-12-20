@@ -579,6 +579,7 @@ def create_app() -> Flask:
                 reverse_back,
             ) = duplex_mapping_from_form()
             return jsonify(
+                valid=True,
                 front_pages=sum(item["side"] == "front" for item in mapping),
                 back_pages=sum(item["side"] == "back" for item in mapping),
                 output_pages=len(mapping),
@@ -586,7 +587,7 @@ def create_app() -> Flask:
                 mapping=mapping,
             )
         except ValueError as error:
-            return jsonify(error=str(error)), 400
+            return jsonify(valid=False, error=str(error))
         except Exception:
             return jsonify(error="无法读取双面扫描 PDF，请检查文件是否完整且未加密。"), 400
 

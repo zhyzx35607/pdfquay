@@ -205,6 +205,14 @@ python scripts/smoke_duplex_scan_interleave.py
 
 冒烟检查只复用运行环境中已预装且兼容的 Chromium，不会下载或安装浏览器；如果找不到兼容版本，检查会失败。
 
+也可复用现有“双面扫描重组”网页入口，运行新增的专项真实浏览器验收：
+
+```bash
+python scripts/smoke_duplex_scan_merge.py
+```
+
+该验收覆盖 2+2 正序、倒序切换、3+2 尾页保留、非法页数和源字节核验。证据保存在 `$TMPDIR` 下新建的临时目录，包含 `server.log`、`browser.log`、`results.json` 和页面截图；临时扫描件与下载 PDF 也仅保存在该目录中。
+
 ## 按页码范围抽取页面
 
 ### 网页预览与导出
@@ -513,6 +521,7 @@ pdfquay organize input.pdf -o organized.pdf \
 ```bash
 python -m pip install playwright
 python scripts/smoke_duplex_scan_interleave.py
+python scripts/smoke_duplex_scan_merge.py
 ```
 
 脚本只复用 Playwright 可找到的预装兼容 Chromium，不会下载或安装浏览器；若环境中找不到兼容版本，检查会失败。脚本会启动真实本机服务，通过浏览器上传 PDF、切换背面顺序、检查页序预览并下载结果；双面扫描输入、下载 PDF、关键页面截图和执行记录保存在 `$TMPDIR` 下新建的临时输出目录中。脚本使用本地生成的 PDF 样例，不会连接第三方服务。
@@ -537,10 +546,11 @@ python scripts/smoke_ordered_pdf_merge.py
 python scripts/smoke_pdf_merge_reorder.py
 python scripts/smoke_pdf_clickable_outline.py
 python scripts/smoke_duplex_scan_interleave.py
+python scripts/smoke_duplex_scan_merge.py
 python -m pdfquay --help
 ```
 
-2026-12-20 使用 Python 3.11.18 运行以上与 `.github/workflows/ci.yml` 完全一致、同序的命令链，95 项 unittest 和后续所有步骤均通过；完整记录为 `acceptance/evidence/round5/ci-local-head-18855ee.log`（`EXIT_CODE=0`）。另在同一依赖环境、同一 unittest 命令下复现目标 head `142d1a1290bcbf67023e3b3c754ff17304b82b63`：95 项中 2 项失败；修复 head `18855ee9bb35314d1e5dc0970f85dbb8dfccdbac` 为 95 项通过。失败版完整本地日志为 `acceptance/evidence/round5/unittest-target-142d1a1.log`，修复版日志为 `acceptance/evidence/round5/unittest-fixed-18855ee.log`。
+2026-12-20 的历史验收使用 Python 3.11.18 运行当时与 `.github/workflows/ci.yml` 完全一致、同序的命令链（不含本次新增的 `python scripts/smoke_duplex_scan_merge.py`），95 项 unittest 和后续所有步骤均通过；完整记录为 `acceptance/evidence/round5/ci-local-head-18855ee.log`（`EXIT_CODE=0`）。另在同一依赖环境、同一 unittest 命令下复现目标 head `142d1a1290bcbf67023e3b3c754ff17304b82b63`：95 项中 2 项失败；修复 head `18855ee9bb35314d1e5dc0970f85dbb8dfccdbac` 为 95 项通过。失败版完整本地日志为 `acceptance/evidence/round5/unittest-target-142d1a1.log`，修复版日志为 `acceptance/evidence/round5/unittest-fixed-18855ee.log`。
 
 真实 Chromium 检查完成网页上传、处理和下载；`pypdf` 核验下载件为 4 页，正文标记顺序为第 1–4 页，页脚编号为 37–40。截图、输入 PDF、下载 PDF、浏览器日志及核验记录保存在 `acceptance/evidence/round5/browser-recovery/`。页码冒烟脚本完整差异见 `acceptance/evidence/round5/smoke-pdf-add-page-numbers-full.diff`；原有页数/标记、浏览器下载、HTTP 响应、错误响应、源文件完整性和服务退出断言均保留，没有弱化。
 
