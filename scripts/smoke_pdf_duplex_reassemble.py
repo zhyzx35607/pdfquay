@@ -596,7 +596,7 @@ def write_evidence(
     )
 
 
-def main() -> None:
+def main() -> Path:
     evidence = evidence_directory()
     sources = {
         "front": evidence / "front-odd-3-pages.pdf",
@@ -944,6 +944,7 @@ def main() -> None:
     assert summary["checks"].get("one_extra_front_output"), summary
     assert summary["checks"].get("invalid_count_ui_hint"), summary
     print(f"PDFQuay duplex reassembly browser smoke test passed: {evidence}")
+    return evidence
 
 
 if __name__ == "__main__":
