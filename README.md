@@ -544,7 +544,9 @@ python -m pdfquay --help
 
 真实 Chromium 检查完成网页上传、处理和下载；`pypdf` 核验下载件为 4 页，正文标记顺序为第 1–4 页，页脚编号为 37–40。截图、输入 PDF、下载 PDF、浏览器日志及核验记录保存在 `acceptance/evidence/round5/browser-recovery/`。页码冒烟脚本完整差异见 `acceptance/evidence/round5/smoke-pdf-add-page-numbers-full.diff`；原有页数/标记、浏览器下载、HTTP 响应、错误响应、源文件完整性和服务退出断言均保留，没有弱化。
 
-目标 GitHub Actions [运行 #93（50641614320）](https://github.com/zhyzx35607/pdfquay/actions/runs/50641614320) 的 `head_sha` 是 `142d1a1290bcbf67023e3b3c754ff17304b82b63`；公开页面显示失败，annotation 确认 `python -m unittest discover -s tests -v` 退出码 1。页面提示需登录查看日志；未认证 API 请求受 rate limit（HTTP 403），`gh run view` 也因本机未登录而失败。**官方完整失败日志和官方首个失败用例仍未取得**。`unittest-target-142d1a1.log` 是同一 head 的完整本地复现日志，不是 GitHub 官方日志；其首个失败用例与修复说明见 `acceptance/evidence/round5/target-run-investigation.md`。推送后仍需核验远端新 CI 状态。
+目标 GitHub Actions [运行 #93（50641614320）](https://github.com/zhyzx35607/pdfquay/actions/runs/50641614320) 的 `head_sha` 是 `142d1a1290bcbf67023e3b3c754ff17304b82b63`；公开页面显示失败，annotation 确认 `python -m unittest discover -s tests -v` 退出码 1。页面提示需登录查看日志；未认证 API 请求受 rate limit（HTTP 403），`gh run view` 也因本机未登录而失败。**官方完整失败日志和官方首个失败用例仍未取得**。`unittest-target-142d1a1.log` 是同一 head 的完整本地复现日志，不是 GitHub 官方日志；其首个失败用例与修复说明见 `acceptance/evidence/round5/target-run-investigation.md`。
+
+2026-12-20 已按要求强推到 `ai/auto-20261220-pdfquay-unittest-entry-recovery`，并用 `git ls-remote` 核对远端 ref 与本地 HEAD 一致。workflow 仅监听推送到 `main` 和目标为 `main` 的 pull request；直接推送此工作分支不会单独触发 CI。推送后的匿名 Actions API 查询返回 HTTP 403（rate limit），本机 `gh` 未认证，因此任何关联 PR 的运行或新远端 CI 结果仍未核验。
 
 端到端冒烟检查会生成包含 5 页正文标记、已有书签和旋转页的 PDF，实际启动本机网页服务并通过浏览器操作、下载。检查使用 `pypdf` 核对目录标题与目标页、已有书签、页数、正文顺序和旋转值，并确认源文件哈希不变；同时回归拆分、合并和指定页旋转入口。截图、下载文件和运行日志保存在 `$TMPDIR` 下新建的 `pdfquay-clickable-outline-*` 目录中。
 

@@ -30,4 +30,5 @@ python -m unittest discover -s tests -v
 ## 完成状态
 
 - 已完成：失败与修复版本的完整 unittest 对照；HEAD 上 workflow 全命令本地复跑；真实浏览器上传、处理、下载和 `pypdf` 页数/页序核验；完整 smoke diff 与原断言保留核对。
-- 尚未完成：取得目标运行 #93 的官方完整失败日志并确认官方首个失败用例；推送后观察 GitHub 上的新 CI 运行。必须获得 GitHub 认证才能补齐前者，本地全绿不能替代这两项远端核验。
+- 已完成：按要求强推证据提交到 `ai/auto-20261220-pdfquay-unittest-entry-recovery`，并用 `git ls-remote` 确认远端 ref 与本地 HEAD 一致。
+- 尚未完成：取得目标运行 #93 的官方完整失败日志并确认官方首个失败用例；核验推送后的远端 CI 状态。workflow 只在推送到 `main` 或针对 `main` 的 pull request 上运行，所以工作分支直接推送本身不触发该 workflow；匿名 Actions API 列表请求返回 HTTP 403（rate limit），本机 `gh` 未认证，无法确认是否有相关 PR 运行。需有 GitHub 认证后补齐，本地全绿不能替代这些远端核验。
