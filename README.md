@@ -518,21 +518,29 @@ python scripts/smoke_duplex_scan_interleave.py
 脚本只复用 Playwright 可找到的预装兼容 Chromium，不会下载或安装浏览器；若环境中找不到兼容版本，检查会失败。脚本会启动真实本机服务，通过浏览器上传 PDF、切换背面顺序、检查页序预览并下载结果；双面扫描输入、下载 PDF、关键页面截图和执行记录保存在 `$TMPDIR` 下新建的临时输出目录中。脚本使用本地生成的 PDF 样例，不会连接第三方服务。
 
 ```bash
+python -m pip install --no-cache-dir .
+python -m pip install --no-cache-dir playwright
+python -m playwright install --with-deps chromium
 python -m compileall -q pdfquay
 python -m unittest discover -s tests -v
 python tests/e2e_smoke.py
+python scripts/smoke_pdf_metadata_edit.py
+python scripts/smoke_pdf_add_page_numbers.py
 python scripts/smoke_page_extract.py
 python scripts/smoke_pdf_page_extract.py
 python scripts/smoke_pdf_page_rotation.py
 python scripts/smoke_pdf_rotate_selected_pages.py
-python scripts/smoke_pdf_split_pages.py
+python scripts/smoke_pdf_split_ranges.py
 python scripts/smoke_pdf_batch_split.py
 python scripts/smoke_bookmark_chapter_split.py
 python scripts/smoke_ordered_pdf_merge.py
 python scripts/smoke_pdf_merge_reorder.py
 python scripts/smoke_pdf_clickable_outline.py
 python scripts/smoke_duplex_scan_interleave.py
+python -m pdfquay --help
 ```
+
+以上命令与 `.github/workflows/ci.yml` 的步骤和顺序一致。2026-12-20 在 Python 3.11 环境的本地完整复跑中，95 项 unittest 全部通过；真实浏览器页码上传、预览和下载检查通过，`pypdf` 核验下载件为 4 页，正文标记顺序为第 1–4 页，页脚编号为 37–40。截图、源 PDF、下载 PDF、浏览器日志和核验记录保存在 `acceptance/evidence/round5/browser-recovery/`。目标 GitHub Actions 运行 #93（`50641614320`，head SHA `142d1a1290bcbf67023e3b3c754ff17304b82b63`）的完整日志及其首个官方失败用例在当前环境无法取得，因此本地全绿不代表已确认该远端运行的失败原因或远端状态；调查边界见 `acceptance/evidence/round5/target-run-investigation.md`。
 
 端到端冒烟检查会生成包含 5 页正文标记、已有书签和旋转页的 PDF，实际启动本机网页服务并通过浏览器操作、下载。检查使用 `pypdf` 核对目录标题与目标页、已有书签、页数、正文顺序和旋转值，并确认源文件哈希不变；同时回归拆分、合并和指定页旋转入口。截图、下载文件和运行日志保存在 `$TMPDIR` 下新建的 `pdfquay-clickable-outline-*` 目录中。
 

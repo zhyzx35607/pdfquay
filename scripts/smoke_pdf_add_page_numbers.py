@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import sys
@@ -16,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 import pymupdf
+from pypdf import PdfReader
 from playwright.sync_api import sync_playwright
 from werkzeug.serving import make_server
 
@@ -153,7 +155,9 @@ def browser_launch_options(playwright: object) -> dict[str, object]:
     return {"headless": True, "executable_path": str(candidates[-1])}
 
 
-def exercise_web_download(url: str, source: Path, output: Path) -> None:
+def exercise_web_download(
+    url: str, source: Path, output: Path, screenshot: Path | None = None
+) -> None:
     browser_errors: list[str] = []
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(**browser_launch_options(playwright))
@@ -186,20 +190,63 @@ def exercise_web_download(url: str, source: Path, output: Path) -> None:
                 "document.querySelector('#status').textContent.includes('已下载')",
                 timeout=30000,
             )
+            if screenshot:
+                page.screenshot(path=str(screenshot), full_page=True)
             assert not browser_errors, "Browser errors:\n" + "\n".join(browser_errors)
         finally:
             context.close()
             browser.close()
 
 
+def verify_with_pypdf(pdf_path: Path) -> str:
+    reader = PdfReader(pdf_path)
+    assert len(reader.pages) == PAGE_COUNT, len(reader.pages)
+    markers = []
+    for index, page in enumerate(reader.pages, start=1):
+        text = page.extract_text() or ""
+        marker = f"PDFQUAY-NUMBER-PAGE-{index}"
+        assert marker in text, (index, text)
+        expected_number = str(START_NUMBER + index - 1)
+        assert expected_number in text, (index, expected_number, text)
+        markers.append(marker)
+    assert markers == [
+        f"PDFQUAY-NUMBER-PAGE-{index}" for index in range(1, PAGE_COUNT + 1)
+    ], markers
+    return "\n".join(
+        [
+            "pypdf verification: PASS",
+            f"page_count: {len(reader.pages)}",
+            f"page_markers_in_order: {', '.join(markers)}",
+            "footer_numbers_in_order: "
+            + ", ".join(
+                str(START_NUMBER + index) for index in range(PAGE_COUNT)
+            ),
+            f"download_sha256: {hashlib.sha256(pdf_path.read_bytes()).hexdigest()}",
+        ]
+    ) + "\n"
+
+
 def main() -> None:
-    with tempfile.TemporaryDirectory(
-        prefix="pdfquay-page-number-", dir=os.environ.get("TMPDIR")
-    ) as temporary:
-        source = Path(temporary) / "source.pdf"
+    evidence_dir_setting = os.environ.get("PDFQUAY_SMOKE_EVIDENCE_DIR")
+    temporary_context = (
+        tempfile.TemporaryDirectory(
+            prefix="pdfquay-page-number-", dir=os.environ.get("TMPDIR")
+        )
+        if not evidence_dir_setting
+        else None
+    )
+    if temporary_context:
+        temporary = Path(temporary_context.__enter__())
+    else:
+        temporary = Path(evidence_dir_setting).expanduser().resolve()
+        temporary.mkdir(parents=True, exist_ok=True)
+
+    try:
+        source = temporary / "source.pdf"
         create_pdf(source)
         source_bytes = source.read_bytes()
-        downloaded = Path(temporary) / "downloaded-numbered.pdf"
+        downloaded = temporary / "downloaded-numbered.pdf"
+        screenshot = temporary / "browser-screenshot.png" if evidence_dir_setting else None
 
         server = make_server("127.0.0.1", 0, create_app(), threaded=True)
         thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -207,9 +254,14 @@ def main() -> None:
         url = f"http://127.0.0.1:{server.server_port}"
         try:
             wait_until_ready(url)
-            exercise_web_download(url, source, downloaded)
+            exercise_web_download(url, source, downloaded, screenshot)
             assert downloaded.is_file(), "The browser did not download a PDF"
             assert_numbered_pdf(downloaded.read_bytes())
+            verification = verify_with_pypdf(downloaded)
+            if evidence_dir_setting:
+                (temporary / "pypdf-verification.txt").write_text(
+                    verification, encoding="utf-8"
+                )
 
             status, numbered_bytes, headers = post_multipart(
                 url,
@@ -240,8 +292,13 @@ def main() -> None:
             thread.join(timeout=5)
             server.server_close()
             assert not thread.is_alive(), "The local Flask server did not stop"
+    finally:
+        if temporary_context:
+            temporary_context.__exit__(None, None, None)
 
     print("PDFQuay 页码浏览器端到端与 HTTP 冒烟检查通过")
+    if evidence_dir_setting:
+        print(f"浏览器截图、下载 PDF 和 pypdf 核验记录：{temporary}")
 
 
 if __name__ == "__main__":

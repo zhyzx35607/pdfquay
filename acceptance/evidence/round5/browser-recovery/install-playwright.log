@@ -1,0 +1,13 @@
+Looking in indexes: https://mirrors.aliyun.com/pypi/simple/
+Collecting playwright
+  Downloading playwright-1.66.1-py3-none-manylinux1_x86_64.whl (54.8 MB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 54.8/54.8 MB 373.9 kB/s  0:02:25
+Collecting greenlet<4.0.0,>=3.1.1 (from playwright)
+  Downloading greenlet-3.5.6-cp311-cp311-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl (624 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 624.4/624.4 kB 360.9 kB/s  0:00:01
+Installing collected packages: greenlet, playwright
+
+Successfully installed greenlet-3.5.6 playwright-1.66.1
+
+[notice] A new release of pip is available: 26.3 -> 26.3.1
+[notice] To update, run: /data/factory-tmp/auto-20261220-pdfquay-unittest-entry-recovery/pdfquay-current-ci-venv-2esk87xg/bin/python -m pip install --upgrade pip

@@ -72,9 +72,14 @@ def main() -> None:
         os.environ.get("TMPDIR") or tempfile.gettempdir()
     ).expanduser().resolve()
     temporary_root.mkdir(parents=True, exist_ok=True)
-    evidence_root = temporary_root / "pdfquay-current-ci-recovery-evidence"
-    evidence_root.mkdir(parents=True, exist_ok=True)
-    evidence = Path(tempfile.mkdtemp(prefix="recovery-", dir=evidence_root))
+    evidence_setting = os.environ.get("PDFQUAY_SMOKE_EVIDENCE_DIR")
+    if evidence_setting:
+        evidence = Path(evidence_setting).expanduser().resolve()
+        evidence.mkdir(parents=True, exist_ok=True)
+    else:
+        evidence_root = temporary_root / "pdfquay-current-ci-recovery-evidence"
+        evidence_root.mkdir(parents=True, exist_ok=True)
+        evidence = Path(tempfile.mkdtemp(prefix="recovery-", dir=evidence_root))
 
     environment = os.environ.copy()
     environment["TMPDIR"] = str(temporary_root)
@@ -105,7 +110,7 @@ def main() -> None:
             log_path=evidence / "install-playwright.log",
         )
         run_logged(
-            [str(python), str(ROOT / "scripts" / "smoke_bookmark_chapter_split.py")],
+            [str(python), str(ROOT / "scripts" / "smoke_pdf_add_page_numbers.py")],
             cwd=ROOT,
             env=environment,
             log_path=evidence / "browser-smoke.log",
