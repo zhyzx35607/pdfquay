@@ -1,3 +1,30 @@
 {
-  "script_exit_code": 1
+  "script_exit_code": 0,
+  "install_command": "/data/factory-workspaces/auto-20261220-pdfquay-first-use-recovery/.tmp/round2-first-use/pdfquay-first-use-x_z_hb68/environment/venv/bin/python -m pip install --disable-pip-version-check --no-input --no-cache-dir /data/factory-workspaces/auto-20261220-pdfquay-first-use-recovery",
+  "serve_command": "/data/factory-workspaces/auto-20261220-pdfquay-first-use-recovery/.tmp/round2-first-use/pdfquay-first-use-x_z_hb68/environment/venv/bin/python -m pdfquay serve --host 127.0.0.1 --port 0",
+  "server_exit_code": -15,
+  "browser": {
+    "default_tool": "给 PDF 加上页码",
+    "uploaded_preview": "已上传 3 页，页码预览已显示，下载按钮已启用。",
+    "download": "已编号_source.pdf"
+  },
+  "pdf": {
+    "source_sha256": "8ce1189fafbd017d7a5d50c3f6074e5eccfc5c484bb72d706ae969677e5e812b",
+    "source_page_count": 3,
+    "download_page_count": 3,
+    "page_markers_in_order": [
+      "PDFQUAY-FIRST-USE-ALPHA",
+      "PDFQUAY-FIRST-USE-BRAVO",
+      "PDFQUAY-FIRST-USE-CHARLIE"
+    ],
+    "added_page_numbers": [
+      1,
+      2,
+      3
+    ],
+    "source_unchanged": true,
+    "downloaded_bytes": 2101
+  },
+  "browser_executable": "chrome-headless-shell",
+  "result": "通过"
 }

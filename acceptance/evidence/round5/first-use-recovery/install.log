@@ -1,4 +1,4 @@
-命令：/data/factory-workspaces/auto-20261220-pdfquay-first-use-recovery/.tmp/ci-tmp/pdfquay-first-use-ttvw_n2u/environment/venv/bin/python -m pip install --disable-pip-version-check --no-input --no-cache-dir /data/factory-workspaces/auto-20261220-pdfquay-first-use-recovery
+命令：/data/factory-workspaces/auto-20261220-pdfquay-first-use-recovery/.tmp/round2-first-use/pdfquay-first-use-x_z_hb68/environment/venv/bin/python -m pip install --disable-pip-version-check --no-input --no-cache-dir /data/factory-workspaces/auto-20261220-pdfquay-first-use-recovery
 Looking in indexes: https://mirrors.aliyun.com/pypi/simple/
 Processing /data/factory-workspaces/auto-20261220-pdfquay-first-use-recovery
   Installing build dependencies: started
@@ -9,6 +9,33 @@ Processing /data/factory-workspaces/auto-20261220-pdfquay-first-use-recovery
   Preparing metadata (pyproject.toml): finished with status 'done'
 Collecting Flask>=3.0 (from pdfquay==0.1.0)
   Downloading https://mirrors.aliyun.com/pypi/packages/7f/9c/34f6962f9b9e9c71f6e5ed806e0d0ff03c9d1b0b2340088a0cf4bce09b18/flask-3.1.3-py3-none-any.whl (103 kB)
-     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 103.4/103.4 kB 461.1 kB/s eta 0:00:00
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 103.4/103.4 kB 469.0 kB/s eta 0:00:00
 Collecting PyMuPDF<2,>=1.24 (from pdfquay==0.1.0)
   Downloading https://mirrors.aliyun.com/pypi/packages/c7/06/dace3e27af26690cb20bead80dbac42941b0841eb689b8aabbd67dde16f0/pymupdf-1.28.2-cp310-abi3-manylinux_2_28_x86_64.whl (25.8 MB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 25.8/25.8 MB 172.2 kB/s eta 0:00:00
+Collecting pypdf>=4 (from pdfquay==0.1.0)
+  Downloading https://mirrors.aliyun.com/pypi/packages/22/9e/d1dfa9f3fe72390050fff365c34137aab93f9d46771046fdd33ba0281ada/pypdf-7.4.2-py3-none-any.whl (441 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 441.2/441.2 kB 179.7 kB/s eta 0:00:00
+Collecting blinker>=1.9.0 (from Flask>=3.0->pdfquay==0.1.0)
+  Downloading https://mirrors.aliyun.com/pypi/packages/10/cb/f2ad4230dc2eb1a74edf38f1a38b9b52277f75bef262d8908e60d957e13c/blinker-1.9.0-py3-none-any.whl (8.5 kB)
+Collecting click>=8.1.3 (from Flask>=3.0->pdfquay==0.1.0)
+  Downloading https://mirrors.aliyun.com/pypi/packages/31/7d/164b7ffc8624fe9efb4221bf9af485d5c1e41b9ae118045d2b6dc5457d8b/click-8.5.1-py3-none-any.whl (126 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 126.2/126.2 kB 296.6 kB/s eta 0:00:00
+Collecting itsdangerous>=2.2.0 (from Flask>=3.0->pdfquay==0.1.0)
+  Downloading https://mirrors.aliyun.com/pypi/packages/04/96/92447566d16df59b2a776c0fb82dbc4d9e07cd95062562af01e408583fc4/itsdangerous-2.2.0-py3-none-any.whl (16 kB)
+Collecting jinja2>=3.1.2 (from Flask>=3.0->pdfquay==0.1.0)
+  Downloading https://mirrors.aliyun.com/pypi/packages/62/a1/3d680cbfd5f4b8f15abc1d571870c5fc3e594bb582bc3b64ea099db13e56/jinja2-3.1.6-py3-none-any.whl (134 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 134.9/134.9 kB 209.4 kB/s eta 0:00:00
+Collecting markupsafe>=2.1.1 (from Flask>=3.0->pdfquay==0.1.0)
+  Downloading https://mirrors.aliyun.com/pypi/packages/4f/a7/aeedb5140afa41fc74c225e9184ab96723a6e873b6ee1c9fede7283456d8/markupsafe-3.0.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (22 kB)
+Collecting werkzeug>=3.1.0 (from Flask>=3.0->pdfquay==0.1.0)
+  Downloading https://mirrors.aliyun.com/pypi/packages/a1/38/df03f564f43cec2684823f3cccae1a652ee7face1cbaa76fb223096e64d7/werkzeug-3.1.9-py3-none-any.whl (228 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 228.7/228.7 kB 180.3 kB/s eta 0:00:00
+Building wheels for collected packages: pdfquay
+  Building wheel for pdfquay (pyproject.toml): started
+  Building wheel for pdfquay (pyproject.toml): finished with status 'done'
+  Created wheel for pdfquay: filename=pdfquay-0.1.0-py3-none-any.whl size=52091 sha256=87e99a0ca6d064e50813fb59e9ef4414c7391feaf8b47b43b17fddcd18e3cfe0
+  Stored in directory: /data/factory-workspaces/auto-20261220-pdfquay-first-use-recovery/.tmp/round2-first-use/pdfquay-first-use-x_z_hb68/environment/pip-ephem-wheel-cache-_a_e8q3v/wheels/60/37/2a/53e3530451c2ab4257d55e8dbc223ab28cf564a8d5ec83ec2f
+Successfully built pdfquay
+Installing collected packages: pypdf, PyMuPDF, markupsafe, itsdangerous, click, blinker, werkzeug, jinja2, Flask, pdfquay
+Successfully installed Flask-3.1.3 PyMuPDF-1.28.2 blinker-1.9.0 click-8.5.1 itsdangerous-2.2.0 jinja2-3.1.6 markupsafe-3.0.4 pdfquay-0.1.0 pypdf-7.4.2 werkzeug-3.1.9
