@@ -1,0 +1,20 @@
+Bookmark chapter split real-browser smoke test: passed
+Main source: 12 pages; bookmark ranges: 1-2, 3-4, 5-6, 7-8, 9-12
+Selected ZIP independently verified with pypdf:
+前置页.pdf: 2 pages; markers=[1, 2]
+重复章节.pdf: 2 pages; markers=[3, 4]
+末章.pdf: 4 pages; markers=[9, 10, 11, 12]
+Complete ZIP independently verified with pypdf:
+前置页.pdf: 2 pages; markers=[1, 2]
+重复章节.pdf: 2 pages; markers=[3, 4]
+重复章节 (2).pdf: 2 pages; markers=[5, 6]
+第三章.pdf: 2 pages; markers=[7, 8]
+末章.pdf: 4 pages; markers=[9, 10, 11, 12]
+Error cases:
+No level-one bookmarks: PDF 中没有一级书签，无法按章节拆分。
+Same-page level-one bookmarks: 多个一级书签指向同一物理页（同一页），无法确定章节边界。请调整书签后重试。
+Unparseable bookmark target: 第 1 个一级书签“目标无法解析”的目标页无法解析或超出 PDF 页数范围。
+Source SHA-256 unchanged: 9075d5ea64a2c53d7a898a3aa8e9c4210882c5274c4473cb2b5eee9081400e8b
+Unexpected browser console.error, pageerror, HTTP failures: 0
+Expected invalid-preview HTTP 400 responses: 3
+Expected browser HTTP 400 console logs: 3

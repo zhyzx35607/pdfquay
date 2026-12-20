@@ -1,0 +1,51 @@
+commit b329630fe251032f910f873554b197cfc1c3b22d
+Author:     zhyzx35607 <zhyzx35607@users.noreply.github.com>
+AuthorDate: Sun Dec 20 15:40:31 2026 +0000
+Commit:     zhyzx35607 <zhyzx35607@users.noreply.github.com>
+CommitDate: Sun Dec 20 15:40:31 2026 +0000
+
+    修复书签章节拆分验收提示与断言
+
+diff --git a/pdfquay/core.py b/pdfquay/core.py
+index 9bf4d3b..e3ec372 100644
+--- a/pdfquay/core.py
++++ b/pdfquay/core.py
+@@ -383,7 +383,10 @@ def bookmark_chapter_items_bytes(source: bytes) -> list[dict[str, Any]]:
+                 f"第 {number} 个一级书签“{title}”的目标页无法解析或超出 PDF 页数范围。"
+             )
+         if chapters and page_index == chapters[-1][1]:
+-            raise ValueError("多个一级书签指向同一物理页，无法确定章节边界。请调整书签后重试。")
++            raise ValueError(
++                "多个一级书签指向同一物理页（同一页），无法确定章节边界。"
++                "请调整书签后重试。"
++            )
+         if chapters and page_index < chapters[-1][1]:
+             raise ValueError("一级书签目标页不能倒序。请按实际 PDF 页序调整书签后重试。")
+         chapters.append((title, page_index))
+diff --git a/tests/test_bookmark_split_web.py b/tests/test_bookmark_split_web.py
+index e25492b..f7de9cd 100644
+--- a/tests/test_bookmark_split_web.py
++++ b/tests/test_bookmark_split_web.py
+@@ -144,14 +144,17 @@ class BookmarkSplitWebTest(unittest.TestCase):
+             self.assertEqual(len(names), len(set(names)))
+             self.assertTrue(all("重复标题" in name for name in names))
+             self.assertTrue(all(re.search(r"[\u4e00-\u9fff]", name) for name in names))
+-            for name in names:
++            expected_pages_by_name = {
++                "重复标题.pdf": ["PAGE-4"],
++                "重复标题 (2).pdf": ["PAGE-5", "PAGE-6"],
++            }
++            self.assertEqual(set(names), set(expected_pages_by_name))
++            for name, expected_pages in expected_pages_by_name.items():
+                 with self.subTest(name=name):
+                     reader = PdfReader(BytesIO(archive.read(name)))
+                     pages = [page.extract_text().strip() for page in reader.pages]
+-                    self.assertTrue(pages)
+-                    self.assertIn(pages[0], {"PAGE-4", "PAGE-5"})
+-                    self.assertEqual(len(pages), 1)
+-                    self.assertTrue(all(page in {"PAGE-4", "PAGE-5"} for page in pages))
++                    self.assertEqual(len(pages), len(expected_pages))
++                    self.assertEqual(pages, expected_pages)
+ 
+     def test_download_can_select_preface_and_last_chapter(self):
+         items = self._post_preview().get_json()["items"]
