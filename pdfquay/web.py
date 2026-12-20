@@ -12,10 +12,12 @@ from werkzeug.exceptions import RequestEntityTooLarge
 from werkzeug.utils import secure_filename
 
 from .core import (
+    edit_metadata_bytes,
     extract_pages_bytes,
     merge_pdfs_bytes,
     parse_page_ranges,
     pdf_page_count_bytes,
+    read_metadata_bytes,
     rotate_pages_bytes,
     split_batches_bytes,
     split_pages_bytes,
@@ -497,6 +499,39 @@ def create_app() -> Flask:
             return jsonify(error=str(error)), 400
         except Exception:
             return jsonify(error="无法读取该 PDF，请检查文件是否完整且未加密。"), 400
+
+    @app.post("/api/metadata/info")
+    def api_metadata_info():
+        try:
+            data, _name = uploaded_pdf(reject_oversize=True)
+            return jsonify(metadata=read_metadata_bytes(data))
+        except ValueError as error:
+            return jsonify(error=str(error)), 400
+        except Exception:
+            return jsonify(error="无法读取该 PDF，请检查文件是否完整且未加密。"), 400
+
+    @app.post("/api/metadata/edit")
+    def api_metadata_edit():
+        try:
+            data, _original_name = uploaded_pdf(reject_oversize=True)
+            try:
+                updates = json.loads(request.form.get("updates", ""))
+            except (TypeError, json.JSONDecodeError) as error:
+                raise ValueError("元数据修改内容无效，请提供非空 JSON 对象。") from error
+            if not isinstance(updates, dict) or not updates:
+                raise ValueError("元数据修改内容无效，请提供非空 JSON 对象。")
+
+            result = edit_metadata_bytes(data, updates)
+            return send_file(
+                io.BytesIO(result),
+                mimetype="application/pdf",
+                as_attachment=True,
+                download_name="metadata-edited.pdf",
+            )
+        except ValueError as error:
+            return jsonify(error=str(error)), 400
+        except Exception:
+            return jsonify(error="无法编辑 PDF 元数据，请检查文件并重试。"), 400
 
     @app.post("/api/organize/info")
     def api_organize_info():

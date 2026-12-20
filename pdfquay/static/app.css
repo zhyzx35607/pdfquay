@@ -230,7 +230,34 @@ h1 { margin: 0; font-size: clamp(30px, 4.5vw, 43px); line-height: 1.15; letter-s
 .duplex-error:empty { display: none; }
 .duplex-mapping { display: flex; min-height: 130px; max-height: 320px; flex: 1; flex-direction: column; gap: 5px; overflow: auto; margin: 0 0 14px 36px; padding: 9px 10px 9px 31px; border: 1px solid #e7edf4; border-radius: 8px; color: #536b86; background: #f8fafc; font-size: 10px; line-height: 1.55; }
 .duplex-settings .download { flex: 0 0 auto; }
+.metadata-settings { display: flex; min-height: 590px; flex-direction: column; padding: 24px 20px 20px; }
+.metadata-file-field { display: grid; grid-template-columns: 62px minmax(0, 1fr); align-items: center; gap: 8px 10px; margin: 2px 0 10px 36px; padding: 10px 12px; border: 1px dashed #cbd8e6; border-radius: 9px; color: #516177; background: #fbfdff; font-size: 10px; font-weight: 650; cursor: pointer; }
+.metadata-file-field:hover { border-color: #75a7e9; background: #f6faff; }
+.metadata-file-field input { width: 100%; min-width: 0; color: #728198; font: inherit; font-size: 9px; font-weight: 450; }
+.metadata-file-field input::file-selector-button { margin-right: 7px; padding: 5px 7px; border: 1px solid #dce5ef; border-radius: 5px; color: #496684; background: #fff; font: inherit; cursor: pointer; }
+.metadata-file-field small { grid-column: 2; overflow: hidden; color: #8794a5; font-size: 9px; font-weight: 450; text-overflow: ellipsis; white-space: nowrap; }
+.metadata-message { min-height: 15px; margin: 0 0 11px 36px; color: #8491a1; font-size: 10px; line-height: 1.55; }
+.metadata-current { min-width: 0; margin: 0 0 13px 36px; padding: 10px 12px; border: 1px solid #e7edf4; border-radius: 8px; background: #f8fafc; }
+.metadata-current h3 { margin: 0 0 9px; color: #52647a; font-size: 10px; font-weight: 650; }
+.metadata-current-list { display: grid; grid-template-columns: 82px minmax(0, 1fr); gap: 6px 9px; margin: 0; font-size: 10px; line-height: 1.45; }
+.metadata-current-list dt { color: #8290a2; }
+.metadata-current-list dd { min-width: 0; overflow-wrap: anywhere; margin: 0; color: #3d526c; }
+.metadata-edit-fields { min-width: 0; margin: 0 0 13px 36px; padding: 10px; border: 1px solid #e7edf4; border-radius: 8px; }
+.metadata-edit-fields legend { padding: 0 4px; color: #52647a; font-size: 10px; font-weight: 650; }
+.metadata-edit-fields > p { margin: 0 0 9px; color: #8995a6; font-size: 9px; line-height: 1.5; }
+.metadata-edit-list { display: flex; max-height: 220px; flex-direction: column; gap: 7px; overflow: auto; padding-right: 3px; }
+.metadata-edit-row { display: grid; grid-template-columns: minmax(88px, .7fr) minmax(0, 1fr); align-items: center; gap: 9px; }
+.metadata-edit-toggle { display: flex; min-width: 0; align-items: center; gap: 6px; color: #53677e; font-size: 9px; cursor: pointer; }
+.metadata-edit-toggle input { width: 14px; height: 14px; flex: 0 0 14px; margin: 0; accent-color: #2d76db; }
+.metadata-value-field { display: flex; min-width: 0; align-items: center; gap: 7px; color: #8794a5; font-size: 9px; }
+.metadata-value-field > span { flex: 0 0 auto; }
+.metadata-value-field > input, .metadata-value-field > select { width: 100%; min-width: 0; height: 32px; padding: 0 8px; border: 1px solid #e1e7ee; border-radius: 6px; color: #263a52; background: #fff; font: inherit; font-size: 10px; outline: none; }
+.metadata-value-field > input:focus, .metadata-value-field > select:focus { border-color: #75a7e9; box-shadow: 0 0 0 3px #ecf4ff; }
+.metadata-value-field > input:disabled, .metadata-value-field > select:disabled { color: #a7b0bc; background: #f7f8fa; }
+.metadata-edit-toggle input:focus-visible { outline: 3px solid #d4e6ff; outline-offset: 2px; }
+.metadata-settings .download { flex: 0 0 auto; }
 .preview { display: flex; min-height: 590px; flex-direction: column; padding: 24px 25px 15px; background: linear-gradient(180deg, #fff 0%, #fcfdff 100%); }
+.upload-panel[hidden], .preview[hidden] { display: none !important; }
 .preview-head { display: flex; align-items: flex-start; justify-content: space-between; }
 .preview-kicker { display: block; margin-bottom: 5px; color: #94a0b0; font-size: 10px; font-weight: 620; letter-spacing: .04em; }
 .preview-head h2 { font-size: 14px; }
@@ -265,6 +292,12 @@ footer span { padding: 0 5px; color: #c1c9d2; }
   .intro { margin-bottom: 22px; }
   .lede { font-size: 12px; }
   .settings, .preview { padding: 19px 16px; }
+  .metadata-settings { min-height: 0; padding: 19px 12px; }
+  .metadata-file-field, .metadata-message, .metadata-current, .metadata-edit-fields { margin-left: 0; }
+  .metadata-file-field { grid-template-columns: 1fr; }
+  .metadata-file-field small { grid-column: 1; }
+  .metadata-edit-row { grid-template-columns: minmax(78px, .7fr) minmax(0, 1fr); gap: 6px; }
+  .metadata-value-field { gap: 4px; }
   .upload-panel { align-items: stretch; flex-direction: column; gap: 10px; padding: 14px; }
   .upload-panel .section-title { flex-basis: auto; }
   .upload-panel .upload { min-height: 64px; }
