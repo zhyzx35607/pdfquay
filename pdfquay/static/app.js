@@ -2180,6 +2180,9 @@ outlineList.addEventListener("click", (event) => {
 
 download.addEventListener("click", async () => {
   if (!sourceFile || !totalPages) return;
+  clearTimeout(previewTimer);
+  previewTimer = null;
+  previewSequence += 1;
   download.disabled = true;
   status.textContent = "正在生成可下载文件…";
   try {

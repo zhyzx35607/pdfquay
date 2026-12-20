@@ -1,0 +1,17 @@
+127.0.0.1 - - [20/Dec/2026 19:41:30] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 19:41:36] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 19:41:36] "GET /static/app.js HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 19:41:36] "GET /static/app.css HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 19:41:38] "POST /api/organize/info HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 19:41:39] "POST /api/extract/info HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 19:41:39] "POST /api/outline HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 19:41:39] "POST /api/preview HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 19:41:39] "POST /api/preview HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 19:41:40] "POST /api/preview HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 19:41:40] "POST /api/number-pages HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 19:41:43] "POST /api/number-pages HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 19:41:43] "[31m[1mPOST /api/number-pages HTTP/1.1[0m" 400 -
+127.0.0.1 - - [20/Dec/2026 19:41:43] "[31m[1mPOST /api/number-pages HTTP/1.1[0m" 400 -
+127.0.0.1 - - [20/Dec/2026 19:41:43] "[31m[1mPOST /api/number-pages HTTP/1.1[0m" 400 -
+PDFQuay 页码浏览器端到端与 HTTP 冒烟检查通过
+浏览器截图、下载 PDF 和 pypdf 核验记录：/data/factory-workspaces/auto-20261220-pdfquay-unittest-entry-recovery/acceptance/evidence/round5/browser-recovery
