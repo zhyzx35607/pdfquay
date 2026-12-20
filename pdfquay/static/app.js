@@ -1067,8 +1067,16 @@ function setEmpty(message, detail = "") {
 }
 
 function readError(response, fallback) {
-  return response.json().then((body) => {
-    throw new Error(body.error || fallback);
+  return response.text().then((text) => {
+    let body;
+    try {
+      body = JSON.parse(text);
+    } catch {
+      throw new Error(fallback);
+    }
+    throw new Error(body?.error || fallback);
+  }, () => {
+    throw new Error(fallback);
   });
 }
 
@@ -1593,18 +1601,20 @@ function setTool(tool) {
   activeTool = tool;
   fileInput.multiple = tool === "merge";
   introEyebrow.lastChild.textContent = tool === "metadata"
-    ? " PDF 元数据" : tool === "merge" ? " 合并 PDF" : tool === "rotate" ? " 旋转页面" : " 页面整理";
+    ? " PDF 元数据" : tool === "merge" ? " 合并 PDF" : tool === "rotate" ? " 旋转页面" : tool === "duplex" ? " 双面扫描" : " 页面整理";
   introTitle.textContent = tool === "metadata"
-    ? "查看与编辑 PDF 元数据" : tool === "merge" ? "按顺序合并 PDF 文件" : tool === "rotate" ? "按页码旋转 PDF 页面" : "整理 PDF 页面顺序";
+    ? "查看与编辑 PDF 元数据" : tool === "merge" ? "按顺序合并 PDF 文件" : tool === "rotate" ? "按页码旋转 PDF 页面" : tool === "duplex" ? "重组双面扫描 PDF" : "整理 PDF 页面顺序";
   introDescription.textContent = tool === "metadata"
     ? "读取 PDF 文档信息，勾选需要修改的字段并下载副本。"
     : tool === "merge"
       ? "添加多个 PDF 并调整文件顺序，合并后一次下载。文件只在本机处理。"
       : tool === "rotate"
         ? "选择页码范围和旋转角度，导出旋转后的 PDF。文件只在本机处理。"
-        : "拖动页面调整顺序，旋转方向或移除多余页面。文件只在本机处理。";
-  uploadPanel.hidden = tool === "metadata";
-  previewPanel.hidden = tool === "metadata";
+        : tool === "duplex"
+          ? "分别选择正面和背面扫描件，按扫描顺序交错合并。文件只在本机处理。"
+          : "拖动页面调整顺序，旋转方向或移除多余页面。文件只在本机处理。";
+  uploadPanel.hidden = tool === "metadata" || tool === "duplex";
+  previewPanel.hidden = tool === "metadata" || tool === "duplex";
   document.querySelectorAll(".tool-tab").forEach((button) => {
     const active = button.dataset.tool === tool;
     button.classList.toggle("active", active);
@@ -1657,7 +1667,7 @@ fileInput.addEventListener("change", () => {
   const selectedFiles = Array.from(fileInput.files);
   fileInput.value = "";
   if (activeTool === "merge") addMergeFiles(selectedFiles);
-  else loadFile(selectedFiles[0]);
+  else if (activeTool !== "duplex") loadFile(selectedFiles[0]);
 });
 duplexFrontInput.addEventListener("change", () => {
   duplexFrontFile = duplexFrontInput.files[0] || null;
@@ -1685,7 +1695,7 @@ uploadArea.addEventListener("drop", (event) => {
   event.preventDefault();
   uploadArea.classList.remove("dragging");
   if (activeTool === "merge") addMergeFiles(event.dataTransfer.files);
-  else loadFile(event.dataTransfer.files[0]);
+  else if (activeTool !== "duplex") loadFile(event.dataTransfer.files[0]);
 });
 
 document.querySelectorAll(".tool-tab").forEach((button) => {

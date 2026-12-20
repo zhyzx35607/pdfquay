@@ -160,9 +160,9 @@ python scripts/smoke_ordered_pdf_merge.py
 
 将正面和背面扫描件分别保存为两个 PDF，在“双面扫描重组”工具中分别上传，然后选择背面页的扫描顺序并下载重组后的新 PDF。正面和背面 PDF 都须至少有一页；正面页数须与背面相同，或恰好多 1 页。其他页数差异会被拒绝，不会自动丢弃或补造页面；原始文件不会被修改。
 
-例如，三张纸的正面 PDF 页面为“正1、正2、正3”，背面 PDF 页面按相同顺序为“反1、反2、反3”时，选择“背面与正面顺序相同”，输出为“正1、反1、正2、反2、正3、反3”。
+例如，三张纸的正面 PDF 页面为“正1、正2、正3”，背面 PDF 页面按相同顺序为“反1、反2、反3”时，不勾选“背面页序倒序（从最后一页开始）”，输出为“正1、反1、正2、反2、正3、反3”。
 
-如果背面 PDF 页面顺序相反（“反3、反2、反1”），选择“背面与正面顺序相反”，同样会输出“正1、反1、正2、反2、正3、反3”。如果正面 PDF 有 3 页、背面 PDF 有 2 页，也可以重组为“正1、反1、正2、反2、正3”。
+如果背面 PDF 页面顺序相反（“反3、反2、反1”），勾选“背面页序倒序（从最后一页开始）”，同样会输出“正1、反1、正2、反2、正3、反3”。如果正面 PDF 有 3 页、背面 PDF 有 2 页（正面比背面多一页），也可以重组为“正1、反1、正2、反2、正3”。
 
 首次使用时，在仓库根目录安装依赖并启动网页服务：
 
@@ -176,11 +176,11 @@ python -m pip install .
 pdfquay serve --host 127.0.0.1 --port 8000
 ```
 
-打开 <http://127.0.0.1:8000>，选择“双面扫描重组”，分别上传正面 PDF 和背面 PDF，再选择背面顺序。若只需验证功能，可在已激活的虚拟环境中从仓库根目录运行冒烟检查；脚本会自行启动临时网页服务，无需先运行 `pdfquay serve`：
+打开 <http://127.0.0.1:8000>，选择“双面扫描重组”，分别上传正面 PDF 和背面 PDF，再根据背面 PDF 的实际扫描顺序勾选或不勾选“背面页序倒序（从最后一页开始）”。若只需验证功能，可在已激活的虚拟环境中从仓库根目录运行冒烟检查；脚本会自行启动临时网页服务，无需先运行 `pdfquay serve`：
 
 ```bash
 python -m pip install playwright
-python scripts/smoke_pdf_duplex_reassemble.py
+python scripts/smoke_duplex_scan_interleave.py
 ```
 
 冒烟检查只复用运行环境中已预装且兼容的 Chromium，不会下载或安装浏览器；如果找不到兼容版本，检查会失败。
@@ -486,7 +486,7 @@ pdfquay organize input.pdf -o organized.pdf \
 
 ```bash
 python -m pip install playwright
-python scripts/smoke_pdf_duplex_reassemble.py
+python scripts/smoke_duplex_scan_interleave.py
 ```
 
 脚本只复用 Playwright 可找到的预装兼容 Chromium，不会下载或安装浏览器；若环境中找不到兼容版本，检查会失败。脚本会启动真实本机服务，通过浏览器上传 PDF、切换背面顺序、检查页序预览并下载结果；双面扫描输入、下载 PDF、关键页面截图和执行记录保存在 `$TMPDIR` 下新建的临时输出目录中。脚本使用本地生成的 PDF 样例，不会连接第三方服务。
@@ -504,7 +504,7 @@ python scripts/smoke_pdf_batch_split.py
 python scripts/smoke_ordered_pdf_merge.py
 python scripts/smoke_pdf_merge_reorder.py
 python scripts/smoke_pdf_clickable_outline.py
-python scripts/smoke_pdf_duplex_reassemble.py
+python scripts/smoke_duplex_scan_interleave.py
 ```
 
 端到端冒烟检查会生成包含 5 页正文标记、已有书签和旋转页的 PDF，实际启动本机网页服务并通过浏览器操作、下载。检查使用 `pypdf` 核对目录标题与目标页、已有书签、页数、正文顺序和旋转值，并确认源文件哈希不变；同时回归拆分、合并和指定页旋转入口。截图、下载文件和运行日志保存在 `$TMPDIR` 下新建的 `pdfquay-clickable-outline-*` 目录中。
