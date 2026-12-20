@@ -1,0 +1,8 @@
+/data/factory-workspaces/auto-20261220-pdfquay-bookmark-chapter-split/scripts/smoke_bookmark_chapter_split.py:129: DeprecationWarning: Passing positional arguments to PdfWriter.add_outline_item() is deprecated and will be removed in pypdf 8.0.0. Use keyword arguments instead.
+  writer.add_outline_item("目标无法解析", None)
+PDFQuay bookmark chapter split browser smoke test passed
+Verified selection, preface, duplicate names, final chapter, and invalid bookmarks
+Selected ZIP saved to /data/factory-workspaces/auto-20261220-pdfquay-bookmark-chapter-split/acceptance/evidence/round3/bookmark-chapter-split/run-fhvamdrj/bookmark-chapter-split-selected.zip
+Complete ZIP saved to /data/factory-workspaces/auto-20261220-pdfquay-bookmark-chapter-split/acceptance/evidence/round3/bookmark-chapter-split/run-fhvamdrj/bookmark-chapter-split-complete.zip
+Screenshots, logs, extracted PDFs, and report saved under /data/factory-workspaces/auto-20261220-pdfquay-bookmark-chapter-split/acceptance/evidence/round3/bookmark-chapter-split/run-fhvamdrj
+Source SHA-256 unchanged: 9075d5ea64a2c53d7a898a3aa8e9c4210882c5274c4473cb2b5eee9081400e8b

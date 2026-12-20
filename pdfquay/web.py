@@ -3,6 +3,7 @@
 import io
 import json
 import re
+import unicodedata
 import zipfile
 from pathlib import Path
 
@@ -14,6 +15,7 @@ from werkzeug.utils import secure_filename
 from .core import (
     edit_metadata_bytes,
     extract_pages_bytes,
+    bookmark_chapter_items_bytes,
     merge_pdfs_bytes,
     parse_page_ranges,
     pdf_page_count_bytes,
@@ -32,6 +34,29 @@ from .page_organizer import (
 
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 MULTIPART_OVERHEAD_BYTES = 1024 * 1024
+
+
+def _readable_filename_piece(value: str, fallback: str) -> str:
+    basename = value.replace("\\", "/").rsplit("/", 1)[-1]
+    safe = "".join(
+        character
+        for character in basename
+        if unicodedata.category(character)[0] != "C"
+        and character not in '/:*?"<>|'
+    )
+    safe = re.sub(r"\s+", " ", safe).strip(" .")
+    return safe or fallback
+
+
+def _unique_chapter_filename(title: str, used: set[str]) -> str:
+    base = _readable_filename_piece(title, "章节").strip(" .") or "章节"
+    candidate = f"{base}.pdf"
+    suffix = 2
+    while candidate.casefold() in used:
+        candidate = f"{base} ({suffix}).pdf"
+        suffix += 1
+    used.add(candidate.casefold())
+    return candidate
 
 
 def create_app() -> Flask:
@@ -338,6 +363,80 @@ def create_app() -> Flask:
             return jsonify(error=str(error)), 400
         except Exception:
             return jsonify(error="无法导出拆分后的 PDF，请检查文件并重试。"), 400
+
+    @app.post("/api/split/bookmarks/preview")
+    def api_bookmark_split_preview():
+        try:
+            data, _original_name = uploaded_pdf(reject_oversize=True)
+            items = bookmark_chapter_items_bytes(data)
+            return jsonify(
+                page_count=pdf_page_count_bytes(data),
+                items=[
+                    {
+                        key: item[key]
+                        for key in (
+                            "id",
+                            "title",
+                            "start_page",
+                            "end_page",
+                            "page_count",
+                        )
+                    }
+                    for item in items
+                ],
+            )
+        except RequestEntityTooLarge:
+            raise
+        except ValueError as error:
+            return jsonify(error=str(error)), 400
+        except Exception:
+            return jsonify(error="无法读取一级书签，请检查 PDF 文件后重试。"), 400
+
+    @app.post("/api/split/bookmarks/download")
+    def api_bookmark_split_download():
+        try:
+            data, original_name = uploaded_pdf(reject_oversize=True)
+            items = bookmark_chapter_items_bytes(data)
+            requested_ids = request.form.getlist("item_ids")
+            if not requested_ids:
+                raise ValueError("请至少勾选一个前置页或章节。")
+            if len(requested_ids) != len(set(requested_ids)):
+                raise ValueError("章节选择包含重复项目，请重新选择。")
+
+            by_id = {item["id"]: item for item in items}
+            unknown_ids = [item_id for item_id in requested_ids if item_id not in by_id]
+            if unknown_ids:
+                raise ValueError("所选章节已失效，请重新上传并选择章节。")
+
+            selected = [item for item in items if item["id"] in set(requested_ids)]
+            split_pdfs = split_pages_bytes(
+                data, [item["page_indexes"] for item in selected]
+            )
+            archive = io.BytesIO()
+            used_names: set[str] = set()
+            with zipfile.ZipFile(
+                archive, mode="w", compression=zipfile.ZIP_DEFLATED
+            ) as bundle:
+                for item, pdf_bytes in zip(selected, split_pdfs, strict=True):
+                    bundle.writestr(
+                        _unique_chapter_filename(item["title"], used_names),
+                        pdf_bytes,
+                    )
+
+            source_stem = Path(_readable_filename_piece(original_name, "文档")).stem
+            source_stem = _readable_filename_piece(source_stem, "文档")
+            return send_file(
+                io.BytesIO(archive.getvalue()),
+                mimetype="application/zip",
+                as_attachment=True,
+                download_name=f"已拆分章节_{source_stem}.zip",
+            )
+        except RequestEntityTooLarge:
+            raise
+        except ValueError as error:
+            return jsonify(error=str(error)), 400
+        except Exception:
+            return jsonify(error="无法导出所选章节，请检查 PDF 文件后重试。"), 400
 
     @app.post("/api/batch-split/download")
     def api_batch_split_download():
