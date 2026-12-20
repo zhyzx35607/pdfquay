@@ -144,14 +144,17 @@ class BookmarkSplitWebTest(unittest.TestCase):
             self.assertEqual(len(names), len(set(names)))
             self.assertTrue(all("重复标题" in name for name in names))
             self.assertTrue(all(re.search(r"[\u4e00-\u9fff]", name) for name in names))
-            for name in names:
+            expected_pages_by_name = {
+                "重复标题.pdf": ["PAGE-4"],
+                "重复标题 (2).pdf": ["PAGE-5", "PAGE-6"],
+            }
+            self.assertEqual(set(names), set(expected_pages_by_name))
+            for name, expected_pages in expected_pages_by_name.items():
                 with self.subTest(name=name):
                     reader = PdfReader(BytesIO(archive.read(name)))
                     pages = [page.extract_text().strip() for page in reader.pages]
-                    self.assertTrue(pages)
-                    self.assertIn(pages[0], {"PAGE-4", "PAGE-5"})
-                    self.assertEqual(len(pages), 1)
-                    self.assertTrue(all(page in {"PAGE-4", "PAGE-5"} for page in pages))
+                    self.assertEqual(len(pages), len(expected_pages))
+                    self.assertEqual(pages, expected_pages)
 
     def test_download_can_select_preface_and_last_chapter(self):
         items = self._post_preview().get_json()["items"]

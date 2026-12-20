@@ -383,7 +383,10 @@ def bookmark_chapter_items_bytes(source: bytes) -> list[dict[str, Any]]:
                 f"第 {number} 个一级书签“{title}”的目标页无法解析或超出 PDF 页数范围。"
             )
         if chapters and page_index == chapters[-1][1]:
-            raise ValueError("多个一级书签指向同一物理页，无法确定章节边界。请调整书签后重试。")
+            raise ValueError(
+                "多个一级书签指向同一物理页（同一页），无法确定章节边界。"
+                "请调整书签后重试。"
+            )
         if chapters and page_index < chapters[-1][1]:
             raise ValueError("一级书签目标页不能倒序。请按实际 PDF 页序调整书签后重试。")
         chapters.append((title, page_index))
