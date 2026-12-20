@@ -1,0 +1,151 @@
+%PDF-1.7
+%‚„œ”
+1 0 obj
+<<
+/Producer (pypdf)
+>>
+endobj
+2 0 obj
+<<
+/Type /Pages
+/Count 3
+/Kids [ 4 0 R 8 0 R 11 0 R ]
+>>
+endobj
+3 0 obj
+<<
+/Type /Catalog
+/Pages 2 0 R
+>>
+endobj
+4 0 obj
+<<
+/Type /Page
+/MediaBox [ 0 0 512 756 ]
+/Rotate 270
+/Resources 5 0 R
+/Contents [ 7 0 R ]
+/CropBox [ 20 30 484 740 ]
+/Parent 2 0 R
+>>
+endobj
+5 0 obj
+<<
+/Font <<
+/helv 6 0 R
+>>
+>>
+endobj
+6 0 obj
+<<
+/Type /Font
+/Subtype /Type1
+/BaseFont /Helvetica
+/Encoding /WinAnsiEncoding
+>>
+endobj
+7 0 obj
+<<
+/Length 88
+>>
+stream
+
+q
+BT
+1 0 0 1 36 702 Tm
+/helv 18 Tf [<504446515541592d42415443482d504147452d34>]TJ
+ET
+Q
+
+endstream
+endobj
+8 0 obj
+<<
+/Type /Page
+/MediaBox [ 0 0 462 668 ]
+/Rotate 0
+/Resources 9 0 R
+/Contents [ 10 0 R ]
+/Parent 2 0 R
+>>
+endobj
+9 0 obj
+<<
+/Font <<
+/helv 6 0 R
+>>
+>>
+endobj
+10 0 obj
+<<
+/Length 88
+>>
+stream
+
+q
+BT
+1 0 0 1 36 614 Tm
+/helv 18 Tf [<504446515541592d42415443482d504147452d35>]TJ
+ET
+Q
+
+endstream
+endobj
+11 0 obj
+<<
+/Type /Page
+/MediaBox [ 0 0 548 720 ]
+/Rotate 90
+/Resources 12 0 R
+/Contents [ 13 0 R ]
+/CropBox [ 14 18 524 698 ]
+/Parent 2 0 R
+>>
+endobj
+12 0 obj
+<<
+/Font <<
+/helv 6 0 R
+>>
+>>
+endobj
+13 0 obj
+<<
+/Length 88
+>>
+stream
+
+q
+BT
+1 0 0 1 36 666 Tm
+/helv 18 Tf [<504446515541592d42415443482d504147452d36>]TJ
+ET
+Q
+
+endstream
+endobj
+xref
+0 14
+0000000000 65535 f 
+0000000015 00000 n 
+0000000054 00000 n 
+0000000126 00000 n 
+0000000175 00000 n 
+0000000324 00000 n 
+0000000369 00000 n 
+0000000466 00000 n 
+0000000604 00000 n 
+0000000725 00000 n 
+0000000770 00000 n 
+0000000909 00000 n 
+0000001060 00000 n 
+0000001106 00000 n 
+trailer
+<<
+/Size 14
+/Root 3 0 R
+/Info 1 0 R
+>>
+startxref
+1245
+%%EOF

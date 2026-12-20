@@ -1,0 +1,40 @@
+{
+  "items": [
+    {
+      "end_page": 2,
+      "id": "preface",
+      "page_count": 2,
+      "start_page": 1,
+      "title": "前置页"
+    },
+    {
+      "end_page": 4,
+      "id": "chapter-1",
+      "page_count": 2,
+      "start_page": 3,
+      "title": "重复章节"
+    },
+    {
+      "end_page": 6,
+      "id": "chapter-2",
+      "page_count": 2,
+      "start_page": 5,
+      "title": "重复章节"
+    },
+    {
+      "end_page": 8,
+      "id": "chapter-3",
+      "page_count": 2,
+      "start_page": 7,
+      "title": "第三章"
+    },
+    {
+      "end_page": 12,
+      "id": "chapter-4",
+      "page_count": 4,
+      "start_page": 9,
+      "title": "末章"
+    }
+  ],
+  "page_count": 12
+}

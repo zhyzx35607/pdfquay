@@ -1,0 +1,176 @@
+[
+  {
+    "method": "POST",
+    "url": "http://127.0.0.1:42851/api/duplex/download",
+    "status": 200,
+    "content_type": "application/pdf",
+    "response_bytes": 1355
+  },
+  {
+    "method": "POST",
+    "url": "http://127.0.0.1:42851/api/duplex/download",
+    "status": 200,
+    "content_type": "application/pdf",
+    "response_bytes": 1763
+  },
+  {
+    "method": "POST",
+    "url": "http://127.0.0.1:42851/api/duplex/download",
+    "status": 200,
+    "content_type": "application/pdf",
+    "response_bytes": 2168
+  },
+  {
+    "method": "POST",
+    "url": "http://127.0.0.1:42851/api/duplex/info",
+    "status": 200,
+    "response": {
+      "back_pages": 3,
+      "front_pages": 3,
+      "mapping": [
+        {
+          "output_page": 1,
+          "side": "front",
+          "source_file": "front-odd-3-pages.pdf",
+          "source_page": 1
+        },
+        {
+          "output_page": 2,
+          "side": "back",
+          "source_file": "back-same-order-3-pages.pdf",
+          "source_page": 1
+        },
+        {
+          "output_page": 3,
+          "side": "front",
+          "source_file": "front-odd-3-pages.pdf",
+          "source_page": 2
+        },
+        {
+          "output_page": 4,
+          "side": "back",
+          "source_file": "back-same-order-3-pages.pdf",
+          "source_page": 2
+        },
+        {
+          "output_page": 5,
+          "side": "front",
+          "source_file": "front-odd-3-pages.pdf",
+          "source_page": 3
+        },
+        {
+          "output_page": 6,
+          "side": "back",
+          "source_file": "back-same-order-3-pages.pdf",
+          "source_page": 3
+        }
+      ],
+      "output_pages": 6,
+      "reverse_back": false,
+      "valid": true
+    }
+  },
+  {
+    "method": "POST",
+    "url": "http://127.0.0.1:42851/api/duplex/info",
+    "status": 200,
+    "response": {
+      "back_pages": 3,
+      "front_pages": 3,
+      "mapping": [
+        {
+          "output_page": 1,
+          "side": "front",
+          "source_file": "front-odd-3-pages.pdf",
+          "source_page": 1
+        },
+        {
+          "output_page": 2,
+          "side": "back",
+          "source_file": "back-reversed-3-pages.pdf",
+          "source_page": 3
+        },
+        {
+          "output_page": 3,
+          "side": "front",
+          "source_file": "front-odd-3-pages.pdf",
+          "source_page": 2
+        },
+        {
+          "output_page": 4,
+          "side": "back",
+          "source_file": "back-reversed-3-pages.pdf",
+          "source_page": 2
+        },
+        {
+          "output_page": 5,
+          "side": "front",
+          "source_file": "front-odd-3-pages.pdf",
+          "source_page": 3
+        },
+        {
+          "output_page": 6,
+          "side": "back",
+          "source_file": "back-reversed-3-pages.pdf",
+          "source_page": 1
+        }
+      ],
+      "output_pages": 6,
+      "reverse_back": true,
+      "valid": true
+    }
+  },
+  {
+    "method": "POST",
+    "url": "http://127.0.0.1:42851/api/duplex/info",
+    "status": 200,
+    "response": {
+      "back_pages": 2,
+      "front_pages": 3,
+      "mapping": [
+        {
+          "output_page": 1,
+          "side": "front",
+          "source_file": "front-odd-3-pages.pdf",
+          "source_page": 1
+        },
+        {
+          "output_page": 2,
+          "side": "back",
+          "source_file": "back-reversed-2-pages.pdf",
+          "source_page": 2
+        },
+        {
+          "output_page": 3,
+          "side": "front",
+          "source_file": "front-odd-3-pages.pdf",
+          "source_page": 2
+        },
+        {
+          "output_page": 4,
+          "side": "back",
+          "source_file": "back-reversed-2-pages.pdf",
+          "source_page": 1
+        },
+        {
+          "output_page": 5,
+          "side": "front",
+          "source_file": "front-odd-3-pages.pdf",
+          "source_page": 3
+        }
+      ],
+      "output_pages": 5,
+      "reverse_back": true,
+      "valid": true
+    }
+  },
+  {
+    "method": "POST",
+    "url": "http://127.0.0.1:42851/api/duplex/info",
+    "status": 200,
+    "response": {
+      "error": "正反面页数不匹配：背面页数须与正面相同，或比正面少 1 页。",
+      "valid": false
+    }
+  }
+]

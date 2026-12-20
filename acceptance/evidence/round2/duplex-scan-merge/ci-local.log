@@ -1,0 +1,474 @@
++ python -m pip install --no-cache-dir .
+Looking in indexes: https://mirrors.aliyun.com/pypi/simple/
+Processing ./.
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Getting requirements to build wheel: started
+  Getting requirements to build wheel: finished with status 'done'
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Collecting Flask>=3.0 (from pdfquay==0.1.0)
+  Downloading flask-3.1.3-py3-none-any.whl (103 kB)
+Collecting PyMuPDF<2,>=1.24 (from pdfquay==0.1.0)
+  Downloading pymupdf-1.28.2-cp310-abi3-manylinux_2_28_x86_64.whl (25.8 MB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 25.8/25.8 MB 289.7 kB/s  0:01:35
+Collecting pypdf>=4 (from pdfquay==0.1.0)
+  Downloading pypdf-7.4.2-py3-none-any.whl (441 kB)
+Collecting blinker>=1.9.0 (from Flask>=3.0->pdfquay==0.1.0)
+  Downloading blinker-1.9.0-py3-none-any.whl (8.5 kB)
+Collecting click>=8.1.3 (from Flask>=3.0->pdfquay==0.1.0)
+  Downloading click-8.5.1-py3-none-any.whl (126 kB)
+Collecting itsdangerous>=2.2.0 (from Flask>=3.0->pdfquay==0.1.0)
+  Downloading itsdangerous-2.2.0-py3-none-any.whl (16 kB)
+Collecting jinja2>=3.1.2 (from Flask>=3.0->pdfquay==0.1.0)
+  Downloading jinja2-3.1.6-py3-none-any.whl (134 kB)
+Collecting markupsafe>=2.1.1 (from Flask>=3.0->pdfquay==0.1.0)
+  Downloading markupsafe-3.0.4-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (22 kB)
+Collecting werkzeug>=3.1.0 (from Flask>=3.0->pdfquay==0.1.0)
+  Downloading werkzeug-3.1.9-py3-none-any.whl (228 kB)
+Building wheels for collected packages: pdfquay
+  Building wheel for pdfquay (pyproject.toml): started
+  Building wheel for pdfquay (pyproject.toml): finished with status 'done'
+  Created wheel for pdfquay: filename=pdfquay-0.1.0-py3-none-any.whl size=55820 sha256=c99bb1228c7b5e7a1fe93d012f1bbd9bc08928db374512f4d4823e399d981c2e
+  Stored in directory: /tmp/pdfquay-ci-round2-final.4y1orQ/pip-ephem-wheel-cache-mmlhnrcj/wheels/2e/71/66/a2eece2dccb3ebaf492236460810006cb77ba82a18f2e36211
+Successfully built pdfquay
+Installing collected packages: pypdf, PyMuPDF, markupsafe, itsdangerous, click, blinker, werkzeug, jinja2, Flask, pdfquay
+
+Successfully installed Flask-3.1.3 PyMuPDF-1.28.2 blinker-1.9.0 click-8.5.1 itsdangerous-2.2.0 jinja2-3.1.6 markupsafe-3.0.4 pdfquay-0.1.0 pypdf-7.4.2 werkzeug-3.1.9
+
+[notice] A new release of pip is available: 26.3 -> 26.3.1
+[notice] To update, run: pip3 install --upgrade pip
++ python -m pip install --no-cache-dir playwright
+Looking in indexes: https://mirrors.aliyun.com/pypi/simple/
+Collecting playwright
+  Downloading playwright-1.66.1-py3-none-manylinux1_x86_64.whl (54.8 MB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 54.8/54.8 MB 404.4 kB/s  0:02:39
+Collecting greenlet<4.0.0,>=3.1.1 (from playwright)
+  Downloading greenlet-3.5.6-cp311-cp311-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl (624 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 624.4/624.4 kB 360.4 kB/s  0:00:01
+Installing collected packages: greenlet, playwright
+
+Successfully installed greenlet-3.5.6 playwright-1.66.1
+
+[notice] A new release of pip is available: 26.3 -> 26.3.1
+[notice] To update, run: pip3 install --upgrade pip
++ python -m playwright install --with-deps chromium
+Installing dependencies...
+Hit:1 https://dl.google.com/linux/chrome-stable/deb stable InRelease
+Hit:2 http://security.ubuntu.com/ubuntu noble-security InRelease
+Hit:3 http://archive.ubuntu.com/ubuntu noble InRelease
+Hit:4 http://archive.ubuntu.com/ubuntu noble-updates InRelease
+Hit:5 http://archive.ubuntu.com/ubuntu noble-backports InRelease
+Hit:6 https://deb.nodesource.com/node_22.x nodistro InRelease
+Reading package lists...
+Reading package lists...
+Building dependency tree...
+Reading state information...
+libasound2t64 is already the newest version (1.2.11-1ubuntu0.6).
+libatk-bridge2.0-0t64 is already the newest version (2.52.0-1build1).
+libatk1.0-0t64 is already the newest version (2.52.0-1build1).
+libatspi2.0-0t64 is already the newest version (2.52.0-1build1).
+libcairo2 is already the newest version (1.18.0-3build1).
+libcups2t64 is already the newest version (2.4.7-1.2ubuntu7.17).
+libdbus-1-3 is already the newest version (1.14.10-4ubuntu4.2).
+libdrm2 is already the newest version (2.4.125-1ubuntu0.1~24.04.2).
+libgbm1 is already the newest version (25.2.8-0ubuntu0.24.04.5).
+libglib2.0-0t64 is already the newest version (2.80.0-6ubuntu3.10).
+libnspr4 is already the newest version (2:4.35-1.1build1).
+libnss3 is already the newest version (2:3.98-1ubuntu0.3).
+libpango-1.0-0 is already the newest version (1.52.1+ds-1ubuntu0.24.04.1).
+libx11-6 is already the newest version (2:1.8.7-1ubuntu0.1).
+libxcb1 is already the newest version (1.15-1ubuntu2).
+libxcomposite1 is already the newest version (1:0.4.5-1build3).
+libxdamage1 is already the newest version (1:1.1.6-1build1).
+libxext6 is already the newest version (2:1.3.4-1build2).
+libxfixes3 is already the newest version (1:6.0.0-2build1).
+libxkbcommon0 is already the newest version (1.6.0-1build1).
+libxrandr2 is already the newest version (2:1.5.2-2build1).
+xvfb is already the newest version (2:21.1.12-1ubuntu1.9).
+fonts-noto-color-emoji is already the newest version (2.047-0ubuntu0.24.04.1).
+fonts-unifont is already the newest version (1:15.1.01-1build1).
+libfontconfig1 is already the newest version (2.15.0-1.1ubuntu2).
+libfreetype6 is already the newest version (2.13.2+dfsg-1ubuntu0.2).
+xfonts-cyrillic is already the newest version (1:1.0.5+nmu1).
+xfonts-scalable is already the newest version (1:1.0.3-1.3).
+fonts-liberation is already the newest version (1:2.1.5-3).
+fonts-ipafont-gothic is already the newest version (00303-21ubuntu1).
+fonts-wqy-zenhei is already the newest version (0.9.45-8).
+fonts-tlwg-loma-otf is already the newest version (1:0.7.3-1).
+fonts-freefont-ttf is already the newest version (20211204+svn4273-2).
+The following packages were automatically installed and are no longer required:
+  gyp handlebars libcares2 libjs-async libjs-events libjs-inherits
+  libjs-is-typedarray libjs-prettify libjs-regenerate libjs-source-map
+  libjs-sprintf-js libjs-typedarray-to-buffer libre2-10 libssl-dev libuv1-dev
+  node-abbrev node-ampproject-remapping node-ansi-escapes node-ansi-regex
+  node-ansi-styles node-aproba node-are-we-there-yet node-argparse node-arrify
+  node-async node-async-each node-auto-bind
+  node-babel-plugin-add-module-exports node-babel7-runtime node-balanced-match
+  node-base64-js node-binary-extensions node-brace-expansion node-busboy
+  node-camelcase node-caniuse-lite node-chownr node-chrome-trace-event
+  node-ci-info node-cjs-module-lexer node-cli-boxes node-cli-cursor node-clone
+  node-clone-deep node-collection-visit node-color-convert node-color-name
+  node-colors node-commander node-commondir node-concat-stream
+  node-console-control-strings node-convert-source-map node-core-js
+  node-core-js-pure node-core-util-is node-data-uri-to-buffer
+  node-decompress-response node-deep-is node-defaults node-define-property
+  node-delegates node-depd node-diff node-electron-to-chromium node-encoding
+  node-end-of-stream node-err-code node-error-ex node-es-module-lexer
+  node-escape-string-regexp node-eslint-utils node-eslint-visitor-keys
+  node-esquery node-estraverse node-esutils node-events node-fancy-log
+  node-fast-deep-equal node-fast-levenshtein node-fetch node-find-up
+  node-flatted node-for-in node-for-own node-foreground-child
+  node-fs-readdir-recursive node-fs-write-stream-atomic node-fs.realpath
+  node-function-bind node-functional-red-black-tree node-get-caller-file
+  node-get-stream node-get-value node-glob node-globals node-got
+  node-graceful-fs node-growl node-has-flag node-has-unicode node-has-value
+  node-has-values node-hosted-git-info node-iconv-lite node-ieee754 node-iferr
+  node-imurmurhash node-indent-string node-inflight node-inherits node-ini
+  node-interpret node-ip node-ip-regex node-is-arrayish node-is-binary-path
+  node-is-buffer node-is-descriptor node-is-extendable node-is-extglob
+  node-is-path-cwd node-is-plain-obj node-is-plain-object node-is-stream
+  node-is-typedarray node-is-windows node-isarray node-isexe node-isobject
+  node-js-tokens node-jsesc node-json-buffer node-json-parse-better-errors
+  node-json-schema node-json-schema-traverse node-json-stable-stringify
+  node-jsonify node-jsonparse node-kind-of node-levn node-loader-runner
+  node-locate-path node-lodash-packages node-log-driver node-lowercase-keys
+  node-lru-cache node-map-visit node-memfs node-merge-stream
+  node-mimic-response node-minimatch node-minimist node-minipass
+  node-mixin-deep node-mute-stream node-n3 node-negotiator node-neo-async
+  node-npm-run-path node-object-inspect node-object-visit node-once
+  node-optimist node-optionator node-osenv node-p-cancelable node-p-limit
+  node-p-locate node-p-map node-pascalcase node-path-dirname node-path-exists
+  node-path-is-absolute node-path-is-inside node-path-type node-pify
+  node-pkg-dir node-postcss-value-parser node-prelude-ls
+  node-process-nextick-args node-promise-inflight node-promise-retry
+  node-promzard node-prr node-pump node-punycode node-quick-lru
+  node-randombytes node-read node-readable-stream node-rechoir node-regenerate
+  node-regenerate-unicode-properties node-regenerator-runtime
+  node-regenerator-transform node-regexpp node-regjsgen node-repeat-string
+  node-require-directory node-require-from-string node-resolve
+  node-resolve-cwd node-resolve-from node-restore-cursor node-resumer
+  node-retry node-run-queue node-safe-buffer node-sellside-emitter
+  node-serialize-javascript node-set-blocking node-set-immediate-shim
+  node-shebang-command node-shebang-regex node-shell-quote node-signal-exit
+  node-slash node-slice-ansi node-source-list-map node-source-map
+  node-source-map-support node-spdx-correct node-spdx-exceptions
+  node-spdx-expression-parse node-spdx-license-ids node-sprintf-js node-ssri
+  node-stack-utils node-string-decoder node-strip-bom node-strip-json-comments
+  node-supports-color node-tapable node-terser node-text-table node-through
+  node-time-stamp node-to-fast-properties node-tslib node-type-check
+  node-typedarray node-typedarray-to-buffer node-undici
+  node-unicode-canonical-property-names-ecmascript
+  node-unicode-match-property-value-ecmascript
+  node-unicode-property-aliases-ecmascript node-unique-filename
+  node-unset-value node-uri-js node-util-deprecate node-uuid node-v8flags
+  node-validate-npm-package-license node-wcwidth.js node-webpack-sources
+  node-wordwrap node-wrappy node-write-file-atomic node-xtend node-y18n
+  node-yallist node-yaml
+Use 'apt autoremove' to remove them.
+0 upgraded, 0 newly installed, 0 to remove and 128 not upgraded.
++ python -m compileall -q pdfquay
++ python -m unittest discover -s tests -v
+test_generated_batches_preserve_content_geometry_and_rotation (test_batch_split.BatchSplitTest.test_generated_batches_preserve_content_geometry_and_rotation) ... ok
+test_ranges_handle_single_page_and_exact_batches (test_batch_split.BatchSplitTest.test_ranges_handle_single_page_and_exact_batches) ... ok
+test_ranges_include_final_partial_batch (test_batch_split.BatchSplitTest.test_ranges_include_final_partial_batch) ... ok
+test_ranges_reject_non_positive_or_non_integer_values (test_batch_split.BatchSplitTest.test_ranges_reject_non_positive_or_non_integer_values) ... ok
+test_download_rejects_invalid_page_counts_with_chinese_errors (test_batch_split.BatchSplitWebTest.test_download_rejects_invalid_page_counts_with_chinese_errors) ... ok
+test_download_returns_ordered_batches_with_page_ranges_and_metadata (test_batch_split.BatchSplitWebTest.test_download_returns_ordered_batches_with_page_ranges_and_metadata) ... ok
+test_rejects_level_one_bookmarks_on_the_same_page (test_bookmark_chapter_items.BookmarkChapterItemsTest.test_rejects_level_one_bookmarks_on_the_same_page) ... /data/factory-workspaces/auto-20261220-pdfquay-duplex-scan-merge/tests/test_bookmark_chapter_items.py:22: DeprecationWarning: Passing positional arguments to PdfWriter.add_outline_item() is deprecated and will be removed in pypdf 8.0.0. Use keyword arguments instead.
+  outline_items.append(writer.add_outline_item(title, page_index, parent=parent))
+ok
+test_rejects_pdf_without_level_one_bookmarks (test_bookmark_chapter_items.BookmarkChapterItemsTest.test_rejects_pdf_without_level_one_bookmarks) ... ok
+test_rejects_reverse_level_one_targets (test_bookmark_chapter_items.BookmarkChapterItemsTest.test_rejects_reverse_level_one_targets) ... ok
+test_rejects_unresolvable_and_out_of_range_targets (test_bookmark_chapter_items.BookmarkChapterItemsTest.test_rejects_unresolvable_and_out_of_range_targets) ... ok
+test_returns_level_one_chapters_and_preface_ranges (test_bookmark_chapter_items.BookmarkChapterItemsTest.test_returns_level_one_chapters_and_preface_ranges) ... ok
+test_reuses_page_indexes_with_existing_splitter (test_bookmark_chapter_items.BookmarkChapterItemsTest.test_reuses_page_indexes_with_existing_splitter) ... ok
+test_download_can_select_preface_and_last_chapter (test_bookmark_split_web.BookmarkSplitWebTest.test_download_can_select_preface_and_last_chapter) ... ok
+test_download_rejects_unknown_bookmark_target (test_bookmark_split_web.BookmarkSplitWebTest.test_download_rejects_unknown_bookmark_target) ... ok
+test_download_returns_only_selected_chapters_with_unique_chinese_names (test_bookmark_split_web.BookmarkSplitWebTest.test_download_returns_only_selected_chapters_with_unique_chinese_names) ... ok
+test_preview_rejects_multiple_root_bookmarks_on_same_page (test_bookmark_split_web.BookmarkSplitWebTest.test_preview_rejects_multiple_root_bookmarks_on_same_page) ... ok
+test_preview_rejects_pdf_without_root_bookmarks (test_bookmark_split_web.BookmarkSplitWebTest.test_preview_rejects_pdf_without_root_bookmarks) ... ok
+test_preview_rejects_reverse_root_bookmarks_with_distinct_message (test_bookmark_split_web.BookmarkSplitWebTest.test_preview_rejects_reverse_root_bookmarks_with_distinct_message) ... ok
+test_preview_reports_preface_and_root_chapter_ranges (test_bookmark_split_web.BookmarkSplitWebTest.test_preview_reports_preface_and_root_chapter_ranges) ... ok
+test_extract_preserves_source_and_requested_page_order (test_core.CoreSmokeTest.test_extract_preserves_source_and_requested_page_order) ... ok
+test_page_ranges_preserve_requested_order (test_core.CoreSmokeTest.test_page_ranges_preserve_requested_order) ... ok
+test_page_ranges_reject_invalid_input (test_core.CoreSmokeTest.test_page_ranges_reject_invalid_input) ... ok
+test_rotate_bytes_rejects_invalid_angles_and_page_indexes (test_core.CoreSmokeTest.test_rotate_bytes_rejects_invalid_angles_and_page_indexes) ... ok
+test_rotate_bytes_rotates_only_selected_pages_and_preserves_all_pages (test_core.CoreSmokeTest.test_rotate_bytes_rotates_only_selected_pages_and_preserves_all_pages) ... ok
+test_interleaves_equal_and_one_short_back_inputs (test_duplex_reassembly.DuplexPageMappingTest.test_interleaves_equal_and_one_short_back_inputs) ... ok
+test_interleaves_odd_page_input_with_explicit_trailing_front_page (test_duplex_reassembly.DuplexPageMappingTest.test_interleaves_odd_page_input_with_explicit_trailing_front_page) ... ok
+test_mapping_includes_uploaded_source_file_names (test_duplex_reassembly.DuplexPageMappingTest.test_mapping_includes_uploaded_source_file_names) ... ok
+test_reassembles_interleaved_pages_preserving_content_size_and_rotation (test_duplex_reassembly.DuplexPageMappingTest.test_reassembles_interleaved_pages_preserving_content_size_and_rotation) ... ok
+test_rejects_illegal_source_page_count_difference (test_duplex_reassembly.DuplexPageMappingTest.test_rejects_illegal_source_page_count_difference) ... ok
+test_rejects_incomplete_duplicate_and_noncanonical_mappings (test_duplex_reassembly.DuplexPageMappingTest.test_rejects_incomplete_duplicate_and_noncanonical_mappings) ... ok
+test_rejects_invalid_page_counts (test_duplex_reassembly.DuplexPageMappingTest.test_rejects_invalid_page_counts) ... ok
+test_info_and_download_follow_normal_reverse_and_odd_mappings (test_duplex_reassembly.DuplexWebTest.test_info_and_download_follow_normal_reverse_and_odd_mappings) ... ok
+test_info_reports_mismatched_page_counts_and_download_rejects_them (test_duplex_reassembly.DuplexWebTest.test_info_reports_mismatched_page_counts_and_download_rejects_them) ... ok
+test_merges_multiple_pdfs_in_supplied_file_and_page_order (test_merge.MergePdfsTest.test_merges_multiple_pdfs_in_supplied_file_and_page_order) ... ok
+test_rejects_corrupt_or_encrypted_input_without_writing_or_mutating (test_merge.MergePdfsTest.test_rejects_corrupt_or_encrypted_input_without_writing_or_mutating) ... invalid pdf header: b'not a'
+EOF marker not found
+ok
+test_rejects_empty_input_and_input_output_alias_without_mutation (test_merge.MergePdfsTest.test_rejects_empty_input_and_input_output_alias_without_mutation) ... ok
+test_edit_accepts_slash_prefixed_info_keys (test_metadata.MetadataTest.test_edit_accepts_slash_prefixed_info_keys) ... ok
+test_edit_preserves_unselected_metadata_and_all_pages (test_metadata.MetadataTest.test_edit_preserves_unselected_metadata_and_all_pages) ... ok
+test_edit_rejects_unsupported_keys_and_non_string_values (test_metadata.MetadataTest.test_edit_rejects_unsupported_keys_and_non_string_values) ... ok
+test_read_and_edit_reject_invalid_pdfs (test_metadata.MetadataTest.test_read_and_edit_reject_invalid_pdfs) ... invalid pdf header: b'not a'
+EOF marker not found
+invalid pdf header: b'not a'
+EOF marker not found
+ok
+test_read_returns_slash_free_keys_and_values (test_metadata.MetadataTest.test_read_returns_slash_free_keys_and_values) ... ok
+test_merge_bytes_preserves_file_and_page_order_without_mutating_sources (test_ordered_merge.OrderedMergeCoreTest.test_merge_bytes_preserves_file_and_page_order_without_mutating_sources) ... ok
+test_merge_bytes_rejects_fewer_than_two_files_and_invalid_documents (test_ordered_merge.OrderedMergeCoreTest.test_merge_bytes_rejects_fewer_than_two_files_and_invalid_documents) ... invalid pdf header: b'bad P'
+EOF marker not found
+EOF marker not found
+ok
+test_merge_bytes_rejects_invalid_page_mappings (test_ordered_merge.OrderedMergeCoreTest.test_merge_bytes_rejects_invalid_page_mappings) ... ok
+test_merge_bytes_uses_complete_page_mapping (test_ordered_merge.OrderedMergeCoreTest.test_merge_bytes_uses_complete_page_mapping) ... ok
+test_download_applies_complete_page_mapping (test_ordered_merge.OrderedMergeWebTest.test_download_applies_complete_page_mapping) ... ok
+test_download_interleaves_two_multipage_pdfs_preserving_every_page (test_ordered_merge.OrderedMergeWebTest.test_download_interleaves_two_multipage_pdfs_preserving_every_page) ... ok
+test_download_merges_files_in_order_as_attachment (test_ordered_merge.OrderedMergeWebTest.test_download_merges_files_in_order_as_attachment) ... ok
+test_download_rejects_malformed_and_invalid_page_mappings (test_ordered_merge.OrderedMergeWebTest.test_download_rejects_malformed_and_invalid_page_mappings) ... ok
+test_info_reports_ordered_file_page_counts (test_ordered_merge.OrderedMergeWebTest.test_info_reports_ordered_file_page_counts) ... ok
+test_merge_preview_rejects_invalid_output_page_and_mapping (test_ordered_merge.OrderedMergeWebTest.test_merge_preview_rejects_invalid_output_page_and_mapping) ... ok
+test_merge_preview_renders_requested_output_page (test_ordered_merge.OrderedMergeWebTest.test_merge_preview_renders_requested_output_page) ... ok
+test_reordered_files_are_consistent_between_info_and_download (test_ordered_merge.OrderedMergeWebTest.test_reordered_files_are_consistent_between_info_and_download) ... ok
+test_routes_reject_missing_single_invalid_and_encrypted_uploads (test_ordered_merge.OrderedMergeWebTest.test_routes_reject_missing_single_invalid_and_encrypted_uploads) ... invalid pdf header: b'not a'
+EOF marker not found
+invalid pdf header: b'not a'
+EOF marker not found
+ok
+test_upload_limit_counts_file_bytes_and_allows_multipart_overhead (test_ordered_merge.OrderedMergeWebTest.test_upload_limit_counts_file_bytes_and_allows_multipart_overhead) ... invalid pdf header: b'1234'
+EOF marker not found
+EOF marker not found
+ok
+test_read_and_write_two_level_outline_preserves_original_pages (test_outline_editor.OutlineEditorSmokeTest.test_read_and_write_two_level_outline_preserves_original_pages) ... /data/factory-workspaces/auto-20261220-pdfquay-duplex-scan-merge/pdfquay/outline_editor/__init__.py:75: DeprecationWarning: Passing positional arguments to PdfWriter.add_outline_item() is deprecated and will be removed in pypdf 8.0.0. Use keyword arguments instead.
+  item_ref = writer.add_outline_item(title, page - 1, parent=parent if level == 2 else None)
+ok
+test_download_preserves_submitted_outline_pages_and_rotation (test_outline_web.OutlineWebTest.test_download_preserves_submitted_outline_pages_and_rotation) ... ok
+test_download_rejects_invalid_outlines_with_chinese_errors (test_outline_web.OutlineWebTest.test_download_rejects_invalid_outlines_with_chinese_errors) ... ok
+test_outline_api_reads_existing_two_level_bookmarks (test_outline_web.OutlineWebTest.test_outline_api_reads_existing_two_level_bookmarks) ... ok
+test_cli_refuses_source_existing_output_and_missing_parent (test_page_extraction.PageExtractionCliTest.test_cli_refuses_source_existing_output_and_missing_parent) ... ok
+test_cli_rejects_bad_ranges_without_writing_output (test_page_extraction.PageExtractionCliTest.test_cli_rejects_bad_ranges_without_writing_output) ... ok
+test_cli_writes_one_pdf_in_requested_order (test_page_extraction.PageExtractionCliTest.test_cli_writes_one_pdf_in_requested_order) ... ok
+test_bytes_reject_invalid_and_encrypted_pdfs (test_page_extraction.PageExtractionCoreTest.test_bytes_reject_invalid_and_encrypted_pdfs) ... invalid pdf header: b'not a'
+EOF marker not found
+ok
+test_bytes_reject_invalid_indexes (test_page_extraction.PageExtractionCoreTest.test_bytes_reject_invalid_indexes) ... ok
+test_file_extraction_preserves_order_duplicates_and_geometry (test_page_extraction.PageExtractionCoreTest.test_file_extraction_preserves_order_duplicates_and_geometry) ... ok
+test_file_extraction_refuses_to_overwrite_source (test_page_extraction.PageExtractionCoreTest.test_file_extraction_refuses_to_overwrite_source) ... ok
+test_file_extraction_rejects_invalid_indexes_without_writing (test_page_extraction.PageExtractionCoreTest.test_file_extraction_rejects_invalid_indexes_without_writing) ... ok
+test_ranges_and_bytes_preserve_order_duplicates_and_geometry (test_page_extraction.PageExtractionCoreTest.test_ranges_and_bytes_preserve_order_duplicates_and_geometry) ... ok
+test_ranges_reject_empty_malformed_and_out_of_range_values (test_page_extraction.PageExtractionCoreTest.test_ranges_reject_empty_malformed_and_out_of_range_values) ... ok
+test_ranges_support_intervals_single_pages_and_written_order (test_page_extraction.PageExtractionCoreTest.test_ranges_support_intervals_single_pages_and_written_order) ... ok
+test_single_page_extraction_preserves_crop_geometry (test_page_extraction.PageExtractionCoreTest.test_single_page_extraction_preserves_crop_geometry) ... ok
+test_split_bytes_rejects_empty_groups_and_out_of_range_indexes (test_page_extraction.PageExtractionCoreTest.test_split_bytes_rejects_empty_groups_and_out_of_range_indexes) ... ok
+test_split_bytes_writes_each_page_group_as_separate_pdf (test_page_extraction.PageExtractionCoreTest.test_split_bytes_writes_each_page_group_as_separate_pdf) ... ok
+test_download_rejects_invalid_ranges_with_chinese_json (test_page_extraction.PageExtractionWebTest.test_download_rejects_invalid_ranges_with_chinese_json) ... ok
+test_download_routes_return_one_pdf_with_order_and_duplicates (test_page_extraction.PageExtractionWebTest.test_download_routes_return_one_pdf_with_order_and_duplicates) ... ok
+test_info_normalizes_ranges_without_sorting_or_removing_duplicates (test_page_extraction.PageExtractionWebTest.test_info_normalizes_ranges_without_sorting_or_removing_duplicates) ... ok
+test_preview_rejects_out_of_range_output_positions (test_page_extraction.PageExtractionWebTest.test_preview_rejects_out_of_range_output_positions) ... ok
+test_preview_uses_output_position_to_select_original_page (test_page_extraction.PageExtractionWebTest.test_preview_uses_output_position_to_select_original_page) ... ok
+test_routes_reject_missing_invalid_and_encrypted_uploads (test_page_extraction.PageExtractionWebTest.test_routes_reject_missing_invalid_and_encrypted_uploads) ... invalid pdf header: b'not a'
+EOF marker not found
+invalid pdf header: b'not a'
+EOF marker not found
+invalid pdf header: b'not a'
+EOF marker not found
+invalid pdf header: b'not a'
+EOF marker not found
+invalid pdf header: b'not a'
+EOF marker not found
+ok
+test_split_download_rejects_missing_and_invalid_ranges_with_chinese_json (test_page_extraction.PageExtractionWebTest.test_split_download_rejects_missing_and_invalid_ranges_with_chinese_json) ... ok
+test_split_download_returns_zip_with_one_pdf_per_repeated_range (test_page_extraction.PageExtractionWebTest.test_split_download_returns_zip_with_one_pdf_per_repeated_range) ... ok
+test_cli_outputs_new_file_and_rejects_overwriting_source (test_page_numbers.PageNumbersSmokeTest.test_cli_outputs_new_file_and_rejects_overwriting_source) ... ok
+test_numbering_preserves_mixed_page_geometry_and_content (test_page_numbers.PageNumbersSmokeTest.test_numbering_preserves_mixed_page_geometry_and_content) ... ok
+test_three_footer_positions_render_in_their_visual_regions (test_page_numbers.PageNumbersSmokeTest.test_three_footer_positions_render_in_their_visual_regions) ... ok
+test_web_number_pages_rejects_empty_pdf_with_chinese_error (test_page_numbers.PageNumbersSmokeTest.test_web_number_pages_rejects_empty_pdf_with_chinese_error) ... ok
+test_web_number_pages_rejects_invalid_options_with_chinese_errors (test_page_numbers.PageNumbersSmokeTest.test_web_number_pages_rejects_invalid_options_with_chinese_errors) ... ok
+test_web_preview_and_download_process_uploaded_pdf (test_page_numbers.PageNumbersSmokeTest.test_web_preview_and_download_process_uploaded_pdf) ... ok
+test_cli_orders_pages_rotates_and_preserves_source (test_page_organizer_cli.PageOrganizerCliSmokeTest.test_cli_orders_pages_rotates_and_preserves_source) ... ok
+test_download_accepts_each_supported_angle (test_page_rotation.PageRotationWebTest.test_download_accepts_each_supported_angle) ... ok
+test_download_rejects_invalid_pdfs (test_page_rotation.PageRotationWebTest.test_download_rejects_invalid_pdfs) ... invalid pdf header: b'not a'
+EOF marker not found
+ok
+test_download_rejects_missing_and_invalid_ranges (test_page_rotation.PageRotationWebTest.test_download_rejects_missing_and_invalid_ranges) ... ok
+test_download_rejects_unsupported_angles (test_page_rotation.PageRotationWebTest.test_download_rejects_unsupported_angles) ... ok
+test_download_reports_oversized_uploads (test_page_rotation.PageRotationWebTest.test_download_reports_oversized_uploads) ... ok
+test_download_rotates_only_selected_one_based_pages (test_page_rotation.PageRotationWebTest.test_download_rotates_only_selected_one_based_pages) ... ok
+test_rotation_summary_shows_selected_page_count_and_angle (test_page_rotation.PageRotationWebTest.test_rotation_summary_shows_selected_page_count_and_angle) ... 127.0.0.1 - - [20/Dec/2026 23:20:11] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 23:20:11] "GET /static/app.css HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 23:20:11] "GET /static/app.js HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 23:20:13] "POST /api/organize/info HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 23:20:14] "POST /api/extract/info HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 23:20:14] "POST /api/outline HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 23:20:14] "POST /api/preview HTTP/1.1" 200 -
+ok
+
+----------------------------------------------------------------------
+Ran 95 tests in 85.815s
+
+OK
++ python tests/e2e_smoke.py
+pypdf reopened saved CLI and HTTP downloads: 5 numbered pages in BODY-PAGE-1..5 order; organizer download order verified
+PDFQuay CLI and local web smoke tests passed
++ python scripts/smoke_pdf_metadata_edit.py
+127.0.0.1 - - [20/Dec/2026 23:20:46] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 23:20:46] "POST /api/metadata/info HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 23:20:46] "POST /api/metadata/edit HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 23:20:46] "[31m[1mPOST /api/metadata/info HTTP/1.1[0m" 400 -
+invalid pdf header: b'not a'
+EOF marker not found
+127.0.0.1 - - [20/Dec/2026 23:20:46] "[31m[1mPOST /api/metadata/info HTTP/1.1[0m" 400 -
+127.0.0.1 - - [20/Dec/2026 23:20:46] "[31m[1mPOST /api/metadata/edit HTTP/1.1[0m" 400 -
+invalid pdf header: b'not a'
+EOF marker not found
+127.0.0.1 - - [20/Dec/2026 23:20:46] "[31m[1mPOST /api/metadata/edit HTTP/1.1[0m" 400 -
+127.0.0.1 - - [20/Dec/2026 23:20:46] "[31m[1mPOST /api/metadata/edit HTTP/1.1[0m" 400 -
+PDFQuay metadata HTTP smoke test passed
+Edited title and author; preserved subject, pages, text, and original SHA-256
+Missing, invalid-upload, and empty-value errors contain Simplified Chinese
++ python scripts/smoke_pdf_add_page_numbers.py
+127.0.0.1 - - [20/Dec/2026 23:20:49] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 23:20:52] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 23:20:52] "GET /static/app.css HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 23:20:52] "GET /static/app.js HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 23:20:53] "POST /api/organize/info HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 23:20:53] "POST /api/extract/info HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 23:20:53] "POST /api/outline HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 23:20:54] "POST /api/preview HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 23:20:54] "POST /api/preview HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 23:20:54] "POST /api/number-pages HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 23:20:54] "POST /api/preview HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 23:20:56] "POST /api/number-pages HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 23:20:56] "[31m[1mPOST /api/number-pages HTTP/1.1[0m" 400 -
+127.0.0.1 - - [20/Dec/2026 23:20:56] "[31m[1mPOST /api/number-pages HTTP/1.1[0m" 400 -
+127.0.0.1 - - [20/Dec/2026 23:20:56] "[31m[1mPOST /api/number-pages HTTP/1.1[0m" 400 -
+PDFQuay 页码浏览器端到端与 HTTP 冒烟检查通过
+浏览器截图、下载 PDF 和 pypdf 核验记录：/tmp/pdfquay-ci-round2-final.4y1orQ/duplex-scan-merge-evidence
++ python scripts/smoke_page_extract.py
+PDFQuay page-extract HTTP smoke test passed
++ python scripts/smoke_pdf_page_extract.py
+PDFQuay page-extract browser smoke test passed
+pypdf verified page order [4, 2, 3, 2] and preserved source rotations
+Source SHA-256 unchanged: 8ee5d0e394c4eda5d69353fef815ffbfac15b4e2a21fb87cd47e7e234c562c13
+Browser console.error, pageerror, HTTP 5xx: 0
++ python scripts/smoke_pdf_page_rotation.py
+PDFQuay page-rotation browser smoke test passed
+UI and API range errors matched their Chinese messages
+pypdf verified five pages in order and additive selected-page rotations
+Downloaded PDF saved to /tmp/pdfquay-ci-round2-final.4y1orQ/duplex-scan-merge-evidence/downloaded-rotated.pdf
+Screenshot saved to /tmp/pdfquay-ci-round2-final.4y1orQ/duplex-scan-merge-evidence/page-rotation-after-download.png
+Source SHA-256 unchanged: 7e86392a6ab8df2ec84367a2545058a4d72c74036dcae224d62f41124ebc7fbe
+Browser console.error, pageerror, HTTP 5xx: 0
++ python scripts/smoke_pdf_rotate_selected_pages.py
+开始 PDF 指定页面旋转浏览器冒烟检查。
+检查通过：共 5 页；页码范围 1,3-5（第 1, 3, 4, 5 页）旋转 90°，源文件未改变。
+证据目录：/tmp/pdfquay-ci-round2-final.4y1orQ/pdfquay-rotate-selected-pages-20261220T232127Z-us4f7jzf
+返回码：0
++ python scripts/smoke_pdf_split_ranges.py
+PDFQuay 按页码拆分 HTTP 冒烟检查通过
++ python scripts/smoke_pdf_batch_split.py
+PDFQuay fixed-count batch-split browser smoke test passed
+Browser verified 7 pages at 3/page and 8/page, invalid values, and 1 page at 10/page
+ZIP verified 3/3/1 and 7/1 member counts, page content, rotations, media boxes, and crop boxes
+Seven-page ZIP extracted and independently verified at /tmp/pdfquay-ci-round2-final.4y1orQ/duplex-scan-merge-evidence/extracted-seven-page-zip
+Downloaded seven-page ZIP saved to /tmp/pdfquay-ci-round2-final.4y1orQ/duplex-scan-merge-evidence/batch-seven-pages.zip
+Downloaded oversized-batch ZIP saved to /tmp/pdfquay-ci-round2-final.4y1orQ/duplex-scan-merge-evidence/batch-seven-pages-one-file.zip
+Downloaded one-page ZIP saved to /tmp/pdfquay-ci-round2-final.4y1orQ/duplex-scan-merge-evidence/batch-one-page.zip
+Screenshots and diagnostics saved under /tmp/pdfquay-ci-round2-final.4y1orQ/duplex-scan-merge-evidence
+Service log saved to /tmp/pdfquay-ci-round2-final.4y1orQ/duplex-scan-merge-evidence/service.log (22 lines)
+Source SHA-256 unchanged: 7c8e7ce401e3b80fcdd36dc8698ba30e9aa91141c4f83f2ded37a97b88222f48; one-page source: 9f64ae4bcf561198061d0f5045c800bfb49451acf97d3902737b12dbd46b1ffa
+Browser console.error, pageerror, HTTP 5xx: 0
++ python scripts/smoke_bookmark_chapter_split.py
+/data/factory-workspaces/auto-20261220-pdfquay-duplex-scan-merge/scripts/smoke_bookmark_chapter_split.py:129: DeprecationWarning: Passing positional arguments to PdfWriter.add_outline_item() is deprecated and will be removed in pypdf 8.0.0. Use keyword arguments instead.
+  writer.add_outline_item("目标无法解析", None)
+PDFQuay bookmark chapter split browser smoke test passed
+Verified selection, preface, duplicate names, final chapter, and invalid bookmarks
+Selected ZIP saved to /tmp/pdfquay-ci-round2-final.4y1orQ/duplex-scan-merge-evidence/run-c7zczrhr/bookmark-chapter-split-selected.zip
+Complete ZIP saved to /tmp/pdfquay-ci-round2-final.4y1orQ/duplex-scan-merge-evidence/run-c7zczrhr/bookmark-chapter-split-complete.zip
+Screenshots, logs, extracted PDFs, and report saved under /tmp/pdfquay-ci-round2-final.4y1orQ/duplex-scan-merge-evidence/run-c7zczrhr
+Source SHA-256 unchanged: 354dfee2c1d6eab36217125acadd0294e4f22ed7eb35f7a92f417bfd82657b11
++ python scripts/smoke_ordered_pdf_merge.py
+PDFQuay 有序合并 HTTP 冒烟测试通过
++ python scripts/smoke_pdf_merge_reorder.py
+PDFQuay 文件与页面顺序 Playwright 浏览器冒烟测试通过
++ python scripts/smoke_pdf_clickable_outline.py
+2026-12-20 23:22:53,403 INFO Evidence directory: /tmp/pdfquay-ci-round2-final.4y1orQ/pdfquay-clickable-outline-9qo55500
+2026-12-20 23:22:53,478 INFO Created 5-page source fixture with an existing outline
+2026-12-20 23:22:55,306 INFO Local service is ready at http://127.0.0.1:38113
+2026-12-20 23:23:00,764 INFO Browser uploaded the real source PDF and loaded its outline
+2026-12-20 23:23:03,887 INFO Browser added outline rows in order with pages: [1, 4, 3]
+2026-12-20 23:23:04,784 INFO Browser showed feedback for an empty outline title
+2026-12-20 23:23:06,170 INFO Browser showed feedback for an out-of-range outline page
+2026-12-20 23:23:10,306 INFO Browser verified accurate jumps for all original and added bookmarks
+2026-12-20 23:23:11,597 INFO Browser deleted the final added outline row and preserved the remaining order
+2026-12-20 23:23:13,199 INFO Browser showed feedback for an empty outline
+2026-12-20 23:23:13,498 INFO Browser outline PDF download saved to /tmp/pdfquay-ci-round2-final.4y1orQ/pdfquay-clickable-outline-9qo55500/outline-ui.pdf
+2026-12-20 23:23:13,605 INFO Outline download contains the expected pages, rotations, and bookmarks
+2026-12-20 23:23:13,688 INFO Split API returned the expected page groups
+2026-12-20 23:23:13,778 INFO Merge API returned the source and secondary pages in upload order
+2026-12-20 23:23:13,867 INFO Rotation API changed only selected pages and retained existing rotation
+2026-12-20 23:23:13,890 INFO Outline API rejected an empty outline with the expected error
+2026-12-20 23:23:13,890 INFO Source fixture SHA256 remains unchanged: ab15829bb606bdeffecc55b232ab80a7f5d2808ada7375044d3b2daced836f71
+2026-12-20 23:23:13,890 INFO All clickable outline smoke checks passed
++ python scripts/smoke_duplex_scan_interleave.py
+PDFQuay duplex reassembly browser smoke test passed: /tmp/pdfquay-ci-round2-final.4y1orQ/duplex-scan-merge-evidence
+证据目录：/tmp/pdfquay-ci-round2-final.4y1orQ/duplex-scan-merge-evidence
+实际 HTTP 请求：
+  POST http://127.0.0.1:38741/api/duplex/download -> HTTP 200
+  POST http://127.0.0.1:38741/api/duplex/download -> HTTP 200
+  POST http://127.0.0.1:38741/api/duplex/download -> HTTP 200
+  POST http://127.0.0.1:38741/api/duplex/info -> HTTP 200
+  POST http://127.0.0.1:38741/api/duplex/info -> HTTP 200
+  POST http://127.0.0.1:38741/api/duplex/info -> HTTP 200
+  POST http://127.0.0.1:38741/api/duplex/info -> HTTP 200
+下载产物（same_order）：/tmp/pdfquay-ci-round2-final.4y1orQ/duplex-scan-merge-evidence/download-same-order.pdf
+  独立读取输出页码：1、2、3、4、5、6
+  独立读取来源标记：FRONT-1、BACK-2、FRONT-3、BACK-4、FRONT-5、BACK-6
+下载产物（reverse_order）：/tmp/pdfquay-ci-round2-final.4y1orQ/duplex-scan-merge-evidence/download-reverse-order.pdf
+  独立读取输出页码：1、2、3、4、5、6
+  独立读取来源标记：FRONT-1、BACK-2、FRONT-3、BACK-4、FRONT-5、BACK-6
+下载产物（reverse_with_one_extra_front）：/tmp/pdfquay-ci-round2-final.4y1orQ/duplex-scan-merge-evidence/download-reverse-one-extra-front.pdf
+  独立读取输出页码：1、2、3、4、5
+  独立读取来源标记：FRONT-1、BACK-2、FRONT-3、BACK-4、FRONT-5
+关键断言：
+  one_page_source: 通过
+  one_extra_front_mapping: 通过
+  same_order: 通过
+  same_order_output_pages: 通过
+  reverse_order: 通过
+  reverse_order_output_pages: 通过
+  reverse_back_order: 通过
+  one_extra_front_output: 通过
+  invalid_count_ui_hint: 通过
+  invalid_count_ui_button_disabled: 通过
+  invalid_count_ui_no_download_event: 通过
+  invalid_count_ui_no_download_request: 通过
+  source_hashes_unchanged: 通过
++ python scripts/smoke_duplex_scan_merge.py
+双面扫描合并真实浏览器验收通过：/tmp/pdfquay-ci-round2-final.4y1orQ/duplex-scan-merge-evidence
+two_pages_default_forward：FRONT-1、BACK-1、FRONT-2、BACK-2
+reverse_file_unchecked：FRONT-1、BACK-2、FRONT-2、BACK-1
+reverse_file_checked：FRONT-1、BACK-1、FRONT-2、BACK-2
+three_plus_two：FRONT-1、BACK-1、FRONT-2、BACK-2、FRONT-3
+正面1页-反面3页：提示明确；下载按钮禁用；下载事件/请求均为 0/0
+正面3页-反面1页：提示明确；下载按钮禁用；下载事件/请求均为 0/0
+浏览器 console.error：
+日志、JSON 结果及截图：/tmp/pdfquay-ci-round2-final.4y1orQ/duplex-scan-merge-evidence
++ python -m pdfquay --help
+usage: pdfquay [-h] {number-pages,organize,extract-pages,serve} ...
+
+在本机整理 PDF 文件。
+
+positional arguments:
+  {number-pages,organize,extract-pages,serve}
+    number-pages        为 PDF 页面添加页码
+    organize            调整 PDF 页面顺序、旋转或移除页面
+    extract-pages       按页码范围抽取页面到一个新 PDF
+    serve               启动本机网页工具
+
+options:
+  -h, --help            显示帮助并退出
+WORKFLOW_EXIT_CODE=0

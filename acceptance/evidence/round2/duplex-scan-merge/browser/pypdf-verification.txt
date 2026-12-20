@@ -1,0 +1,5 @@
+pypdf verification: PASS
+page_count: 4
+page_markers_in_order: PDFQUAY-NUMBER-PAGE-1, PDFQUAY-NUMBER-PAGE-2, PDFQUAY-NUMBER-PAGE-3, PDFQUAY-NUMBER-PAGE-4
+footer_numbers_in_order: 37, 38, 39, 40
+download_sha256: fe6298980acfb9e9b32a4f9d2279ba7252fe158a7e92f0ee8f32f646eb51a7d4

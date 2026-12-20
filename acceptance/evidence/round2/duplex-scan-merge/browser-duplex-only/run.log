@@ -1,0 +1,11 @@
+双面扫描合并真实浏览器验收通过：/data/factory-workspaces/auto-20261220-pdfquay-duplex-scan-merge/acceptance/evidence/round2/duplex-scan-merge/browser-duplex-only
+two_pages_default_forward：FRONT-1、BACK-1、FRONT-2、BACK-2
+reverse_file_unchecked：FRONT-1、BACK-2、FRONT-2、BACK-1
+reverse_file_checked：FRONT-1、BACK-1、FRONT-2、BACK-2
+three_plus_two：FRONT-1、BACK-1、FRONT-2、BACK-2、FRONT-3
+正面1页-反面3页：提示明确；下载按钮禁用；下载事件/请求均为 0/0
+正面3页-反面1页：提示明确；下载按钮禁用；下载事件/请求均为 0/0
+浏览器 console.error：
+日志、JSON 结果及截图：/data/factory-workspaces/auto-20261220-pdfquay-duplex-scan-merge/acceptance/evidence/round2/duplex-scan-merge/browser-duplex-only
+
+SPECIALIZED_SMOKE_EXIT_CODE=0

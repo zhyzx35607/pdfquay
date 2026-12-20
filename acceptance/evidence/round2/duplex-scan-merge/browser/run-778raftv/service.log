@@ -1,0 +1,36 @@
+ * Serving Flask app 'pdfquay.web'
+ * Debug mode: off
+[31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on http://127.0.0.1:37239
+[33mPress CTRL+C to quit[0m
+127.0.0.1 - - [20/Dec/2026 22:39:43] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 22:39:44] "GET /static/app.js HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 22:39:44] "GET /static/app.css HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 22:39:47] "POST /api/organize/info HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 22:39:48] "POST /api/extract/info HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 22:39:48] "POST /api/split/bookmarks/preview HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 22:39:48] "POST /api/outline HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 22:39:49] "POST /api/extract/preview HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 22:39:51] "POST /api/extract/preview HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 22:39:51] "POST /api/extract/preview HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 22:39:52] "POST /api/extract/preview HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 22:39:53] "POST /api/extract/preview HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 22:39:54] "POST /api/extract/preview HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 22:39:55] "POST /api/extract/preview HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 22:39:56] "POST /api/extract/preview HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 22:39:58] "POST /api/split/bookmarks/download HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 22:39:59] "POST /api/extract/preview HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 22:40:01] "POST /api/extract/preview HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 22:40:03] "POST /api/split/bookmarks/download HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 22:40:04] "POST /api/organize/info HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 22:40:04] "[31m[1mPOST /api/split/bookmarks/preview HTTP/1.1[0m" 400 -
+127.0.0.1 - - [20/Dec/2026 22:40:04] "POST /api/extract/info HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 22:40:05] "POST /api/outline HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 22:40:06] "POST /api/organize/info HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 22:40:06] "[31m[1mPOST /api/split/bookmarks/preview HTTP/1.1[0m" 400 -
+127.0.0.1 - - [20/Dec/2026 22:40:06] "POST /api/extract/info HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 22:40:07] "POST /api/outline HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 22:40:08] "POST /api/organize/info HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 22:40:08] "[31m[1mPOST /api/split/bookmarks/preview HTTP/1.1[0m" 400 -
+127.0.0.1 - - [20/Dec/2026 22:40:08] "POST /api/extract/info HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 22:40:08] "POST /api/outline HTTP/1.1" 200 -

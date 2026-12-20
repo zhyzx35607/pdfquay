@@ -1,0 +1,619 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 120e3e0..b1e5899 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -37,4 +37,17 @@ jobs:
+       - run: python scripts/smoke_pdf_merge_reorder.py
+       - run: python scripts/smoke_pdf_clickable_outline.py
+       - run: python scripts/smoke_duplex_scan_interleave.py
++      - run: python scripts/smoke_duplex_scan_merge.py
++        env:
++          PDFQUAY_SMOKE_EVIDENCE_DIR: ${{ runner.temp }}/duplex-scan-merge-evidence
++          TMPDIR: ${{ runner.temp }}
+       - run: python -m pdfquay --help
++      - name: 上传双面扫描合并验收证据
++        if: always()
++        uses: actions/upload-artifact@v4
++        with:
++          name: duplex-scan-merge-evidence
++          path: |
++            ${{ runner.temp }}/duplex-scan-merge-evidence/*.log
++            ${{ runner.temp }}/duplex-scan-merge-evidence/*.json
++            ${{ runner.temp }}/duplex-scan-merge-evidence/*.png
+diff --git a/README.md b/README.md
+index ba9e7d9..864ecf6 100644
+--- a/README.md
++++ b/README.md
+@@ -205,6 +205,14 @@ python scripts/smoke_duplex_scan_interleave.py
+ 
+ 冒烟检查只复用运行环境中已预装且兼容的 Chromium，不会下载或安装浏览器；如果找不到兼容版本，检查会失败。
+ 
++也可复用现有“双面扫描重组”网页入口，运行新增的专项真实浏览器验收：
++
++```bash
++python scripts/smoke_duplex_scan_merge.py
++```
++
++该验收覆盖 2+2 正序、倒序切换、3+2 尾页保留、非法页数和源字节核验。证据保存在 `$TMPDIR` 下新建的临时目录，包含 `server.log`、`browser.log`、`results.json` 和页面截图；临时扫描件与下载 PDF 也仅保存在该目录中。
++
+ ## 按页码范围抽取页面
+ 
+ ### 网页预览与导出
+@@ -513,6 +521,7 @@ pdfquay organize input.pdf -o organized.pdf \
+ ```bash
+ python -m pip install playwright
+ python scripts/smoke_duplex_scan_interleave.py
++python scripts/smoke_duplex_scan_merge.py
+ ```
+ 
+ 脚本只复用 Playwright 可找到的预装兼容 Chromium，不会下载或安装浏览器；若环境中找不到兼容版本，检查会失败。脚本会启动真实本机服务，通过浏览器上传 PDF、切换背面顺序、检查页序预览并下载结果；双面扫描输入、下载 PDF、关键页面截图和执行记录保存在 `$TMPDIR` 下新建的临时输出目录中。脚本使用本地生成的 PDF 样例，不会连接第三方服务。
+@@ -537,10 +546,11 @@ python scripts/smoke_ordered_pdf_merge.py
+ python scripts/smoke_pdf_merge_reorder.py
+ python scripts/smoke_pdf_clickable_outline.py
+ python scripts/smoke_duplex_scan_interleave.py
++python scripts/smoke_duplex_scan_merge.py
+ python -m pdfquay --help
+ ```
+ 
+-2026-12-20 使用 Python 3.11.18 运行以上与 `.github/workflows/ci.yml` 完全一致、同序的命令链，95 项 unittest 和后续所有步骤均通过；完整记录为 `acceptance/evidence/round5/ci-local-head-18855ee.log`（`EXIT_CODE=0`）。另在同一依赖环境、同一 unittest 命令下复现目标 head `142d1a1290bcbf67023e3b3c754ff17304b82b63`：95 项中 2 项失败；修复 head `18855ee9bb35314d1e5dc0970f85dbb8dfccdbac` 为 95 项通过。失败版完整本地日志为 `acceptance/evidence/round5/unittest-target-142d1a1.log`，修复版日志为 `acceptance/evidence/round5/unittest-fixed-18855ee.log`。
++2026-12-20 的历史验收使用 Python 3.11.18 运行当时与 `.github/workflows/ci.yml` 完全一致、同序的命令链（不含本次新增的 `python scripts/smoke_duplex_scan_merge.py`），95 项 unittest 和后续所有步骤均通过；完整记录为 `acceptance/evidence/round5/ci-local-head-18855ee.log`（`EXIT_CODE=0`）。另在同一依赖环境、同一 unittest 命令下复现目标 head `142d1a1290bcbf67023e3b3c754ff17304b82b63`：95 项中 2 项失败；修复 head `18855ee9bb35314d1e5dc0970f85dbb8dfccdbac` 为 95 项通过。失败版完整本地日志为 `acceptance/evidence/round5/unittest-target-142d1a1.log`，修复版日志为 `acceptance/evidence/round5/unittest-fixed-18855ee.log`。
+ 
+ 真实 Chromium 检查完成网页上传、处理和下载；`pypdf` 核验下载件为 4 页，正文标记顺序为第 1–4 页，页脚编号为 37–40。截图、输入 PDF、下载 PDF、浏览器日志及核验记录保存在 `acceptance/evidence/round5/browser-recovery/`。页码冒烟脚本完整差异见 `acceptance/evidence/round5/smoke-pdf-add-page-numbers-full.diff`；原有页数/标记、浏览器下载、HTTP 响应、错误响应、源文件完整性和服务退出断言均保留，没有弱化。
+ 
+diff --git a/pdfquay/static/app.js b/pdfquay/static/app.js
+index 786c664..0427eaa 100644
+--- a/pdfquay/static/app.js
++++ b/pdfquay/static/app.js
+@@ -360,6 +360,14 @@ async function refreshDuplexInfo() {
+     if (!response.ok) return await readError(response, "无法读取双面扫描 PDF。");
+     const result = await response.json();
+     if (sequence !== duplexInfoSequence) return;
++    if (result.valid === false) {
++      duplexInfo = null;
++      duplexInfoStatus = "error";
++      duplexSummary.textContent = "请检查正反面 PDF 页数后重试。";
++      duplexError.textContent = result.error || "无法生成输出顺序。";
++      updateDuplexControls();
++      return;
++    }
+     duplexInfo = result;
+     duplexInfoStatus = "ready";
+     duplexSummary.textContent = `正面 ${result.front_pages} 页 · 背面 ${result.back_pages} 页 · 输出 ${result.output_pages} 页`;
+diff --git a/pdfquay/web.py b/pdfquay/web.py
+index a495a62..edb3d40 100644
+--- a/pdfquay/web.py
++++ b/pdfquay/web.py
+@@ -579,6 +579,7 @@ def create_app() -> Flask:
+                 reverse_back,
+             ) = duplex_mapping_from_form()
+             return jsonify(
++                valid=True,
+                 front_pages=sum(item["side"] == "front" for item in mapping),
+                 back_pages=sum(item["side"] == "back" for item in mapping),
+                 output_pages=len(mapping),
+@@ -586,7 +587,7 @@ def create_app() -> Flask:
+                 mapping=mapping,
+             )
+         except ValueError as error:
+-            return jsonify(error=str(error)), 400
++            return jsonify(valid=False, error=str(error))
+         except Exception:
+             return jsonify(error="无法读取双面扫描 PDF，请检查文件是否完整且未加密。"), 400
+ 
+diff --git a/scripts/smoke_duplex_scan_interleave.py b/scripts/smoke_duplex_scan_interleave.py
+index 2d748ff..5a82a61 100644
+--- a/scripts/smoke_duplex_scan_interleave.py
++++ b/scripts/smoke_duplex_scan_interleave.py
+@@ -644,9 +644,15 @@ def run_ui_invalid_count(
+     front_path: Path,
+     back_path: Path,
+     screenshot_path: Path,
++    upload_order: tuple[str, str] = ("front", "back"),
+ ) -> dict[str, Any]:
+     activate_duplex_panel(page)
+-    set_duplex_files(page, front_path, back_path)
++    inputs = duplex_file_inputs(page)
++    front_index, back_index = duplex_input_order(inputs)
++    input_indexes = {"front": front_index, "back": back_index}
++    input_paths = {"front": front_path, "back": back_path}
++    for side in upload_order:
++        inputs.nth(input_indexes[side]).set_input_files(input_paths[side])
+     hint = page.get_by_text(INVALID_COUNT_ERROR, exact=True)
+     hint.wait_for(state="visible", timeout=30000)
+     assert hint.is_visible(), f"The invalid-count hint is not visible: {INVALID_COUNT_ERROR}"
+@@ -908,10 +914,12 @@ def main() -> Path:
+                         False,
+                         http_log,
+                     )
+-                    assert status == 400, (status, invalid_payload)
++                    assert status == 200, (status, invalid_payload)
++                    assert invalid_payload.get("valid") is False, invalid_payload
+                     assert invalid_payload.get("error") == INVALID_COUNT_ERROR, invalid_payload
+                     summary["api_info_cases"]["invalid_count"] = {
+                         "status": status,
++                        "valid": invalid_payload["valid"],
+                         "error": invalid_payload["error"],
+                     }
+ 
+@@ -1024,29 +1032,12 @@ def main() -> Path:
+                     summary["checks"]["invalid_count_ui_no_download_request"] = (
+                         invalid_count_ui["download_request_count"] == 0
+                     )
+-                    invalid_info_url = f"{url}/api/duplex/info"
+                     error_responses = [
+                         response
+                         for response in browser_responses
+                         if response[0] >= 400
+                     ]
+-                    assert error_responses == [(400, invalid_info_url)], error_responses
+-                    expected_validation_console_error = (
+-                        "console.error: Failed to load resource: the server responded "
+-                        "with a status of 400 (BAD REQUEST)"
+-                    )
+-                    validation_console_errors = browser_errors.count(
+-                        expected_validation_console_error
+-                    )
+-                    assert validation_console_errors <= len(error_responses), (
+-                        validation_console_errors,
+-                        error_responses,
+-                    )
+-                    browser_errors[:] = [
+-                        error
+-                        for error in browser_errors
+-                        if error != expected_validation_console_error
+-                    ]
++                    assert not error_responses, error_responses
+                     assert not browser_errors, "Browser errors or HTTP 5xx:\n" + "\n".join(
+                         browser_errors
+                     )
+diff --git a/scripts/smoke_duplex_scan_merge.py b/scripts/smoke_duplex_scan_merge.py
+new file mode 100644
+index 0000000..004180d
+--- /dev/null
++++ b/scripts/smoke_duplex_scan_merge.py
+@@ -0,0 +1,380 @@
++"""用真实浏览器验收双面扫描 PDF 交错合并与页序预览。"""
++
++from __future__ import annotations
++
++import hashlib
++import json
++import os
++import subprocess
++import sys
++import tempfile
++import threading
++from pathlib import Path
++from typing import Any
++
++from playwright.sync_api import Page, sync_playwright
++from pypdf import PdfReader
++
++import smoke_duplex_scan_interleave as flow
++
++
++ROOT = flow.ROOT
++CLI = flow.CLI
++
++
++def save_ui_download(
++    page: Page,
++    front_path: Path,
++    back_path: Path,
++    reverse_back: bool,
++    evidence: Path,
++    name: str,
++) -> dict[str, Any]:
++    front_count = len(PdfReader(front_path).pages)
++    back_count = len(PdfReader(back_path).pages)
++    expected = flow.expected_mapping(
++        front_count,
++        back_count,
++        reverse_back,
++        front_file=front_path,
++        back_file=back_path,
++    )
++    button = flow.download_button(page)
++    visible = flow.wait_for_ui_mapping(page, button, expected)
++    screenshot_path = evidence / f"{name}-preview.png"
++    download_path = evidence / f"{name}-download.pdf"
++    page.screenshot(path=screenshot_path, full_page=True)
++    with page.expect_download(timeout=30000) as download_event:
++        button.click()
++    download_event.value.save_as(download_path)
++
++    def source_markers(path: Path) -> tuple[int, ...]:
++        markers: list[int] = []
++        for pdf_page in PdfReader(path).pages:
++            matches = flow.MARKER_PATTERN.findall(pdf_page.extract_text() or "")
++            assert len(matches) == 1, (path, matches)
++            markers.append(int(matches[0][1]))
++        return tuple(markers)
++
++    front_markers = source_markers(front_path)
++    back_markers = source_markers(back_path)
++    downloaded = flow.assert_downloaded_pdf(
++        download_path,
++        front_markers,
++        back_markers,
++        reverse_back,
++        front_file=front_path,
++        back_file=back_path,
++    )
++    assert downloaded["mapping"] == visible["mapping"], {
++        "case": name,
++        "preview": visible["mapping"],
++        "download": downloaded["mapping"],
++    }
++    return {
++        "screenshot": str(screenshot_path),
++        "download_path": str(download_path),
++        "preview_mapping": visible["mapping"],
++        **downloaded,
++    }
++
++
++def run_invalid_case(
++    page: Page,
++    front_path: Path,
++    back_path: Path,
++    evidence: Path,
++    name: str,
++    upload_order: tuple[str, str],
++) -> dict[str, Any]:
++    result = flow.run_ui_invalid_count(
++        page,
++        front_path,
++        back_path,
++        evidence / f"{name}-invalid-count.png",
++        upload_order=upload_order,
++    )
++    assert result["error"] == flow.INVALID_COUNT_ERROR, result
++    assert result["hint_visible"], result
++    assert not result["download_enabled"], result
++    assert result["download_event_count"] == 0, result
++    assert result["download_request_count"] == 0, result
++    return result
++
++
++def write_evidence(
++    evidence: Path,
++    browser_lines: list[str],
++    server_lines: list[str],
++    summary: dict[str, Any],
++) -> None:
++    (evidence / "browser.log").write_text(
++        "\n".join(browser_lines) + ("\n" if browser_lines else ""),
++        encoding="utf-8",
++    )
++    (evidence / "server.log").write_text("".join(server_lines), encoding="utf-8")
++    (evidence / "results.json").write_text(
++        json.dumps(summary, ensure_ascii=False, indent=2, default=str) + "\n",
++        encoding="utf-8",
++    )
++
++
++def main() -> Path:
++    evidence = flow.evidence_directory()
++    front_two = evidence / "正面扫描-两页.pdf"
++    back_forward = evidence / "反面扫描-正序两页.pdf"
++    back_reverse = evidence / "反面扫描-倒序两页.pdf"
++    front_three = evidence / "正面扫描-三页.pdf"
++    front_one = evidence / "正面扫描-一页.pdf"
++    back_one = evidence / "反面扫描-一页.pdf"
++    back_three = evidence / "反面扫描-三页.pdf"
++    sources = {
++        front_two: ("FRONT", (1, 2)),
++        back_forward: ("BACK", (1, 2)),
++        back_reverse: ("BACK", (2, 1)),
++        front_three: ("FRONT", (1, 2, 3)),
++        front_one: ("FRONT", (1,)),
++        back_one: ("BACK", (1,)),
++        back_three: ("BACK", (1, 2, 3)),
++    }
++    for path, (side, markers) in sources.items():
++        flow.create_pdf(path, side, markers)
++    source_bytes_before = {path: path.read_bytes() for path in sources}
++
++    summary: dict[str, Any] = {
++        "evidence_directory": str(evidence),
++        "source_hashes_before": {
++            path.name: hashlib.sha256(content).hexdigest()
++            for path, content in source_bytes_before.items()
++        },
++        "cases": {},
++        "browser_console_errors": [],
++        "page_errors": [],
++        "http_errors": [],
++        "checks": {},
++    }
++    browser_lines: list[str] = []
++    server_lines: list[str] = []
++    console_errors: list[str] = []
++    page_errors: list[str] = []
++    http_errors: list[dict[str, Any]] = []
++    environment = os.environ.copy()
++    environment["PYTHONPATH"] = os.pathsep.join(
++        filter(None, (str(ROOT), environment.get("PYTHONPATH", "")))
++    )
++    environment["PYTHONDONTWRITEBYTECODE"] = "1"
++
++    with tempfile.TemporaryDirectory(
++        prefix="pdfquay-duplex-merge-server-", dir=environment.get("TMPDIR")
++    ) as temporary:
++        server_temporary = Path(temporary) / "server-temp"
++        server_temporary.mkdir()
++        environment["TMPDIR"] = str(server_temporary)
++        process = subprocess.Popen(
++            [*CLI, "serve", "--host", "127.0.0.1", "--port", "0"],
++            cwd=ROOT,
++            env=environment,
++            stdout=subprocess.PIPE,
++            stderr=subprocess.STDOUT,
++        )
++        server_reader: threading.Thread | None = None
++        try:
++            server_lines, ready, url_holder, server_reader = flow.start_server_log_reader(
++                process
++            )
++            url = flow.read_server_url(process, server_lines, ready, url_holder)
++            with sync_playwright() as playwright:
++                browser = playwright.chromium.launch(
++                    **flow.browser_launch_options(playwright)
++                )
++                context = browser.new_context(accept_downloads=True)
++                page = context.new_page()
++                page.on(
++                    "request",
++                    lambda request: browser_lines.append(
++                        f"REQUEST {request.method} {request.url}"
++                    ),
++                )
++
++                def record_response(response) -> None:
++                    browser_lines.append(f"RESPONSE {response.status} {response.url}")
++                    if response.status >= 400:
++                        error = {"status": response.status, "url": response.url}
++                        http_errors.append(error)
++                        if response.status >= 500:
++                            browser_lines.append(f"HTTP_5XX {response.status} {response.url}")
++
++                def record_console(message) -> None:
++                    if message.type == "error":
++                        entry = f"console.error: {message.text}"
++                        console_errors.append(entry)
++                        browser_lines.append(entry)
++
++                def record_page_error(error) -> None:
++                    entry = f"pageerror: {error}"
++                    page_errors.append(entry)
++                    browser_lines.append(entry)
++
++                page.on("response", record_response)
++                page.on("console", record_console)
++                page.on("pageerror", record_page_error)
++                try:
++                    page.goto(url, wait_until="networkidle", timeout=30000)
++                    flow.activate_duplex_panel(page)
++
++                    front_inputs = flow.duplex_file_inputs(page)
++                    front_index, back_index = flow.duplex_input_order(front_inputs)
++                    front_inputs.nth(front_index).set_input_files(front_two)
++                    front_inputs.nth(back_index).set_input_files(back_forward)
++                    reverse_control = page.locator("#duplex-reverse-back")
++                    assert not reverse_control.is_checked(), "倒序选项默认应为关闭"
++                    button = flow.download_button(page)
++                    summary["cases"]["two_pages_default_forward"] = save_ui_download(
++                        page,
++                        front_two,
++                        back_forward,
++                        False,
++                        evidence,
++                        "2加2-默认正序",
++                    )
++
++                    front_inputs.nth(front_index).set_input_files(front_two)
++                    front_inputs.nth(back_index).set_input_files(back_reverse)
++                    reverse_control.set_checked(False)
++                    flow.wait_for_ui_mapping(
++                        page,
++                        button,
++                        flow.expected_mapping(2, 2, False, front_two, back_reverse),
++                    )
++                    summary["cases"]["reverse_file_unchecked"] = save_ui_download(
++                        page,
++                        front_two,
++                        back_reverse,
++                        False,
++                        evidence,
++                        "2加2-倒序扫描文件-选项关闭",
++                    )
++                    reverse_control.set_checked(True)
++                    flow.wait_for_ui_mapping(
++                        page,
++                        button,
++                        flow.expected_mapping(2, 2, True, front_two, back_reverse),
++                    )
++                    summary["cases"]["reverse_file_checked"] = save_ui_download(
++                        page,
++                        front_two,
++                        back_reverse,
++                        True,
++                        evidence,
++                        "2加2-倒序扫描文件-选项开启",
++                    )
++
++                    front_inputs.nth(front_index).set_input_files(front_three)
++                    front_inputs.nth(back_index).set_input_files(back_forward)
++                    reverse_control.set_checked(False)
++                    summary["cases"]["three_plus_two"] = save_ui_download(
++                        page,
++                        front_three,
++                        back_forward,
++                        False,
++                        evidence,
++                        "3加2-保留最后正面",
++                    )
++                    three_plus_two_pages = summary["cases"]["three_plus_two"]["pages"]
++                    assert three_plus_two_pages[-1]["marker"] == "FRONT-3", (
++                        three_plus_two_pages
++                    )
++
++                    for name, invalid_front, invalid_back in (
++                        ("正面1页-反面3页", front_one, back_three),
++                        ("正面3页-反面1页", front_three, back_one),
++                    ):
++                        result = run_invalid_case(
++                            page,
++                            invalid_front,
++                            invalid_back,
++                            evidence,
++                            name,
++                            upload_order=(
++                                ("back", "front")
++                                if invalid_front == front_one
++                                else ("front", "back")
++                            ),
++                        )
++                        summary["cases"][name] = result
++                except BaseException as error:
++                    summary["failure"] = {
++                        "type": type(error).__name__,
++                        "message": str(error),
++                    }
++                    try:
++                        page.screenshot(
++                            path=evidence / "failure-state.png", full_page=True
++                        )
++                    except Exception as screenshot_error:
++                        summary["failure"]["screenshot_error"] = str(screenshot_error)
++                    raise
++                finally:
++                    context.close()
++                    browser.close()
++        finally:
++            if process.poll() is None:
++                process.terminate()
++                try:
++                    process.wait(timeout=5)
++                except subprocess.TimeoutExpired:
++                    process.kill()
++                    process.wait(timeout=5)
++            if process.stdout is not None:
++                process.stdout.close()
++            if server_reader is not None:
++                server_reader.join(timeout=5)
++            summary["browser_console_errors"] = console_errors
++            summary["page_errors"] = page_errors
++            summary["http_errors"] = http_errors
++            summary["source_hashes_after"] = {
++                path.name: hashlib.sha256(path.read_bytes()).hexdigest()
++                for path in sources
++            }
++            summary["checks"]["source_bytes_unchanged"] = all(
++                path.read_bytes() == content
++                for path, content in source_bytes_before.items()
++            )
++            summary["checks"]["no_page_errors"] = not page_errors
++            summary["checks"]["no_http_5xx"] = not any(
++                error["status"] >= 500 for error in http_errors
++            )
++            summary["checks"]["no_console_errors"] = not console_errors
++            summary["checks"]["no_http_errors"] = not http_errors
++            write_evidence(evidence, browser_lines, server_lines, summary)
++        assert not any(server_temporary.iterdir()), "服务遗留了临时文件"
++
++    assert summary["checks"]["source_bytes_unchanged"], summary
++    assert summary["checks"]["no_page_errors"], summary
++    assert summary["checks"]["no_http_5xx"], summary
++    assert summary["checks"]["no_console_errors"], summary
++    assert summary["checks"]["no_http_errors"], summary
++    return evidence
++
++
++def main_entry() -> None:
++    evidence = main()
++    summary = json.loads((evidence / "results.json").read_text(encoding="utf-8"))
++    print(f"双面扫描合并真实浏览器验收通过：{evidence}")
++    for name, case in summary["cases"].items():
++        if "pages" in case:
++            markers = "、".join(page["marker"] for page in case["pages"])
++            print(f"{name}：{markers}")
++        else:
++            print(
++                f"{name}：提示明确；下载按钮禁用；下载事件/请求均为 "
++                f"{case['download_event_count']}/{case['download_request_count']}"
++            )
++    print("浏览器 console.error：")
++    for error in summary["browser_console_errors"]:
++        print(f"  {error}")
++    print(f"日志、JSON 结果及截图：{evidence}")
++
++
++if __name__ == "__main__":
++    main_entry()
+diff --git a/tests/test_duplex_reassembly.py b/tests/test_duplex_reassembly.py
+index d02c689..0e3ff94 100644
+--- a/tests/test_duplex_reassembly.py
++++ b/tests/test_duplex_reassembly.py
+@@ -186,11 +186,17 @@ class DuplexPageMappingTest(unittest.TestCase):
+                     reassemble_duplex_pages(front_pdf, back_pdf, mapping)
+ 
+     def test_rejects_illegal_source_page_count_difference(self):
+-        front_pdf = make_pdf("front", [(200, 300, 0)])
+-        back_pdf = make_pdf("back", [(240, 340, 0), (260, 360, 0)])
++        mapping = duplex_page_mapping(1, 1)
++
++        for front_count, back_count in ((1, 2), (2, 3), (3, 1), (4, 2)):
++            with self.subTest(front_count=front_count, back_count=back_count):
++                front_pdf = make_pdf("front", [(200, 300, 0)] * front_count)
++                back_pdf = make_pdf("back", [(240, 340, 0)] * back_count)
+ 
+-        with self.assertRaises(ValueError):
+-            reassemble_duplex_pages(front_pdf, back_pdf, duplex_page_mapping(1, 2))
++                with self.assertRaises(ValueError) as error:
++                    reassemble_duplex_pages(front_pdf, back_pdf, mapping)
++
++                self.assertIn("页数不匹配", str(error.exception))
+ 
+ 
+ class DuplexWebTest(unittest.TestCase):
+@@ -245,6 +251,7 @@ class DuplexWebTest(unittest.TestCase):
+ 
+                 self.assertEqual(info.status_code, 200)
+                 payload = info.get_json()
++                self.assertTrue(payload["valid"])
+                 expected_mapping = duplex_page_mapping(
+                     3,
+                     2,
+@@ -282,18 +289,21 @@ class DuplexWebTest(unittest.TestCase):
+ 
+         self.assertEqual((front_pdf, back_pdf), original_sources)
+ 
+-    def test_info_and_download_reject_mismatched_page_counts(self):
++    def test_info_reports_mismatched_page_counts_and_download_rejects_them(self):
+         front_pdf = make_pdf("front", [(200, 300, 0), (220, 320, 0), (240, 340, 0)])
+         back_pdf = make_pdf("back", [(260, 360, 0)])
+ 
+-        for endpoint in ("/api/duplex/info", "/api/duplex/download"):
+-            with self.subTest(endpoint=endpoint):
+-                response = self._post_duplex(endpoint, front_pdf, back_pdf)
+-
+-                self.assertEqual(response.status_code, 400)
+-                payload = response.get_json()
+-                self.assertIsInstance(payload, dict)
+-                self.assertIn("页数不匹配", payload["error"])
++        info = self._post_duplex("/api/duplex/info", front_pdf, back_pdf)
++        self.assertEqual(info.status_code, 200)
++        info_payload = info.get_json()
++        self.assertFalse(info_payload["valid"])
++        self.assertIn("页数不匹配", info_payload["error"])
++
++        download = self._post_duplex("/api/duplex/download", front_pdf, back_pdf)
++        self.assertEqual(download.status_code, 400)
++        download_payload = download.get_json()
++        self.assertIsInstance(download_payload, dict)
++        self.assertIn("页数不匹配", download_payload["error"])
+ 
+ 
+ if __name__ == "__main__":

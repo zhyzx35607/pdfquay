@@ -1,0 +1,22 @@
+ * Serving Flask app 'pdfquay.web'
+ * Debug mode: off
+WARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.
+ * Running on http://127.0.0.1:37111
+Press CTRL+C to quit
+127.0.0.1 - - [20/Dec/2026 22:48:46] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 22:48:46] "GET /static/app.js HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 22:48:46] "GET /static/app.css HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 22:48:49] "POST /api/duplex/info HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 22:48:51] "POST /api/duplex/download HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 22:48:51] "POST /api/duplex/info HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 22:48:53] "POST /api/duplex/download HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 22:48:54] "POST /api/duplex/info HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 22:48:56] "POST /api/duplex/download HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 22:48:56] "POST /api/duplex/info HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 22:48:56] "POST /api/duplex/info HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 22:48:57] "POST /api/duplex/info HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 22:48:58] "POST /api/duplex/download HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 22:48:59] "POST /api/duplex/info HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 22:48:59] "POST /api/duplex/info HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 22:49:01] "POST /api/duplex/info HTTP/1.1" 200 -
+127.0.0.1 - - [20/Dec/2026 22:49:01] "POST /api/duplex/info HTTP/1.1" 200 -

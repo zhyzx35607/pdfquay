@@ -1,0 +1,12 @@
+Web UI upload and batch ZIP download: passed
+Seven-page source split at 3 pages per file: 3/3/1
+Downloaded ZIP extracted to: extracted-seven-page-zip/
+Extracted PDF content checks:
+smoke-batch-source_01_1-3.pdf: 3 pages; markers=[1, 2, 3]
+smoke-batch-source_02_4-6.pdf: 3 pages; markers=[4, 5, 6]
+smoke-batch-source_03_7-7.pdf: 1 pages; markers=[7]
+Seven-page source with oversized batch: 7
+One-page source with oversized batch: 1
+Rejected values: 0, -1, 1.5
+Seven-page source SHA-256 unchanged: a5d5a78a774e0325035b574aaf6063b1fdc7093f9d5f7e3a3c4d6e56699b558a
+One-page source SHA-256 unchanged: a37ee0b8366297bb2669f89b6a3936cdabc6b2d3fc123f1046bbfe02f7439742
