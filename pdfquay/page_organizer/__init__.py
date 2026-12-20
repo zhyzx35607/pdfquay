@@ -12,7 +12,10 @@ __all__ = ["duplex_page_mapping", "organize_pages", "reassemble_duplex_pages"]
 
 
 def duplex_page_mapping(
-    front_page_count: int, back_page_count: int, reverse_back: bool = False
+    front_page_count: int,
+    back_page_count: int,
+    reverse_back: bool = False,
+    source_names: Sequence[str] | None = None,
 ) -> list[dict[str, int | str]]:
     """Return the output-page mapping for a duplex scan reassembly.
 
@@ -29,17 +32,28 @@ def duplex_page_mapping(
         )
     if type(reverse_back) is not bool:
         raise ValueError("背面页序设置无效。")
+    names = _validate_source_names(source_names)
 
     mapping: list[dict[str, int | str]] = []
     for front_page in range(1, front_page_count + 1):
-        mapping.append(
-            {"output_page": len(mapping) + 1, "side": "front", "source_page": front_page}
-        )
+        front_entry: dict[str, int | str] = {
+            "output_page": len(mapping) + 1,
+            "side": "front",
+            "source_page": front_page,
+        }
+        if names is not None:
+            front_entry["source_file"] = names[0]
+        mapping.append(front_entry)
         if front_page <= back_page_count:
             back_page = back_page_count - front_page + 1 if reverse_back else front_page
-            mapping.append(
-                {"output_page": len(mapping) + 1, "side": "back", "source_page": back_page}
-            )
+            back_entry: dict[str, int | str] = {
+                "output_page": len(mapping) + 1,
+                "side": "back",
+                "source_page": back_page,
+            }
+            if names is not None:
+                back_entry["source_file"] = names[1]
+            mapping.append(back_entry)
     return mapping
 
 
@@ -47,8 +61,10 @@ def reassemble_duplex_pages(
     front_pdf: bytes,
     back_pdf: bytes,
     mapping: Sequence[Mapping[str, int | str]],
+    source_names: Sequence[str] | None = None,
 ) -> bytes:
     """Reassemble duplex scans using a page mapping from ``duplex_page_mapping``."""
+    names = _validate_source_names(source_names)
     readers: dict[str, PdfReader] = {}
     for side, data in (("front", front_pdf), ("back", back_pdf)):
         if not isinstance(data, bytes):
@@ -77,11 +93,14 @@ def reassemble_duplex_pages(
 
     writer = PdfWriter()
     normalized_mapping: list[tuple[int, str, int]] = []
+    source_file_count = 0
     for output_page, entry in enumerate(mapping, start=1):
         if not isinstance(entry, Mapping):
             raise ValueError("页面映射格式无效。")
         side = entry.get("side")
         source_page = entry.get("source_page")
+        if "source_file" in entry:
+            source_file_count += 1
         if (
             type(entry.get("output_page")) is not int
             or entry.get("output_page") != output_page
@@ -91,10 +110,17 @@ def reassemble_duplex_pages(
             or not 1 <= source_page <= len(readers[side].pages)
         ):
             raise ValueError("页面映射与源 PDF 页数不一致，请重新预览。")
+        if names is not None and "source_file" in entry:
+            source_file = entry["source_file"]
+            expected_name = names[0] if side == "front" else names[1]
+            if type(source_file) is not str or source_file != expected_name:
+                raise ValueError("页面映射中的来源文件名与上传文件不一致，请重新预览。")
         normalized_mapping.append((output_page, side, source_page))
 
     if not mapping:
         raise ValueError("页面映射中没有可导出的页面。")
+    if names is not None and source_file_count not in (0, len(mapping)):
+        raise ValueError("页面映射格式无效。")
     if not any(
         normalized_mapping
         == [
@@ -118,6 +144,18 @@ def reassemble_duplex_pages(
 
 def _side_name(side: str) -> str:
     return "正面" if side == "front" else "背面"
+
+
+def _validate_source_names(source_names: Sequence[str] | None) -> tuple[str, str] | None:
+    if source_names is None:
+        return None
+    if isinstance(source_names, (str, bytes, bytearray)) or not isinstance(
+        source_names, Sequence
+    ) or len(source_names) != 2:
+        raise ValueError("来源文件名格式无效。")
+    if any(type(name) is not str or not name for name in source_names):
+        raise ValueError("来源文件名格式无效。")
+    return source_names[0], source_names[1]
 
 
 def organize_pages(

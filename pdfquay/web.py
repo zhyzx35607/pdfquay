@@ -114,7 +114,14 @@ def create_app() -> Flask:
             raise ValueError("背面页序选项无效，请重新选择后重试。")
         return uploads[0][0], uploads[0][1], uploads[1][0], uploads[1][1], reverse_back
 
-    def duplex_mapping_from_form() -> tuple[bytes, bytes, str, list[dict[str, int | str]], bool]:
+    def duplex_mapping_from_form() -> tuple[
+        bytes,
+        bytes,
+        str,
+        str,
+        list[dict[str, int | str]],
+        bool,
+    ]:
         front_pdf, front_name, back_pdf, back_name, reverse_back = uploaded_duplex_pdfs()
         try:
             front_pages = pdf_page_count_bytes(front_pdf)
@@ -124,8 +131,14 @@ def create_app() -> Flask:
             back_pages = pdf_page_count_bytes(back_pdf)
         except ValueError as error:
             raise ValueError(f"背面 PDF“{back_name}”：{error}") from error
-        mapping = duplex_page_mapping(front_pages, back_pages, reverse_back)
-        return front_pdf, back_pdf, front_name, mapping, reverse_back
+        source_names = (front_name, back_name)
+        mapping = duplex_page_mapping(
+            front_pages,
+            back_pages,
+            reverse_back,
+            source_names=source_names,
+        )
+        return front_pdf, back_pdf, front_name, back_name, mapping, reverse_back
 
     def extraction_from_form(data: bytes) -> tuple[int, list[int]]:
         try:
@@ -458,7 +471,14 @@ def create_app() -> Flask:
     @app.post("/api/duplex/info")
     def api_duplex_info():
         try:
-            _front_pdf, _back_pdf, _front_name, mapping, reverse_back = duplex_mapping_from_form()
+            (
+                _front_pdf,
+                _back_pdf,
+                _front_name,
+                _back_name,
+                mapping,
+                reverse_back,
+            ) = duplex_mapping_from_form()
             return jsonify(
                 front_pages=sum(item["side"] == "front" for item in mapping),
                 back_pages=sum(item["side"] == "back" for item in mapping),
@@ -474,8 +494,20 @@ def create_app() -> Flask:
     @app.post("/api/duplex/download")
     def api_duplex_download():
         try:
-            front_pdf, back_pdf, _front_name, mapping, _reverse_back = duplex_mapping_from_form()
-            result = reassemble_duplex_pages(front_pdf, back_pdf, mapping)
+            (
+                front_pdf,
+                back_pdf,
+                front_name,
+                back_name,
+                mapping,
+                _reverse_back,
+            ) = duplex_mapping_from_form()
+            result = reassemble_duplex_pages(
+                front_pdf,
+                back_pdf,
+                mapping,
+                source_names=(front_name, back_name),
+            )
             return send_file(
                 io.BytesIO(result),
                 mimetype="application/pdf",

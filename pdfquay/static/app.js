@@ -277,7 +277,10 @@ function renderDuplexMapping(mapping = []) {
   mapping.forEach((item) => {
     const entry = document.createElement("li");
     const side = item.side === "front" ? "正面" : "背面";
-    entry.textContent = `第 ${item.output_page} 页：${side} PDF 第 ${item.source_page} 页`;
+    const sourceFile = typeof item.source_file === "string" && item.source_file.trim()
+      ? item.source_file
+      : `${side} PDF`;
+    entry.textContent = `第 ${item.output_page} 页：${sourceFile} · 来源第 ${item.source_page} 页`;
     duplexMapping.append(entry);
   });
 }

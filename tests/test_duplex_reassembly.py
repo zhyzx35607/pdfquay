@@ -9,6 +9,7 @@ import pymupdf
 from pypdf import PdfReader
 
 from pdfquay.page_organizer import duplex_page_mapping, reassemble_duplex_pages
+from pdfquay.web import create_app
 
 
 def make_pdf(side: str, page_specs: list[tuple[int, int, int]]) -> bytes:
@@ -58,6 +59,64 @@ class DuplexPageMappingTest(unittest.TestCase):
         )
         self.assertEqual(len(duplex_page_mapping(3, 2)), 5)
         self.assertEqual(len(duplex_page_mapping(1, 1)), 2)
+
+    def test_interleaves_odd_page_input_with_explicit_trailing_front_page(self):
+        self.assertEqual(
+            duplex_page_mapping(3, 2),
+            [
+                {"output_page": 1, "side": "front", "source_page": 1},
+                {"output_page": 2, "side": "back", "source_page": 1},
+                {"output_page": 3, "side": "front", "source_page": 2},
+                {"output_page": 4, "side": "back", "source_page": 2},
+                {"output_page": 5, "side": "front", "source_page": 3},
+            ],
+        )
+        self.assertEqual(
+            duplex_page_mapping(3, 2, reverse_back=True),
+            [
+                {"output_page": 1, "side": "front", "source_page": 1},
+                {"output_page": 2, "side": "back", "source_page": 2},
+                {"output_page": 3, "side": "front", "source_page": 2},
+                {"output_page": 4, "side": "back", "source_page": 1},
+                {"output_page": 5, "side": "front", "source_page": 3},
+            ],
+        )
+
+    def test_mapping_includes_uploaded_source_file_names(self):
+        front_name = "client batch 07 - front pages.pdf"
+        back_name = "client batch 07 - back pages.pdf"
+
+        mapping = duplex_page_mapping(2, 2, source_names=(front_name, back_name))
+
+        self.assertEqual(
+            mapping,
+            [
+                {
+                    "output_page": 1,
+                    "side": "front",
+                    "source_page": 1,
+                    "source_file": front_name,
+                },
+                {
+                    "output_page": 2,
+                    "side": "back",
+                    "source_page": 1,
+                    "source_file": back_name,
+                },
+                {
+                    "output_page": 3,
+                    "side": "front",
+                    "source_page": 2,
+                    "source_file": front_name,
+                },
+                {
+                    "output_page": 4,
+                    "side": "back",
+                    "source_page": 2,
+                    "source_file": back_name,
+                },
+            ],
+        )
 
     def test_rejects_invalid_page_counts(self):
         for front_count, back_count in (
@@ -132,6 +191,109 @@ class DuplexPageMappingTest(unittest.TestCase):
 
         with self.assertRaises(ValueError):
             reassemble_duplex_pages(front_pdf, back_pdf, duplex_page_mapping(1, 2))
+
+
+class DuplexWebTest(unittest.TestCase):
+    def setUp(self):
+        app = create_app()
+        app.config.update(TESTING=True)
+        self.client = app.test_client()
+
+    def _post_duplex(
+        self,
+        endpoint: str,
+        front_pdf: bytes,
+        back_pdf: bytes,
+        *,
+        reverse_back: bool = False,
+        front_name: str = "front-pages.pdf",
+        back_name: str = "back-pages.pdf",
+    ):
+        return self.client.post(
+            endpoint,
+            data={
+                "front": (BytesIO(front_pdf), front_name),
+                "back": (BytesIO(back_pdf), back_name),
+                "reverse_back": "true" if reverse_back else "false",
+            },
+            content_type="multipart/form-data",
+        )
+
+    def test_info_and_download_follow_normal_reverse_and_odd_mappings(self):
+        front_specs = [(200, 300, 90), (220, 320, 180), (240, 340, 270)]
+        back_specs = [(260, 360, 180), (280, 380, 270)]
+        front_pdf = make_pdf("front", front_specs)
+        back_pdf = make_pdf("back", back_specs)
+        original_sources = (front_pdf, back_pdf)
+        front_name = "client batch 07 - front pages.pdf"
+        back_name = "client batch 07 - back pages.pdf"
+        source_properties = {
+            "front": read_page_properties(front_pdf),
+            "back": read_page_properties(back_pdf),
+        }
+
+        for reverse_back in (False, True):
+            with self.subTest(reverse_back=reverse_back):
+                info = self._post_duplex(
+                    "/api/duplex/info",
+                    front_pdf,
+                    back_pdf,
+                    reverse_back=reverse_back,
+                    front_name=front_name,
+                    back_name=back_name,
+                )
+
+                self.assertEqual(info.status_code, 200)
+                payload = info.get_json()
+                expected_mapping = duplex_page_mapping(
+                    3,
+                    2,
+                    reverse_back,
+                    source_names=(front_name, back_name),
+                )
+                self.assertEqual(payload["front_pages"], 3)
+                self.assertEqual(payload["back_pages"], 2)
+                self.assertEqual(payload["output_pages"], 5)
+                self.assertEqual(payload["reverse_back"], reverse_back)
+                self.assertEqual(payload["mapping"], expected_mapping)
+                self.assertTrue(
+                    all(
+                        entry["source_file"]
+                        == (front_name if entry["side"] == "front" else back_name)
+                        for entry in payload["mapping"]
+                    )
+                )
+
+                download = self._post_duplex(
+                    "/api/duplex/download",
+                    front_pdf,
+                    back_pdf,
+                    reverse_back=reverse_back,
+                    front_name=front_name,
+                    back_name=back_name,
+                )
+                self.assertEqual(download.status_code, 200)
+                self.assertEqual(download.mimetype, "application/pdf")
+                expected_properties = [
+                    source_properties[entry["side"]][entry["source_page"] - 1]
+                    for entry in payload["mapping"]
+                ]
+                self.assertEqual(read_page_properties(download.data), expected_properties)
+
+        self.assertEqual((front_pdf, back_pdf), original_sources)
+
+    def test_info_and_download_reject_mismatched_page_counts(self):
+        front_pdf = make_pdf("front", [(200, 300, 0), (220, 320, 0), (240, 340, 0)])
+        back_pdf = make_pdf("back", [(260, 360, 0)])
+
+        for endpoint in ("/api/duplex/info", "/api/duplex/download"):
+            with self.subTest(endpoint=endpoint):
+                response = self._post_duplex(endpoint, front_pdf, back_pdf)
+
+                self.assertEqual(response.status_code, 400)
+                payload = response.get_json()
+                self.assertIsInstance(payload, dict)
+                self.assertIn("页数不匹配", payload["error"])
 
 
 if __name__ == "__main__":
