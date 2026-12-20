@@ -12,9 +12,79 @@ from pathlib import Path
 
 from pypdf import PdfReader, PdfWriter
 from pypdf.errors import PdfReadError
+from pypdf.generic import NameObject
 
 _PAGE_RANGE = re.compile(r"^(\d+)(?:\s*-\s*(\d+))?$")
 _ROTATIONS = {90, 180, 270}
+_WRITABLE_METADATA_KEYS = {
+    "Title",
+    "Author",
+    "Subject",
+    "Keywords",
+    "Creator",
+    "Producer",
+    "CreationDate",
+    "ModDate",
+    "Trapped",
+}
+
+
+def read_metadata_bytes(data: bytes) -> dict[str, str]:
+    """Return PDF document information with slash-free field names."""
+    reader = _open_pdf_bytes(data)
+    try:
+        metadata = reader.metadata
+        if metadata is None:
+            return {}
+        return {
+            str(key).removeprefix("/"): (
+                str(value)[1:]
+                if isinstance(value, NameObject) and str(value).startswith("/")
+                else str(value)
+            )
+            for key, value in metadata.items()
+            if value is not None
+        }
+    except Exception as error:
+        raise ValueError("无法读取 PDF 元数据，请检查文件后重试。") from error
+
+
+def edit_metadata_bytes(data: bytes, updates: dict[str, str]) -> bytes:
+    """Update selected PDF document information fields, preserving all pages."""
+    reader = _open_pdf_bytes(data)
+    if not isinstance(updates, Mapping):
+        raise ValueError("元数据更新格式无效。")
+
+    normalized: dict[str, str] = {}
+    for key, value in updates.items():
+        field = key.removeprefix("/") if isinstance(key, str) else key
+        if not isinstance(field, str) or field not in _WRITABLE_METADATA_KEYS:
+            raise ValueError(f"不支持的元数据字段：{key}。")
+        if not isinstance(value, str):
+            raise ValueError("元数据值必须是字符串。")
+        if not value.strip():
+            raise ValueError("元数据值不能为空。")
+        if field == "Trapped":
+            trapped_value = value.strip().removeprefix("/")
+            if trapped_value not in {"True", "False", "Unknown"}:
+                raise ValueError("陷印状态必须为 True、False 或 Unknown。")
+            normalized[field] = trapped_value
+        else:
+            normalized[field] = value
+
+    writer = PdfWriter()
+    output = BytesIO()
+    try:
+        writer.clone_document_from_reader(reader)
+        writer.add_metadata({f"/{key}": value for key, value in normalized.items()})
+        if "Trapped" in normalized:
+            writer._info.get_object()[NameObject("/Trapped")] = NameObject(
+                f"/{normalized['Trapped'].lstrip('/')}"
+            )
+        writer.write(output)
+    except Exception as error:
+        raise ValueError("无法保存 PDF 元数据，请检查文件后重试。") from error
+    return output.getvalue()
 
 
 def parse_page_ranges(spec: str, page_count: int) -> list[int]:

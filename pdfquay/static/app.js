@@ -55,6 +55,12 @@ const duplexSummary = document.querySelector("#duplex-summary");
 const duplexError = document.querySelector("#duplex-error");
 const duplexMapping = document.querySelector("#duplex-mapping");
 const downloadDuplex = document.querySelector("#download-duplex");
+const metadataInput = document.querySelector("#metadata-file-input");
+const metadataFileName = document.querySelector("#metadata-file-name");
+const metadataMessage = document.querySelector("#metadata-message");
+const metadataCurrentList = document.querySelector("#metadata-current-list");
+const metadataEditList = document.querySelector("#metadata-edit-list");
+const downloadMetadata = document.querySelector("#download-metadata");
 const status = document.querySelector("#status");
 
 let sourceFile = null;
@@ -95,6 +101,154 @@ let duplexInfoSequence = 0;
 let duplexInfo = null;
 let duplexInfoStatus = "idle";
 let duplexDownloading = false;
+let metadataFile = null;
+let metadataValues = null;
+let metadataInfoSequence = 0;
+let metadataLoading = false;
+let metadataDownloading = false;
+
+const metadataFieldDefinitions = [
+  { key: "Title", label: "标题" },
+  { key: "Author", label: "作者" },
+  { key: "Subject", label: "主题" },
+  { key: "Keywords", label: "关键词" },
+  { key: "Creator", label: "创建程序" },
+  { key: "Producer", label: "PDF 生成器" },
+  { key: "CreationDate", label: "创建日期" },
+  { key: "ModDate", label: "修改日期" },
+  { key: "Trapped", label: "陷印状态", options: ["True", "False", "Unknown"] },
+];
+
+function renderMetadataCurrent() {
+  metadataCurrentList.replaceChildren();
+  metadataFieldDefinitions.forEach((field) => {
+    const term = document.createElement("dt");
+    term.textContent = field.label;
+    const value = document.createElement("dd");
+    value.textContent = metadataValues && Object.hasOwn(metadataValues, field.key)
+      ? metadataValues[field.key]
+      : metadataValues ? "未设置" : "—";
+    metadataCurrentList.append(term, value);
+  });
+}
+
+function renderMetadataEditFields() {
+  metadataEditList.replaceChildren();
+  metadataFieldDefinitions.forEach((field) => {
+    const row = document.createElement("div");
+    row.className = "metadata-edit-row";
+
+    const toggle = document.createElement("label");
+    toggle.className = "metadata-edit-toggle";
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.dataset.metadataEnabled = field.key;
+    checkbox.setAttribute("aria-label", `修改${field.label}`);
+    const toggleText = document.createElement("span");
+    toggleText.textContent = field.label;
+    toggle.append(checkbox, toggleText);
+
+    const valueLabel = document.createElement("label");
+    valueLabel.className = "metadata-value-field";
+    const valueText = document.createElement("span");
+    valueText.textContent = "新值";
+    let valueControl;
+    if (field.options) {
+      valueControl = document.createElement("select");
+      field.options.forEach((optionValue) => {
+        const option = document.createElement("option");
+        option.value = optionValue;
+        option.textContent = optionValue;
+        valueControl.append(option);
+      });
+      const currentValue = metadataValues?.[field.key];
+      valueControl.value = field.options.includes(currentValue) ? currentValue : "Unknown";
+    } else {
+      valueControl = document.createElement("input");
+      valueControl.type = "text";
+      valueControl.value = metadataValues?.[field.key] || "";
+    }
+    valueControl.dataset.metadataValue = field.key;
+    valueControl.setAttribute("aria-label", `${field.label}新值`);
+    valueLabel.append(valueText, valueControl);
+    row.append(toggle, valueLabel);
+    metadataEditList.append(row);
+  });
+  updateMetadataControls();
+}
+
+function updateMetadataControls() {
+  const ready = Boolean(metadataFile && metadataValues && !metadataLoading && !metadataDownloading);
+  metadataEditList.querySelectorAll("input, select").forEach((control) => {
+    control.disabled = !ready;
+  });
+  const hasSelectedField = Boolean(metadataEditList.querySelector("input[data-metadata-enabled]:checked"));
+  downloadMetadata.disabled = !ready || !hasSelectedField;
+}
+
+async function loadMetadataInfo(file, sequence) {
+  const data = new FormData();
+  data.append("file", file, file.name);
+  try {
+    const response = await fetch("/api/metadata/info", { method: "POST", body: data });
+    if (!response.ok) return await readError(response, "无法读取 PDF 元数据。");
+    const body = await response.json();
+    if (!body.metadata || typeof body.metadata !== "object" || Array.isArray(body.metadata)) {
+      throw new Error("PDF 元数据响应无效，请重试。");
+    }
+    if (sequence !== metadataInfoSequence) return;
+    metadataValues = body.metadata;
+    metadataLoading = false;
+    renderMetadataCurrent();
+    renderMetadataEditFields();
+    metadataMessage.textContent = "已读取 PDF 元数据；勾选字段后可设置新值。";
+  } catch (error) {
+    if (sequence !== metadataInfoSequence) return;
+    metadataValues = null;
+    metadataLoading = false;
+    renderMetadataCurrent();
+    renderMetadataEditFields();
+    metadataMessage.textContent = error instanceof TypeError
+      ? "读取 PDF 元数据失败，请检查网络后重试。"
+      : error instanceof SyntaxError
+        ? "PDF 元数据响应无效，请重试。"
+        : error.message || "无法读取 PDF 元数据，请检查文件是否完整且未加密。";
+  } finally {
+    if (sequence === metadataInfoSequence) updateMetadataControls();
+  }
+}
+
+function selectMetadataFile(file) {
+  const sequence = ++metadataInfoSequence;
+  metadataFile = null;
+  metadataValues = null;
+  metadataLoading = false;
+  metadataFileName.textContent = file?.name || "尚未选择文件";
+  renderMetadataCurrent();
+  renderMetadataEditFields();
+  if (!file) {
+    metadataMessage.textContent = "请选择 PDF 文件以查看元数据。";
+    return;
+  }
+  if (!(file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf"))) {
+    metadataFileName.textContent = "尚未选择文件";
+    metadataMessage.textContent = "请选择 PDF 文件。";
+    return;
+  }
+  if (file.size > 50 * 1024 * 1024) {
+    metadataFileName.textContent = "尚未选择文件";
+    metadataMessage.textContent = "PDF 文件不能超过 50 MiB。";
+    return;
+  }
+  metadataFile = file;
+  metadataLoading = true;
+  metadataMessage.textContent = "正在读取 PDF 元数据…";
+  updateMetadataControls();
+  loadMetadataInfo(file, sequence);
+}
+
+renderMetadataCurrent();
+renderMetadataEditFields();
 
 function updatePager() {
   const pageCountForTool = pageCountForActiveTool();
@@ -105,6 +259,7 @@ function updatePager() {
 function pageCountForActiveTool() {
   if (activeTool === "merge") return mergeInfoStatus === "ready" ? mergePages.length : 0;
   if (activeTool === "duplex") return 0;
+  if (activeTool === "metadata") return 0;
   if (activeTool === "organizer") return organizerPages.length;
   if (activeTool === "extract") return extractionValid ? extractedPages.length : 0;
   if (activeTool === "split") return splitPreviewPages().length;
@@ -1437,15 +1592,19 @@ function renderOutline() {
 function setTool(tool) {
   activeTool = tool;
   fileInput.multiple = tool === "merge";
-  introEyebrow.lastChild.textContent = tool === "merge"
-    ? " 合并 PDF" : tool === "rotate" ? " 旋转页面" : " 页面整理";
-  introTitle.textContent = tool === "merge"
-    ? "按顺序合并 PDF 文件" : tool === "rotate" ? "按页码旋转 PDF 页面" : "整理 PDF 页面顺序";
-  introDescription.textContent = tool === "merge"
-    ? "添加多个 PDF 并调整文件顺序，合并后一次下载。文件只在本机处理。"
-    : tool === "rotate"
-      ? "选择页码范围和旋转角度，导出旋转后的 PDF。文件只在本机处理。"
-      : "拖动页面调整顺序，旋转方向或移除多余页面。文件只在本机处理。";
+  introEyebrow.lastChild.textContent = tool === "metadata"
+    ? " PDF 元数据" : tool === "merge" ? " 合并 PDF" : tool === "rotate" ? " 旋转页面" : " 页面整理";
+  introTitle.textContent = tool === "metadata"
+    ? "查看与编辑 PDF 元数据" : tool === "merge" ? "按顺序合并 PDF 文件" : tool === "rotate" ? "按页码旋转 PDF 页面" : "整理 PDF 页面顺序";
+  introDescription.textContent = tool === "metadata"
+    ? "读取 PDF 文档信息，勾选需要修改的字段并下载副本。"
+    : tool === "merge"
+      ? "添加多个 PDF 并调整文件顺序，合并后一次下载。文件只在本机处理。"
+      : tool === "rotate"
+        ? "选择页码范围和旋转角度，导出旋转后的 PDF。文件只在本机处理。"
+        : "拖动页面调整顺序，旋转方向或移除多余页面。文件只在本机处理。";
+  uploadPanel.hidden = tool === "metadata";
+  previewPanel.hidden = tool === "metadata";
   document.querySelectorAll(".tool-tab").forEach((button) => {
     const active = button.dataset.tool === tool;
     button.classList.toggle("active", active);
@@ -1467,13 +1626,13 @@ function setTool(tool) {
   updateDuplexControls();
   pageIndex = Math.min(pageIndex, Math.max(pageCountForActiveTool() - 1, 0));
   updatePager();
-  if (sourceFile && tool !== "organizer" && tool !== "extract" && tool !== "split" && tool !== "duplex") pageCount.textContent = `${totalPages} 页`;
+  if (sourceFile && tool !== "metadata" && tool !== "organizer" && tool !== "extract" && tool !== "split" && tool !== "duplex") pageCount.textContent = `${totalPages} 页`;
   if (tool === "split") updateSplitControls();
   if (tool === "rotate") updateRotationControls();
   if (tool === "merge") {
     showMergePreview();
     if (mergeFiles.length && mergeInfoStatus !== "ready") refreshMergeInfo();
-  } else if (sourceFile) {
+  } else if (sourceFile && tool !== "metadata") {
     renderPreview();
   }
 }
@@ -1507,6 +1666,14 @@ duplexFrontInput.addEventListener("change", () => {
 duplexBackInput.addEventListener("change", () => {
   duplexBackFile = duplexBackInput.files[0] || null;
   refreshDuplexInfo();
+});
+metadataInput.addEventListener("change", () => {
+  const file = metadataInput.files[0] || null;
+  metadataInput.value = "";
+  selectMetadataFile(file);
+});
+metadataEditList.addEventListener("change", (event) => {
+  if (event.target.matches("input[data-metadata-enabled]")) updateMetadataControls();
 });
 duplexReverseBack.addEventListener("change", refreshDuplexInfo);
 uploadArea.addEventListener("dragover", (event) => {
@@ -2030,5 +2197,52 @@ downloadDuplex.addEventListener("click", async () => {
   } finally {
     duplexDownloading = false;
     updateDuplexControls();
+  }
+});
+
+downloadMetadata.addEventListener("click", async () => {
+  if (!metadataFile || !metadataValues || metadataLoading || metadataDownloading) return;
+  const selectedFields = metadataFieldDefinitions.filter((field) => (
+    metadataEditList.querySelector(`input[data-metadata-enabled="${field.key}"]`)?.checked
+  ));
+  if (!selectedFields.length) {
+    metadataMessage.textContent = "请至少勾选一个要修改的字段。";
+    return;
+  }
+  const updates = {};
+  for (const field of selectedFields) {
+    const input = metadataEditList.querySelector(`[data-metadata-value="${field.key}"]`);
+    const value = input.value;
+    if (!value.trim()) {
+      metadataMessage.textContent = `“${field.label}”的新值不能为空或仅包含空白字符。`;
+      input.focus();
+      return;
+    }
+    updates[field.key] = value;
+  }
+
+  const file = metadataFile;
+  const sequence = metadataInfoSequence;
+  const data = new FormData();
+  data.append("file", file, file.name);
+  data.append("updates", JSON.stringify(updates));
+  metadataDownloading = true;
+  updateMetadataControls();
+  metadataMessage.textContent = "正在写入元数据并生成 PDF…";
+  try {
+    const response = await fetch("/api/metadata/edit", { method: "POST", body: data });
+    if (!response.ok) return await readError(response, "PDF 元数据修改失败。");
+    const pdf = await response.blob();
+    startDownload(pdf, `已修改元数据_${file.name}`);
+    if (sequence === metadataInfoSequence) metadataMessage.textContent = "已下载修改后的 PDF，原文件保持不变。";
+  } catch (error) {
+    if (sequence === metadataInfoSequence) {
+      metadataMessage.textContent = error instanceof TypeError
+        ? "下载 PDF 失败，请检查网络后重试。"
+        : error.message || "PDF 元数据修改失败，请重试。";
+    }
+  } finally {
+    metadataDownloading = false;
+    updateMetadataControls();
   }
 });

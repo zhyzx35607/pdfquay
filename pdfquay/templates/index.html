@@ -30,6 +30,7 @@
       <button class="tool-tab" type="button" data-tool="rotate" aria-pressed="false">旋转页面</button>
       <button class="tool-tab" type="button" data-tool="merge" aria-pressed="false">合并 PDF</button>
       <button class="tool-tab" type="button" data-tool="duplex" aria-pressed="false">双面扫描重组</button>
+      <button class="tool-tab" type="button" data-tool="metadata" aria-pressed="false">PDF 元数据</button>
     </nav>
 
     <section id="upload-panel" class="upload-panel panel" aria-label="选择 PDF 文件">
@@ -189,6 +190,26 @@
           <li>选择两个 PDF 后显示完整的输出页序。</li>
         </ol>
         <button id="download-duplex" class="download" type="button" disabled><span aria-hidden="true">↓</span> 下载重组后的 PDF</button>
+      </div>
+
+      <div class="metadata-settings panel tool-panel" data-tool-panel="metadata" hidden>
+        <div class="section-title options-heading"><span class="step">01</span><div><h2>查看与编辑 PDF 元数据</h2><p>选择文件查看现有信息，仅提交勾选的字段</p></div></div>
+        <label class="metadata-file-field" for="metadata-file-input">
+          <span>PDF 文件</span>
+          <input id="metadata-file-input" type="file" accept="application/pdf,.pdf">
+          <small id="metadata-file-name">尚未选择文件</small>
+        </label>
+        <p id="metadata-message" class="metadata-message" aria-live="polite">请选择 PDF 文件以查看元数据。</p>
+        <section class="metadata-current" aria-labelledby="metadata-current-heading">
+          <h3 id="metadata-current-heading">当前元数据</h3>
+          <dl id="metadata-current-list" class="metadata-current-list"></dl>
+        </section>
+        <fieldset class="metadata-edit-fields">
+          <legend>选择要修改的字段</legend>
+          <p>勾选后输入新值；未勾选的字段保持原样。</p>
+          <div id="metadata-edit-list" class="metadata-edit-list"></div>
+        </fieldset>
+        <button id="download-metadata" class="download" type="button" disabled><span aria-hidden="true">↓</span> 下载已修改元数据的 PDF</button>
       </div>
 
       <div id="preview-panel" class="preview panel">
