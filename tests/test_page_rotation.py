@@ -9,6 +9,7 @@ import threading
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+from urllib.parse import unquote
 
 import pymupdf
 from werkzeug.serving import make_server
@@ -36,14 +37,19 @@ class PageRotationWebTest(unittest.TestCase):
         self.source_hash = hashlib.sha256(self.source_data).digest()
         self.client = create_app().test_client()
 
-    def post(self, values: dict | None = None, source: bytes | None = None):
+    def post(
+        self,
+        values: dict | None = None,
+        source: bytes | None = None,
+        filename: str = "source.pdf",
+    ):
         return self.client.post(
             "/api/rotate/download",
             data={
                 **(values or {}),
                 "file": (
                     io.BytesIO(self.source_data if source is None else source),
-                    "source.pdf",
+                    filename,
                 ),
             },
             content_type="multipart/form-data",
@@ -78,6 +84,17 @@ class PageRotationWebTest(unittest.TestCase):
                 with pymupdf.open(stream=response.data, filetype="pdf") as result:
                     self.assertEqual(result[0].rotation, angle)
 
+    def test_download_preserves_readable_chinese_filename(self):
+        response = self.post(
+            {"ranges": "1", "angle": "90"}, filename="会议材料.pdf"
+        )
+
+        self.assertEqual(response.status_code, 200, response.get_json(silent=True))
+        disposition = response.headers["Content-Disposition"]
+        self.assertIn("attachment", disposition)
+        encoded_name = disposition.split("filename*=UTF-8''", 1)[1]
+        self.assertEqual(unquote(encoded_name), "已旋转_会议材料.pdf")
+
     def test_download_rejects_missing_and_invalid_ranges(self):
         for values in (
             {"angle": "90"},
@@ -100,6 +117,25 @@ class PageRotationWebTest(unittest.TestCase):
         for source in (b"not a PDF", b""):
             with self.subTest(source=source):
                 self.assert_chinese_error(self.post({"ranges": "1", "angle": "90"}, source))
+
+    def test_download_rejects_missing_file(self):
+        response = self.client.post(
+            "/api/rotate/download", data={"ranges": "1", "angle": "90"}
+        )
+
+        self.assert_chinese_error(response)
+
+    def test_download_rejects_encrypted_pdf(self):
+        with pymupdf.open(stream=self.source_data, filetype="pdf") as document:
+            encrypted = document.tobytes(
+                encryption=pymupdf.PDF_ENCRYPT_AES_256,
+                owner_pw="owner-password",
+                user_pw="reader-password",
+            )
+
+        self.assert_chinese_error(
+            self.post({"ranges": "1", "angle": "90"}, encrypted)
+        )
 
     def test_download_reports_oversized_uploads(self):
         with patch("pdfquay.web.MAX_UPLOAD_BYTES", 8):

@@ -1,0 +1,28 @@
+{"type": "request", "method": "GET", "url": "http://127.0.0.1:34787/"}
+{"type": "response", "status": 200, "url": "http://127.0.0.1:34787/"}
+{"type": "request", "method": "GET", "url": "http://127.0.0.1:34787/static/app.css"}
+{"type": "request", "method": "GET", "url": "http://127.0.0.1:34787/static/app.js"}
+{"type": "response", "status": 200, "url": "http://127.0.0.1:34787/static/app.css"}
+{"type": "response", "status": 200, "url": "http://127.0.0.1:34787/static/app.js"}
+{"type": "request", "method": "POST", "url": "http://127.0.0.1:34787/api/organize/info"}
+{"type": "response", "status": 200, "url": "http://127.0.0.1:34787/api/organize/info"}
+{"type": "request", "method": "POST", "url": "http://127.0.0.1:34787/api/extract/info"}
+{"type": "response", "status": 200, "url": "http://127.0.0.1:34787/api/extract/info"}
+{"type": "request", "method": "POST", "url": "http://127.0.0.1:34787/api/preview"}
+{"type": "request", "method": "POST", "url": "http://127.0.0.1:34787/api/outline"}
+{"type": "response", "status": 200, "url": "http://127.0.0.1:34787/api/outline"}
+{"type": "response", "status": 200, "url": "http://127.0.0.1:34787/api/preview"}
+{"type": "request", "method": "GET", "url": "blob:http://127.0.0.1:34787/229d6e5d-6427-4824-bcaf-dc1cef3f9b97"}
+{"type": "response", "status": 200, "url": "blob:http://127.0.0.1:34787/229d6e5d-6427-4824-bcaf-dc1cef3f9b97"}
+{"type": "request", "method": "POST", "url": "http://127.0.0.1:34787/api/rotate/download"}
+{"type": "response", "status": 200, "url": "http://127.0.0.1:34787/api/rotate/download"}
+{"type": "download", "filename": "已旋转_中文旋转样例.pdf"}
+{"type": "request", "method": "POST", "url": "http://127.0.0.1:34787/api/rotate/download"}
+{"type": "response", "status": 200, "url": "http://127.0.0.1:34787/api/rotate/download"}
+{"type": "download", "filename": "已旋转_中文旋转样例.pdf"}
+{"type": "request", "method": "POST", "url": "http://127.0.0.1:34787/api/rotate/download"}
+{"type": "response", "status": 200, "url": "http://127.0.0.1:34787/api/rotate/download"}
+{"type": "download", "filename": "已旋转_中文旋转样例.pdf"}
+{"type": "request", "method": "POST", "url": "http://127.0.0.1:34787/api/rotate/download"}
+{"type": "response", "status": 200, "url": "http://127.0.0.1:34787/api/rotate/download"}
+{"type": "download", "filename": "已旋转_中文旋转样例.pdf"}

@@ -1,0 +1,12 @@
+2026-12-21 15:41:55,730 证据目录 /tmp/pdfquay-rotate-round2.vyjgt9/page-rotation-evidence
+2026-12-21 15:41:56,353 已生成 5 页的旋转样例 PDF，保存至 /tmp/pdfquay-rotate-round2.vyjgt9/page-rotation-evidence/中文旋转样例.pdf
+2026-12-21 15:41:57,424 已启动本地服务 http://127.0.0.1:34787
+2026-12-21 15:41:58,618 复用预装 Chromium /root/.cache/ms-playwright/chromium_headless_shell-1260/chrome-headless-shell-linux64/chrome-headless-shell
+2026-12-21 15:42:00,612 非法输入 6 已显示中文反馈并阻止下载
+2026-12-21 15:42:01,340 非法输入 无效 已显示中文反馈并阻止下载
+2026-12-21 15:42:02,500 已验证 1,3-5 顺时针 90° 的下载及全部五页
+2026-12-21 15:42:03,748 已验证 1,3-5 顺时针 180° 的下载及全部五页
+2026-12-21 15:42:05,636 已验证 1,3-5 顺时针 270° 的下载及全部五页
+2026-12-21 15:42:07,904 已验证 2 顺时针 90° 的下载及全部五页
+2026-12-21 15:42:08,525 本地服务已停止，证据目录 /tmp/pdfquay-rotate-round2.vyjgt9/page-rotation-evidence
+2026-12-21 15:42:08,525 通过 PDFQuay 指定页面旋转真实浏览器验收

@@ -34,6 +34,10 @@ jobs:
           TMPDIR: ${{ runner.temp }}
       - run: python scripts/smoke_pdf_page_rotation.py
       - run: python scripts/smoke_pdf_rotate_selected_pages.py
+      - run: python scripts/smoke_pdfquay_rotate_pages.py
+        env:
+          PDFQUAY_SMOKE_EVIDENCE_DIR: ${{ runner.temp }}/page-rotation-evidence
+          TMPDIR: ${{ runner.temp }}
       - run: python scripts/smoke_pdf_split_ranges.py
       - run: python scripts/smoke_pdf_batch_split.py
       - run: python scripts/smoke_bookmark_chapter_split.py
@@ -81,3 +85,14 @@ jobs:
             ${{ runner.temp }}/page-extract-evidence/*.jsonl
             ${{ runner.temp }}/page-extract-evidence/*.png
             ${{ runner.temp }}/page-extract-evidence/*.pdf
+      - name: 上传选定页面旋转验收证据
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: page-rotation-evidence
+          path: |
+            ${{ runner.temp }}/page-rotation-evidence/*.log
+            ${{ runner.temp }}/page-rotation-evidence/*.json
+            ${{ runner.temp }}/page-rotation-evidence/*.jsonl
+            ${{ runner.temp }}/page-rotation-evidence/*.png
+            ${{ runner.temp }}/page-rotation-evidence/*.pdf

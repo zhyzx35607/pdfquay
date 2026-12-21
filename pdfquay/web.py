@@ -499,7 +499,7 @@ def create_app() -> Flask:
                 raise ValueError("旋转角度仅支持 90、180 或 270 度。")
 
             result = rotate_pages_bytes(data, pages, angle)
-            safe_name = secure_filename(Path(original_name).name) or "文档.pdf"
+            safe_name = _readable_filename_piece(original_name, "文档.pdf")
             if not safe_name.lower().endswith(".pdf"):
                 safe_name += ".pdf"
             return send_file(
