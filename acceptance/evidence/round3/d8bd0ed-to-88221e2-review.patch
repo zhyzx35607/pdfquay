@@ -1,0 +1,148 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index ee27ff5..c05a05e 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -36,0 +37,4 @@ jobs:
++      - run: python scripts/smoke_pdfquay_rotate_pages.py
++        env:
++          PDFQUAY_SMOKE_EVIDENCE_DIR: ${{ runner.temp }}/page-rotation-evidence
++          TMPDIR: ${{ runner.temp }}
+@@ -83,0 +88,11 @@ jobs:
++      - name: 上传选定页面旋转验收证据
++        if: always()
++        uses: actions/upload-artifact@v4
++        with:
++          name: page-rotation-evidence
++          path: |
++            ${{ runner.temp }}/page-rotation-evidence/*.log
++            ${{ runner.temp }}/page-rotation-evidence/*.json
++            ${{ runner.temp }}/page-rotation-evidence/*.jsonl
++            ${{ runner.temp }}/page-rotation-evidence/*.png
++            ${{ runner.temp }}/page-rotation-evidence/*.pdf
+diff --git a/pdfquay/web.py b/pdfquay/web.py
+index 343c7fc..af446da 100644
+--- a/pdfquay/web.py
++++ b/pdfquay/web.py
+@@ -502 +502 @@ def create_app() -> Flask:
+-            safe_name = secure_filename(Path(original_name).name) or "文档.pdf"
++            safe_name = _readable_filename_piece(original_name, "文档.pdf")
+diff --git a/tests/test_core.py b/tests/test_core.py
+index 5e16b3f..2c5d7d1 100644
+--- a/tests/test_core.py
++++ b/tests/test_core.py
+@@ -14 +14 @@ from pypdf import PdfReader, PdfWriter
+-from pdfquay.core import extract_pages, parse_page_ranges, rotate_pages_bytes
++from pdfquay.core import extract_pages, parse_page_ranges, rotate_pages_bytes, rotate_pdf
+@@ -50 +50 @@ class CoreSmokeTest(unittest.TestCase):
+-    def test_rotate_bytes_rotates_only_selected_pages_and_preserves_all_pages(self):
++    def test_rotate_adds_to_existing_rotations_and_preserves_page_order(self):
+@@ -53 +53,4 @@ class CoreSmokeTest(unittest.TestCase):
+-            create_pdf(source_path, ["PAGE-ONE", "PAGE-TWO", "PAGE-THREE"])
++            markers = [f"PAGE-{number}" for number in range(1, 7)]
++            original_rotations = [0, 90, 90, 180, 0, 270]
++            selected_pages = [5, 3, 2, 0]
++            create_pdf(source_path, markers)
+@@ -56,4 +59,5 @@ class CoreSmokeTest(unittest.TestCase):
+-            for page in source_reader.pages:
+-                source_writer.add_page(page)
+-            source_writer.pages[0].rotate(90)
+-            source_writer.pages[1].rotate(90)
++            for page, rotation in zip(
++                source_reader.pages, original_rotations, strict=True
++            ):
++                copied_page = source_writer.add_page(page)
++                copied_page.rotate(rotation)
+@@ -62,0 +67 @@ class CoreSmokeTest(unittest.TestCase):
++            source_path.write_bytes(source)
+@@ -66,14 +71,28 @@ class CoreSmokeTest(unittest.TestCase):
+-                with self.subTest(angle=angle):
+-                    result = rotate_pages_bytes(source, [0, 2], angle)
+-                    pages = PdfReader(BytesIO(result)).pages
+-
+-                    self.assertEqual(len(pages), 3)
+-                    self.assertEqual(
+-                        [page.rotation % 360 for page in pages],
+-                        [(90 + angle) % 360, 90, angle],
+-                    )
+-                    self.assertEqual(
+-                        [page.extract_text().strip() for page in pages],
+-                        ["PAGE-ONE", "PAGE-TWO", "PAGE-THREE"],
+-                    )
+-            self.assertEqual(hashlib.sha256(source).digest(), source_hash)
++                expected_rotations = [
++                    (rotation + angle) % 360
++                    if index in selected_pages
++                    else rotation
++                    for index, rotation in enumerate(original_rotations)
++                ]
++                for interface in ("bytes", "file"):
++                    with self.subTest(angle=angle, interface=interface):
++                        if interface == "bytes":
++                            result = rotate_pages_bytes(source, selected_pages, angle)
++                        else:
++                            output_path = Path(directory) / f"rotated-{angle}.pdf"
++                            rotate_pdf(source_path, output_path, selected_pages, angle)
++                            result = output_path.read_bytes()
++                        pages = PdfReader(BytesIO(result)).pages
++
++                        self.assertEqual(len(pages), len(markers))
++                        self.assertEqual(
++                            [page.rotation % 360 for page in pages],
++                            expected_rotations,
++                        )
++                        self.assertEqual(
++                            [page.extract_text().strip() for page in pages], markers
++                        )
++                        self.assertEqual(
++                            hashlib.sha256(source_path.read_bytes()).digest(),
++                            source_hash,
++                        )
+diff --git a/tests/test_page_rotation.py b/tests/test_page_rotation.py
+index 513a0aa..11b0922 100644
+--- a/tests/test_page_rotation.py
++++ b/tests/test_page_rotation.py
+@@ -11,0 +12 @@ from unittest.mock import patch
++from urllib.parse import unquote
+@@ -39 +40,6 @@ class PageRotationWebTest(unittest.TestCase):
+-    def post(self, values: dict | None = None, source: bytes | None = None):
++    def post(
++        self,
++        values: dict | None = None,
++        source: bytes | None = None,
++        filename: str = "source.pdf",
++    ):
+@@ -46 +52 @@ class PageRotationWebTest(unittest.TestCase):
+-                    "source.pdf",
++                    filename,
+@@ -80,0 +87,11 @@ class PageRotationWebTest(unittest.TestCase):
++    def test_download_preserves_readable_chinese_filename(self):
++        response = self.post(
++            {"ranges": "1", "angle": "90"}, filename="会议材料.pdf"
++        )
++
++        self.assertEqual(response.status_code, 200, response.get_json(silent=True))
++        disposition = response.headers["Content-Disposition"]
++        self.assertIn("attachment", disposition)
++        encoded_name = disposition.split("filename*=UTF-8''", 1)[1]
++        self.assertEqual(unquote(encoded_name), "已旋转_会议材料.pdf")
++
+@@ -103,0 +121,19 @@ class PageRotationWebTest(unittest.TestCase):
++    def test_download_rejects_missing_file(self):
++        response = self.client.post(
++            "/api/rotate/download", data={"ranges": "1", "angle": "90"}
++        )
++
++        self.assert_chinese_error(response)
++
++    def test_download_rejects_encrypted_pdf(self):
++        with pymupdf.open(stream=self.source_data, filetype="pdf") as document:
++            encrypted = document.tobytes(
++                encryption=pymupdf.PDF_ENCRYPT_AES_256,
++                owner_pw="owner-password",
++                user_pw="reader-password",
++            )
++
++        self.assert_chinese_error(
++            self.post({"ranges": "1", "angle": "90"}, encrypted)
++        )
++
