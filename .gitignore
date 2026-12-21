@@ -1,4 +1,5 @@
 .tmp/
+.task-tmp/
 .factory/
 .venv/
 __pycache__/

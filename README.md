@@ -226,14 +226,34 @@ python scripts/smoke_duplex_scan_merge.py
 
 ### 网页预览与导出
 
-1. 启动服务后，在浏览器中打开本机地址，选择“提取页面”并上传 PDF。
-2. 在“页码范围”中输入逗号分隔的单页或连续范围，例如 `2-4,7,10-12`。此示例要求原文件至少有 12 页；页码从 1 开始，范围包含首尾页。填写顺序就是输出顺序，范围按从小到大展开。
-3. 对照“导出顺序”列表检查结果。`2-4,7,10-12` 会展开为 `2,3,4,7,10,11,12`，共 7 页；不会重新排列整个列表，重复页也会保留，例如 `7,2-4,7` 对应 `7,2,3,4,7`。
-4. 使用预览区的上一页和下一页，按输出顺序逐页检查页面。预览页码是新 PDF 中的位置，不是原页码；上例的输出第 4 页对应原 PDF 第 7 页。
-5. 检查完成后点击“下载提取后的 PDF”。所有选中页面会合并为一个新 PDF，顺序与列表和预览一致，不会生成多个文件或 ZIP，也不会覆盖原始 PDF。
-6. 若输入格式、范围顺序或页码有误，页面会显示中文错误提示。修正输入后，等待“导出顺序”列表更新，再逐页检查预览并下载。
+按上方“安装与启动”安装项目并运行 `pdfquay serve --host 127.0.0.1 --port 8000`；此功能沿用项目服务，不需要单独的启动流程。`examples/page_extract/` 提供生成脚本和说明，不直接存放 PDF。先在仓库根目录生成带有 `PAGE-1` 至 `PAGE-5` 标识的脱敏示例到 `$TMPDIR`：
 
-每个项目只能是正整数页码或升序范围，例如 `7` 或 `10-12`。空范围、页码 `0`、倒序范围（如 `4-2`）、无效格式和超出原文件总页数的页码会被拒绝，并显示中文错误。例如，对 12 页 PDF 请求第 13 页会提示“页码 13 超出 PDF 的总页数 12。”；修正范围后再预览或下载。
+```bash
+python examples/page_extract/generate_sample.py "$TMPDIR/page_extract_sample.pdf"
+```
+
+然后在浏览器打开本机地址，选择“提取页面”，上传 `$TMPDIR/page_extract_sample.pdf`。
+
+在“页码范围”中依次试用以下输入，每次都检查“导出顺序”、按输出顺序逐页预览，再点击“下载提取后的 PDF”：
+
+- 输入 `1,3-5`：导出 4 页，原页序为 `1,3,4,5`。
+- 输入 `4,1-2`：导出 3 页，原页序为 `4,1,2`。
+
+页码从 1 开始，范围包含首尾页；单页和范围可用逗号组合，填写顺序就是输出顺序，范围内部按从小到大展开。预览序号对应新 PDF 的输出位置；下载会生成一个新 PDF，不会覆盖原文件。输入格式、范围或页码无效时，页面会显示中文错误提示。
+
+每个项目只能是正整数页码或升序范围，例如 `7` 或 `3-5`。空范围、页码 `0`、倒序范围（如 `4-2`）、无效格式和超出原文件总页数的页码会被拒绝。
+
+### 本地复验
+
+按“安装与启动”完成项目安装并启用虚拟环境后，在仓库根目录安装 Playwright Python 包，再运行网页专项冒烟检查：
+
+```bash
+python -m pip install playwright
+export PLAYWRIGHT_BROWSERS_PATH=/root/.cache/ms-playwright
+python scripts/smoke_pdfquay_extract_pages.py
+```
+
+检查必须复用 `/root/.cache/ms-playwright` 中预装且兼容的 Chromium，不得下载或安装浏览器；找不到兼容版本时检查会失败。脚本自行启动临时本机服务，无需另行运行 `pdfquay serve`，并使用本地带标识的五页样例验证真实网页中的页序、预览和下载流程。证据保存在 `$TMPDIR` 下新建的 `pdfquay-extract-selected-pages-*` 目录中（未设置 `TMPDIR` 时使用系统临时目录），包含截图、输入与下载 PDF、服务和浏览器日志以及 `verification.json`。如需选择证据根目录，在运行前设置 `TMPDIR`；最终路径以终端输出的 `Evidence directory` 为准。
 
 ### HTTP 接口
 
@@ -625,6 +645,7 @@ python scripts/smoke_pdf_metadata_edit.py
 python scripts/smoke_pdf_add_page_numbers.py
 python scripts/smoke_page_extract.py
 python scripts/smoke_pdf_page_extract.py
+python scripts/smoke_pdfquay_extract_pages.py
 python scripts/smoke_pdf_page_rotation.py
 python scripts/smoke_pdf_rotate_selected_pages.py
 python scripts/smoke_pdf_split_ranges.py
