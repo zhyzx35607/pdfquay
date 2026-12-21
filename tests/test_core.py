@@ -11,7 +11,7 @@ from pathlib import Path
 import pymupdf
 from pypdf import PdfReader, PdfWriter
 
-from pdfquay.core import extract_pages, parse_page_ranges, rotate_pages_bytes
+from pdfquay.core import extract_pages, parse_page_ranges, rotate_pages_bytes, rotate_pdf
 
 
 def create_pdf(path: Path, markers: list[str]) -> None:
@@ -47,36 +47,55 @@ class CoreSmokeTest(unittest.TestCase):
             )
             self.assertEqual(hashlib.sha256(source.read_bytes()).digest(), source_hash)
 
-    def test_rotate_bytes_rotates_only_selected_pages_and_preserves_all_pages(self):
+    def test_rotate_adds_to_existing_rotations_and_preserves_page_order(self):
         with tempfile.TemporaryDirectory() as directory:
             source_path = Path(directory) / "source.pdf"
-            create_pdf(source_path, ["PAGE-ONE", "PAGE-TWO", "PAGE-THREE"])
+            markers = [f"PAGE-{number}" for number in range(1, 7)]
+            original_rotations = [0, 90, 90, 180, 0, 270]
+            selected_pages = [5, 3, 2, 0]
+            create_pdf(source_path, markers)
             source_reader = PdfReader(str(source_path))
             source_writer = PdfWriter()
-            for page in source_reader.pages:
-                source_writer.add_page(page)
-            source_writer.pages[0].rotate(90)
-            source_writer.pages[1].rotate(90)
+            for page, rotation in zip(
+                source_reader.pages, original_rotations, strict=True
+            ):
+                copied_page = source_writer.add_page(page)
+                copied_page.rotate(rotation)
             source_stream = BytesIO()
             source_writer.write(source_stream)
             source = source_stream.getvalue()
+            source_path.write_bytes(source)
             source_hash = hashlib.sha256(source).digest()
 
             for angle in (90, 180, 270):
-                with self.subTest(angle=angle):
-                    result = rotate_pages_bytes(source, [0, 2], angle)
-                    pages = PdfReader(BytesIO(result)).pages
+                expected_rotations = [
+                    (rotation + angle) % 360
+                    if index in selected_pages
+                    else rotation
+                    for index, rotation in enumerate(original_rotations)
+                ]
+                for interface in ("bytes", "file"):
+                    with self.subTest(angle=angle, interface=interface):
+                        if interface == "bytes":
+                            result = rotate_pages_bytes(source, selected_pages, angle)
+                        else:
+                            output_path = Path(directory) / f"rotated-{angle}.pdf"
+                            rotate_pdf(source_path, output_path, selected_pages, angle)
+                            result = output_path.read_bytes()
+                        pages = PdfReader(BytesIO(result)).pages
 
-                    self.assertEqual(len(pages), 3)
-                    self.assertEqual(
-                        [page.rotation % 360 for page in pages],
-                        [(90 + angle) % 360, 90, angle],
-                    )
-                    self.assertEqual(
-                        [page.extract_text().strip() for page in pages],
-                        ["PAGE-ONE", "PAGE-TWO", "PAGE-THREE"],
-                    )
-            self.assertEqual(hashlib.sha256(source).digest(), source_hash)
+                        self.assertEqual(len(pages), len(markers))
+                        self.assertEqual(
+                            [page.rotation % 360 for page in pages],
+                            expected_rotations,
+                        )
+                        self.assertEqual(
+                            [page.extract_text().strip() for page in pages], markers
+                        )
+                        self.assertEqual(
+                            hashlib.sha256(source_path.read_bytes()).digest(),
+                            source_hash,
+                        )
 
     def test_rotate_bytes_rejects_invalid_angles_and_page_indexes(self):
         with tempfile.TemporaryDirectory() as directory:
