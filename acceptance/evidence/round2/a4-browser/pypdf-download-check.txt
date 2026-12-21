@@ -1,0 +1,9 @@
+portrait: page 1: MediaBox=595.28x841.89pt; Rotate=0; 8/8 expected page+position markers found
+portrait: page 2: MediaBox=595.28x841.89pt; Rotate=0; 8/8 expected page+position markers found
+portrait: page 3: MediaBox=595.28x841.89pt; Rotate=0; 8/8 expected page+position markers found
+portrait: pages=3; ordered page markers P1,P2,P3; total expected position markers=24; PASS; file_bytes=7984
+landscape: page 1: MediaBox=841.89x595.28pt; Rotate=0; 8/8 expected page+position markers found
+landscape: page 2: MediaBox=841.89x595.28pt; Rotate=0; 8/8 expected page+position markers found
+landscape: page 3: MediaBox=841.89x595.28pt; Rotate=0; 8/8 expected page+position markers found
+landscape: pages=3; ordered page markers P1,P2,P3; total expected position markers=24; PASS; file_bytes=7985
+pypdf direct downloaded-file check: PASS

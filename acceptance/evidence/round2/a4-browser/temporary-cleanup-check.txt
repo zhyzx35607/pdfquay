@@ -1,0 +1,3 @@
+Cleanup check for /tmp/pdfquay-round2-browser-tmp
+result: PASS — directory exists and contains no temporary files
+smoke assertion: scripts/smoke_a4_print_copy.py checks server_temporary is empty before cleanup.
