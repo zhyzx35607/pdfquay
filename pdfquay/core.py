@@ -8,12 +8,13 @@ import tempfile
 from collections.abc import Iterable, Mapping, Sequence
 from contextlib import ExitStack
 from io import BytesIO
+from math import isfinite
 from pathlib import Path
 from typing import Any
 
-from pypdf import PdfReader, PdfWriter
+from pypdf import PdfReader, PdfWriter, Transformation
 from pypdf.errors import PdfReadError
-from pypdf.generic import NameObject
+from pypdf.generic import NameObject, RectangleObject
 
 _PAGE_RANGE = re.compile(r"^(\d+)(?:\s*-\s*(\d+))?$")
 _ROTATIONS = {90, 180, 270}
@@ -433,6 +434,62 @@ def bookmark_chapter_items_bytes(source: bytes) -> list[dict[str, Any]]:
 def pdf_page_count_bytes(source: bytes) -> int:
     """Read and validate an uploaded PDF before returning its number of pages."""
     return len(_open_pdf_bytes(source).pages)
+
+
+def fit_pages_to_a4_bytes(source: bytes, orientation: str = "portrait") -> bytes:
+    """Fit each visible page area onto a centered A4 page without rasterizing."""
+    if orientation not in ("portrait", "landscape"):
+        raise ValueError("页面方向必须是 portrait 或 landscape。")
+
+    reader = _open_pdf_bytes(source)
+    a4_width, a4_height = 210 * 72 / 25.4, 297 * 72 / 25.4
+    if orientation == "landscape":
+        a4_width, a4_height = a4_height, a4_width
+
+    writer = PdfWriter()
+    output = BytesIO()
+    try:
+        for source_page in reader.pages:
+            page = source_page
+            page[NameObject("/MediaBox")] = RectangleObject(page.mediabox)
+            page[NameObject("/CropBox")] = RectangleObject(page.cropbox)
+            page.transfer_rotation_to_content()
+
+            crop_box = page.cropbox
+            crop_left = float(crop_box.left)
+            crop_bottom = float(crop_box.bottom)
+            crop_width = float(crop_box.width)
+            crop_height = float(crop_box.height)
+            if (
+                not all(
+                    isfinite(value)
+                    for value in (crop_left, crop_bottom, crop_width, crop_height)
+                )
+                or crop_width <= 0
+                or crop_height <= 0
+            ):
+                raise ValueError("PDF 页面可见区域无效，无法调整为 A4。")
+
+            scale = min(a4_width / crop_width, a4_height / crop_height)
+            translate_x = (a4_width - crop_width * scale) / 2 - crop_left * scale
+            translate_y = (a4_height - crop_height * scale) / 2 - crop_bottom * scale
+            output_page = writer.add_blank_page(width=a4_width, height=a4_height)
+            output_page.merge_transformed_page(
+                page,
+                Transformation(
+                    ctm=(scale, 0, 0, scale, translate_x, translate_y)
+                ),
+            )
+            output_page.cropbox = RectangleObject((0, 0, a4_width, a4_height))
+            output_page.bleedbox = RectangleObject((0, 0, a4_width, a4_height))
+            output_page.trimbox = RectangleObject((0, 0, a4_width, a4_height))
+            output_page.artbox = RectangleObject((0, 0, a4_width, a4_height))
+        writer.write(output)
+    except ValueError:
+        raise
+    except Exception as error:
+        raise ValueError("无法生成 A4 PDF，请检查源文件后重试。") from error
+    return output.getvalue()
 
 
 def split_pdf(

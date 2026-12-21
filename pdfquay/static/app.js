@@ -8,6 +8,7 @@ const pageWrap = document.querySelector("#page-wrap");
 const pageCount = document.querySelector("#page-count");
 const pageLabel = document.querySelector("#page-label");
 const previewTitle = document.querySelector("#preview-title");
+const previewFoot = document.querySelector(".preview-foot");
 const introEyebrow = document.querySelector("#intro-eyebrow");
 const introTitle = document.querySelector("#intro-title");
 const introDescription = document.querySelector("#intro-description");
@@ -39,6 +40,9 @@ const organizerSequence = document.querySelector("#organizer-sequence");
 const organizerCount = document.querySelector("#organizer-count");
 const undoPageRemoval = document.querySelector("#undo-page-removal");
 const downloadOrganized = document.querySelector("#download-organized");
+const a4Status = document.querySelector("#a4-status");
+const a4OrientationInputs = [...document.querySelectorAll('input[name="a4-orientation"]')];
+const downloadA4 = document.querySelector("#download-a4");
 const rotateRanges = document.querySelector("#rotate-ranges");
 const rotateRangeError = document.querySelector("#rotate-range-error");
 const rotateSummary = document.querySelector("#rotate-summary");
@@ -104,6 +108,9 @@ let mergeTotalPages = 0;
 let mergeDownloading = false;
 let draggedMergePage = null;
 let rotationDownloading = false;
+let a4FileLoading = false;
+let a4Downloading = false;
+let a4DownloadResult = "";
 let duplexFrontFile = null;
 let duplexBackFile = null;
 let duplexInfoSequence = 0;
@@ -715,6 +722,25 @@ function updateRotationControls() {
       ? "等待文件"
       : !totalPages ? "读取中" : error ? "范围无效" : `${totalPages} 页`;
   }
+}
+
+function updateA4Controls() {
+  const hasPages = Boolean(sourceFile && totalPages);
+  downloadA4.disabled = !hasPages || a4FileLoading || a4Downloading;
+  a4OrientationInputs.forEach((input) => {
+    input.disabled = a4Downloading;
+  });
+  const orientation = a4OrientationInputs.find((input) => input.checked)?.value;
+  const orientationLabel = orientation === "landscape" ? "横向" : "纵向";
+  a4Status.textContent = a4Downloading
+    ? "正在生成 A4 打印副本…"
+    : !sourceFile
+      ? "选择 PDF 后即可生成 A4 打印副本。"
+      : a4FileLoading
+        ? "正在读取 PDF 页面信息…"
+        : !hasPages
+          ? "无法读取 PDF，请检查文件是否完整且未加密。"
+          : a4DownloadResult || `${totalPages} 页已就绪，将按 A4 ${orientationLabel}纸张生成打印副本。`;
 }
 
 function renderSplitRanges() {
@@ -1474,6 +1500,8 @@ async function loadFile(file) {
     return;
   }
   const sequence = ++fileLoadSequence;
+  a4FileLoading = true;
+  a4DownloadResult = "";
   clearTimeout(extractionTimer);
   extractionSequence += 1;
   organizerPreviewGeneration += 1;
@@ -1514,6 +1542,7 @@ async function loadFile(file) {
   saveOutline.disabled = true;
   downloadOrganized.disabled = true;
   updateExtractionControls();
+  updateA4Controls();
   updateRotationControls();
   undoPageRemoval.disabled = true;
   renderOutline();
@@ -1528,6 +1557,8 @@ async function loadFile(file) {
     if (sequence !== fileLoadSequence) return;
     totalPages = result.page_count;
     if (!totalPages) throw new Error("该 PDF 没有页面。");
+    a4FileLoading = false;
+    updateA4Controls();
     organizerRotations = Array.from({ length: totalPages }, (_, index) => {
       const rotation = Number(result.rotations?.[index] || 0);
       return ((rotation % 360) + 360) % 360;
@@ -1558,7 +1589,9 @@ async function loadFile(file) {
       : "PDF 已就绪，可添加章节书签。";
   } catch (error) {
     if (sequence !== fileLoadSequence) return;
+    a4FileLoading = false;
     totalPages = 0;
+    updateA4Controls();
     pageCount.textContent = "无法读取";
     addOutlineRoot.disabled = true;
     saveOutline.disabled = true;
@@ -1780,9 +1813,9 @@ function setTool(tool) {
   activeTool = tool;
   fileInput.multiple = tool === "merge";
   introEyebrow.lastChild.textContent = tool === "metadata"
-    ? " PDF 元数据" : tool === "merge" ? " 合并 PDF" : tool === "rotate" ? " 旋转页面" : tool === "duplex" ? " 双面扫描" : " 页面整理";
+    ? " PDF 元数据" : tool === "merge" ? " 合并 PDF" : tool === "rotate" ? " 旋转页面" : tool === "duplex" ? " 双面扫描" : tool === "a4" ? " A4 打印副本" : " 页面整理";
   introTitle.textContent = tool === "metadata"
-    ? "查看与编辑 PDF 元数据" : tool === "merge" ? "按顺序合并 PDF 文件" : tool === "rotate" ? "按页码旋转 PDF 页面" : tool === "duplex" ? "重组双面扫描 PDF" : "整理 PDF 页面顺序";
+    ? "查看与编辑 PDF 元数据" : tool === "merge" ? "按顺序合并 PDF 文件" : tool === "rotate" ? "按页码旋转 PDF 页面" : tool === "duplex" ? "重组双面扫描 PDF" : tool === "a4" ? "生成适合打印的 A4 PDF" : "整理 PDF 页面顺序";
   introDescription.textContent = tool === "metadata"
     ? "读取 PDF 文档信息，勾选需要修改的字段并下载副本。"
     : tool === "merge"
@@ -1791,7 +1824,9 @@ function setTool(tool) {
         ? "选择页码范围和旋转角度，导出旋转后的 PDF。文件只在本机处理。"
         : tool === "duplex"
           ? "分别选择正面和背面扫描件，按扫描顺序交错合并。文件只在本机处理。"
-          : "拖动页面调整顺序，旋转方向或移除多余页面。文件只在本机处理。";
+          : tool === "a4"
+            ? "将每页等比例缩放并居中放入 A4 纸张，可选择纵向或横向。文件只在本机处理。"
+            : "拖动页面调整顺序，旋转方向或移除多余页面。文件只在本机处理。";
   uploadPanel.hidden = tool === "metadata" || tool === "duplex";
   previewPanel.hidden = tool === "metadata" || tool === "duplex";
   document.querySelectorAll(".tool-tab").forEach((button) => {
@@ -1808,14 +1843,23 @@ function setTool(tool) {
       : tool === "extract" ? "检查提取页面顺序"
         : tool === "split" ? "检查待拆分页面"
           : tool === "rotate" ? "检查待旋转页面"
-            : tool === "merge" ? "检查待合并文件" : "检查页码位置";
+            : tool === "merge" ? "检查待合并文件"
+              : tool === "a4" ? "查看原 PDF 页面" : "检查页码位置";
+  previewFoot.textContent = tool === "a4"
+    ? "此处预览原 PDF 页面；A4 适配效果请在下载的打印副本中查看。"
+    : "预览采用所选页面的实际尺寸与方向";
   updateUploadLabel();
   if (sourceFile && tool === "organizer") renderOrganizer();
   updateExtractionControls();
+  updateA4Controls();
   updateDuplexControls();
   pageIndex = Math.min(pageIndex, Math.max(pageCountForActiveTool() - 1, 0));
   updatePager();
-  if (sourceFile && tool !== "metadata" && tool !== "organizer" && tool !== "extract" && tool !== "split" && tool !== "duplex") pageCount.textContent = `${totalPages} 页`;
+  if (sourceFile && tool !== "metadata" && tool !== "organizer" && tool !== "extract" && tool !== "split" && tool !== "duplex") {
+    pageCount.textContent = tool === "a4" && !totalPages
+      ? a4FileLoading ? "读取中" : "无法读取"
+      : `${totalPages} 页`;
+  }
   if (tool === "split") {
     updateSplitControls();
     if (activeSplitMode() === "bookmark") refreshBookmarkSplitPreview();
@@ -1868,6 +1912,10 @@ metadataEditList.addEventListener("change", (event) => {
   if (event.target.matches("input[data-metadata-enabled]")) updateMetadataControls();
 });
 duplexReverseBack.addEventListener("change", refreshDuplexInfo);
+a4OrientationInputs.forEach((input) => input.addEventListener("change", () => {
+  a4DownloadResult = "";
+  updateA4Controls();
+}));
 uploadArea.addEventListener("dragover", (event) => {
   event.preventDefault();
   uploadArea.classList.add("dragging");
@@ -2314,6 +2362,40 @@ downloadRotated.addEventListener("click", async () => {
   } finally {
     rotationDownloading = false;
     updateRotationControls();
+  }
+});
+
+downloadA4.addEventListener("click", async () => {
+  if (!sourceFile || !totalPages || a4FileLoading || a4Downloading) {
+    updateA4Controls();
+    return;
+  }
+  const file = sourceFile;
+  const fileSequence = fileLoadSequence;
+  const data = new FormData();
+  data.append("file", file);
+  data.append("orientation", a4OrientationInputs.find((input) => input.checked).value);
+  a4Downloading = true;
+  a4DownloadResult = "";
+  updateA4Controls();
+  status.textContent = "正在生成 A4 打印副本…";
+  try {
+    const response = await fetch("/api/a4/download", { method: "POST", body: data });
+    if (!response.ok) return await readError(response, "A4 打印副本生成失败。");
+    const pdf = await response.blob();
+    startDownload(pdf, "A4打印副本_" + file.name);
+    if (fileSequence === fileLoadSequence) {
+      a4DownloadResult = "已下载 A4 打印副本，原文件保持不变。";
+      status.textContent = "已下载 A4 打印副本，原文件保持不变。";
+    }
+  } catch (error) {
+    if (fileSequence === fileLoadSequence) {
+      a4DownloadResult = error.message;
+      status.textContent = error.message;
+    }
+  } finally {
+    a4Downloading = false;
+    updateA4Controls();
   }
 });
 
