@@ -60,7 +60,10 @@ jobs:
             ${{ runner.temp }}/merge-upload-order-evidence/*.pdf
             ${{ runner.temp }}/merge-upload-order-evidence/*.png
       - run: python scripts/smoke_pdf_clickable_outline.py
-      - run: python scripts/smoke_duplex_scan_interleave.py
+      - run: python scripts/smoke_pdfquay_duplex_interleave.py
+        env:
+          PDFQUAY_SMOKE_EVIDENCE_DIR: ${{ runner.temp }}/duplex-scan-interleave-evidence
+          TMPDIR: ${{ runner.temp }}
       - run: python scripts/smoke_duplex_scan_merge.py
         env:
           PDFQUAY_SMOKE_EVIDENCE_DIR: ${{ runner.temp }}/duplex-scan-merge-evidence
@@ -79,6 +82,16 @@ jobs:
             ${{ runner.temp }}/a4-print-copy-evidence/*.pdf
             ${{ runner.temp }}/a4-print-copy-evidence/*.png
       - run: python -m pdfquay --help
+      - name: 上传双面扫描交错合并验收证据
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: duplex-scan-interleave-evidence
+          path: |
+            ${{ runner.temp }}/duplex-scan-interleave-evidence/*.log
+            ${{ runner.temp }}/duplex-scan-interleave-evidence/*.json
+            ${{ runner.temp }}/duplex-scan-interleave-evidence/*.png
+            ${{ runner.temp }}/duplex-scan-interleave-evidence/*.pdf
       - name: 上传双面扫描合并验收证据
         if: always()
         uses: actions/upload-artifact@v4

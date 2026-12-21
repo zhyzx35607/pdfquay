@@ -216,6 +216,8 @@ python scripts/smoke_pdfquay_batch_merge.py
 
 首次使用时，在仓库根目录安装依赖并启动网页服务：
 
+可先运行 `examples/duplex_scan/generate_samples.py`，在仓库外生成带可提取页码标记的正面、背面正序和背面倒序 PDF；具体文件与上传步骤见 `examples/duplex_scan/README.md`。下面的冒烟命令也会自动生成测试用 PDF，并把页序预览截图、下载结果和运行记录保存在临时证据目录。
+
 ```bash
 export TMPDIR="${TMPDIR:-$HOME/.cache/pdfquay-tmp}"
 mkdir -p "$TMPDIR"
@@ -230,7 +232,7 @@ pdfquay serve --host 127.0.0.1 --port 8000
 
 ```bash
 python -m pip install playwright
-python scripts/smoke_duplex_scan_interleave.py
+python scripts/smoke_pdfquay_duplex_interleave.py
 ```
 
 冒烟检查只复用运行环境中已预装且兼容的 Chromium，不会下载或安装浏览器；如果找不到兼容版本，检查会失败。
@@ -663,7 +665,7 @@ pdfquay organize input.pdf -o organized.pdf \
 
 ```bash
 python -m pip install playwright
-python scripts/smoke_duplex_scan_interleave.py
+python scripts/smoke_pdfquay_duplex_interleave.py
 python scripts/smoke_duplex_scan_merge.py
 ```
 
@@ -690,19 +692,13 @@ python scripts/smoke_bookmark_chapter_zip.py
 python scripts/smoke_ordered_pdf_merge.py
 python scripts/smoke_pdf_merge_reorder.py
 python scripts/smoke_pdf_clickable_outline.py
-python scripts/smoke_duplex_scan_interleave.py
+python scripts/smoke_pdfquay_duplex_interleave.py
 python scripts/smoke_duplex_scan_merge.py
 python scripts/smoke_a4_print_copy.py
 python -m pdfquay --help
 ```
 
-2026-12-20 的历史验收使用 Python 3.11.18 运行当时与 `.github/workflows/ci.yml` 完全一致、同序的命令链（不含本次新增的 `python scripts/smoke_duplex_scan_merge.py`），95 项 unittest 和后续所有步骤均通过；完整记录为 `acceptance/evidence/round5/ci-local-head-18855ee.log`（`EXIT_CODE=0`）。另在同一依赖环境、同一 unittest 命令下复现目标 head `142d1a1290bcbf67023e3b3c754ff17304b82b63`：95 项中 2 项失败；修复 head `18855ee9bb35314d1e5dc0970f85dbb8dfccdbac` 为 95 项通过。失败版完整本地日志为 `acceptance/evidence/round5/unittest-target-142d1a1.log`，修复版日志为 `acceptance/evidence/round5/unittest-fixed-18855ee.log`。
-
-真实 Chromium 检查完成网页上传、处理和下载；`pypdf` 核验下载件为 4 页，正文标记顺序为第 1–4 页，页脚编号为 37–40。截图、输入 PDF、下载 PDF、浏览器日志及核验记录保存在 `acceptance/evidence/round5/browser-recovery/`。页码冒烟脚本完整差异见 `acceptance/evidence/round5/smoke-pdf-add-page-numbers-full.diff`；原有页数/标记、浏览器下载、HTTP 响应、错误响应、源文件完整性和服务退出断言均保留，没有弱化。
-
-目标 GitHub Actions [运行 #93（50641614320）](https://github.com/zhyzx35607/pdfquay/actions/runs/50641614320) 的 `head_sha` 是 `142d1a1290bcbf67023e3b3c754ff17304b82b63`；公开页面显示失败，annotation 确认 `python -m unittest discover -s tests -v` 退出码 1。页面提示需登录查看日志；未认证 API 请求受 rate limit（HTTP 403），`gh run view` 也因本机未登录而失败。**官方完整失败日志和官方首个失败用例仍未取得**。`unittest-target-142d1a1.log` 是同一 head 的完整本地复现日志，不是 GitHub 官方日志；其首个失败用例与修复说明见 `acceptance/evidence/round5/target-run-investigation.md`。
-
-2026-12-20 已按要求强推到 `ai/auto-20261220-pdfquay-unittest-entry-recovery`，并用 `git ls-remote` 核对远端 ref 与本地 HEAD 一致。workflow 仅监听推送到 `main` 和目标为 `main` 的 pull request；直接推送此工作分支不会单独触发 CI。推送后的匿名 Actions API 查询返回 HTTP 403（rate limit），本机 `gh` 未认证，因此任何关联 PR 的运行或新远端 CI 结果仍未核验。
+完整检查的命令顺序以 `.github/workflows/ci.yml` 为准；该清单保留单元测试、真实网页上传下载检查、页面旋转和普通 PDF 合并回归覆盖。双面扫描样例生成与实际上传步骤见 `examples/duplex_scan/README.md`。
 
 端到端冒烟检查会生成包含 5 页正文标记、已有书签和旋转页的 PDF，实际启动本机网页服务并通过浏览器操作、下载。检查使用 `pypdf` 核对目录标题与目标页、已有书签、页数、正文顺序和旋转值，并确认源文件哈希不变；同时回归拆分、合并和指定页旋转入口。截图、下载文件和运行日志保存在 `$TMPDIR` 下新建的 `pdfquay-clickable-outline-*` 目录中。
 
