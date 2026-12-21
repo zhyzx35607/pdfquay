@@ -23,6 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CLI = [sys.executable, "-m", "pdfquay"]
 SOURCES = (("A", "source-a.pdf"), ("B", "source-b.pdf"))
 EXPECTED_PAGES = [("B", 1), ("A", 1), ("B", 2), ("A", 2)]
+EXPECTED_DOWNLOAD_FILENAME = "已合并_合并文档.pdf"
 
 
 def create_pdf(path: Path, marker: str) -> None:
@@ -216,6 +217,15 @@ def run_browser_flow(url: str, source_paths: dict[str, Path], download_path: Pat
                 """() => document.querySelectorAll('#merge-files .merge-file-row').length === 2
                   && document.querySelector('#merge-summary')?.textContent.includes('输出 4 页')"""
             )
+            file_rows = page.locator("#merge-files .merge-file-row")
+            assert [
+                row.locator(".merge-file-copy strong").inner_text() for row in file_rows.all()
+            ] == ["source-a.pdf", "source-b.pdf"], "多选文件未按选取顺序显示"
+            assert all(
+                row.locator(".merge-file-copy small").inner_text().endswith("· 2 页")
+                for row in file_rows.all()
+            ), "文件列表未显示各 PDF 的两页页数"
+            assert "源页面 4 页，输出 4 页" in page.locator("#merge-summary").inner_text()
             assert not page.locator("#download-merged").is_disabled(), "合并下载按钮未启用"
 
             first_file = page.locator("#merge-files .merge-file-row").nth(0)
@@ -282,7 +292,9 @@ def run_browser_flow(url: str, source_paths: dict[str, Path], download_path: Pat
 
             with page.expect_download(timeout=15_000) as download_info:
                 page.locator("#download-merged").click()
-            download_info.value.save_as(str(download_path))
+            download = download_info.value
+            assert download.suggested_filename == EXPECTED_DOWNLOAD_FILENAME, download.suggested_filename
+            download.save_as(str(download_path))
             page.locator("#status").wait_for(state="attached")
             assert page.locator("#status").inner_text().startswith("已下载合并后的 PDF")
             context.close()
