@@ -36,6 +36,16 @@ pdfquay serve --host 127.0.0.1 --port 8000
 
 打开 <http://127.0.0.1:8000> 即可使用。安装完成后，可以直接运行 `pdfquay serve` 启动网页工具；也可以运行 `python -m pdfquay serve`。
 
+### 命令行处理示例
+
+命令行处理本机文件时无需启动网页服务。例如，从至少有 7 页的 `input.pdf` 中按原页码顺序抽取第 2–4 页和第 7 页，保存为一个新的 4 页 PDF：
+
+```bash
+pdfquay extract-pages input.pdf --pages 2-4,7 -o selected-pages.pdf
+```
+
+输出路径必须尚不存在；工具不会覆盖原 PDF 或已有输出文件。也可运行 `pdfquay --help` 查看其他命令。
+
 ## 按顺序合并多个 PDF
 
 ### 网页合并
@@ -595,6 +605,14 @@ pdfquay organize input.pdf -o organized.pdf \
 - 上传文件须为可读取、未加密的 PDF，单次请求总量不得超过 50 MiB；“每卷页数”须为大于或等于 `1` 的整数。修复文件或输入后重试，原始 PDF 不会被覆盖。
 
 ## 运行检查
+
+要复验 CI 文档恢复路径，可在仓库根目录运行：
+
+```bash
+python scripts/smoke_pdfquay_current_ci_recovery.py
+```
+
+此脚本要求 Python 3.11；它会在 `TMPDIR` 指定的目录（未设置时使用系统默认临时目录）下创建临时工作区和虚拟环境，安装项目和 Playwright，再运行 A4 打印副本的真实浏览器冒烟检查。检查会上传含混合页面尺寸、非零 CropBox 原点和已旋转页面的三页 PDF，分别下载纵向与横向 A4 结果，并用 `pypdf` 核对页数、页序、页面尺寸和旋转状态。脚本不会安装 Chromium，因此运行环境必须已有 Playwright 可使用的兼容 Chromium。日志、截图、下载文件和核对记录仅保存在临时工作区中，并在脚本结束时清理；该命令是针对恢复路径的冒烟复验，不代替完整 CI 检查。
 
 在已激活的虚拟环境中安装 Playwright Python 包，并确保运行环境已有兼容的 Chromium，再从仓库根目录运行双面扫描真实浏览器检查：
 

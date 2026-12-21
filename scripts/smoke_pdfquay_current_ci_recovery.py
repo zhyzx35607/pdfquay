@@ -72,24 +72,21 @@ def main() -> None:
         os.environ.get("TMPDIR") or tempfile.gettempdir()
     ).expanduser().resolve()
     temporary_root.mkdir(parents=True, exist_ok=True)
-    evidence_setting = os.environ.get("PDFQUAY_SMOKE_EVIDENCE_DIR")
-    if evidence_setting:
-        evidence = Path(evidence_setting).expanduser().resolve()
-        evidence.mkdir(parents=True, exist_ok=True)
-    else:
-        evidence_root = temporary_root / "pdfquay-current-ci-recovery-evidence"
-        evidence_root.mkdir(parents=True, exist_ok=True)
-        evidence = Path(tempfile.mkdtemp(prefix="recovery-", dir=evidence_root))
-
-    environment = os.environ.copy()
-    environment["TMPDIR"] = str(temporary_root)
-    environment["PDFQUAY_SMOKE_EVIDENCE_DIR"] = str(evidence)
-    environment["PYTHONDONTWRITEBYTECODE"] = "1"
-
     with tempfile.TemporaryDirectory(
-        prefix="pdfquay-current-ci-venv-", dir=temporary_root
-    ) as temporary_venv:
-        venv_path = Path(temporary_venv)
+        prefix="pdfquay-current-ci-recovery-", dir=temporary_root
+    ) as temporary_workspace:
+        workspace = Path(temporary_workspace)
+        temporary_files = workspace / "tmp"
+        temporary_files.mkdir()
+        evidence = workspace / "evidence"
+        evidence.mkdir()
+
+        environment = os.environ.copy()
+        environment["TMPDIR"] = str(temporary_files)
+        environment["PDFQUAY_SMOKE_EVIDENCE_DIR"] = str(evidence)
+        environment["PYTHONDONTWRITEBYTECODE"] = "1"
+
+        venv_path = workspace / "venv"
         python = venv_path / "bin" / "python"
         run_logged(
             [python_311, "-m", "venv", str(venv_path)],
@@ -110,11 +107,15 @@ def main() -> None:
             log_path=evidence / "install-playwright.log",
         )
         run_logged(
-            [str(python), str(ROOT / "scripts" / "smoke_pdf_add_page_numbers.py")],
+            [str(python), str(ROOT / "scripts" / "smoke_a4_print_copy.py")],
             cwd=ROOT,
             env=environment,
             log_path=evidence / "browser-smoke.log",
         )
+        verification_path = evidence / "verification.txt"
+        if verification_path.is_file():
+            print(verification_path.read_text(encoding="utf-8"), end="", flush=True)
+        print("Temporary recovery evidence cleaned.", flush=True)
 
 
 if __name__ == "__main__":
