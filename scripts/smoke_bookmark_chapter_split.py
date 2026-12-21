@@ -32,7 +32,7 @@ ROOT_BOOKMARKS = [
     ("末章", 9),
 ]
 EXPECTED_ITEMS = [
-    ("前置页", 1, 2, 2),
+    ("前置内容", 1, 2, 2),
     ("重复章节", 3, 4, 2),
     ("重复章节", 5, 6, 2),
     ("第三章", 7, 8, 2),
@@ -121,11 +121,15 @@ def create_pdf(path: Path, *, bookmarks: bool = True, same_page: bool = False) -
 
 def create_unparseable_bookmark_pdf(path: Path) -> None:
     with pymupdf.open() as document:
-        page = document.new_page()
-        page.insert_text((54, 72), "PDFQUAY-BOOKMARK-PAGE-01", fontsize=18)
+        for page_number in range(1, 3):
+            page = document.new_page()
+            page.insert_text(
+                (54, 72), f"PDFQUAY-BOOKMARK-PAGE-{page_number:02d}", fontsize=18
+            )
         output = io.BytesIO()
         document.save(output)
     writer = PdfWriter(clone_from=PdfReader(io.BytesIO(output.getvalue())))
+    writer.add_outline_item("有效目标", 0)
     writer.add_outline_item("目标无法解析", None)
     with path.open("wb") as destination:
         writer.write(destination)
@@ -267,6 +271,7 @@ def assert_error_case(
     evidence: Path,
     screenshot_name: str,
     expected_error: str,
+    expected_status_text: str | None = None,
 ) -> str:
     response, payload = wait_for_preview_response(page, source)
     assert response.status == 400, (source, response.status, payload)
@@ -275,7 +280,8 @@ def assert_error_case(
     if expected_error:
         assert expected_error in error, (expected_error, error)
     status_text = wait_for_status(page, error=True)
-    assert error in status_text, (error, status_text)
+    expected_display = expected_status_text or error
+    assert expected_display in status_text, (expected_display, status_text)
     assert page.locator(f"{BOOKMARK_ITEMS} .bookmark-split-item").count() == 0
     assert page.locator(DOWNLOAD_BUTTON).is_disabled()
     page.screenshot(path=str(evidence / screenshot_name), full_page=True)
@@ -387,20 +393,44 @@ def run_browser_flow(
                     evidence,
                     "bookmark-chapter-split-no-bookmarks.png",
                     "没有一级书签",
+                    "请切换到“手动输入范围”按页码拆分。",
                 )
-                errors["same_page"] = assert_error_case(
-                    page,
-                    same_page_source,
-                    evidence,
-                    "bookmark-chapter-split-same-page.png",
-                    "多个一级书签指向同一物理页",
+                same_page_response, same_page_payload = wait_for_preview_response(
+                    page, same_page_source
                 )
+                assert same_page_response.status == 200, same_page_payload
+                assert same_page_payload["items"] == [
+                    {
+                        "id": "preface",
+                        "title": "前置内容",
+                        "start_page": 1,
+                        "end_page": 2,
+                        "page_count": 2,
+                    },
+                    {
+                        "id": "chapter-1",
+                        "title": "同页章节甲、同页章节乙",
+                        "start_page": 3,
+                        "end_page": 12,
+                        "page_count": 10,
+                    }
+                ], same_page_payload
+                assert wait_for_status(page)
+                assert parse_ui_items(page) == [
+                    ("前置内容", 1, 2, 2),
+                    ("同页章节甲、同页章节乙", 3, 12, 10),
+                ]
+                page.screenshot(
+                    path=str(evidence / "bookmark-chapter-split-same-page-merged.png"),
+                    full_page=True,
+                )
+                errors["same_page_merged"] = "同页一级书签已合并为一个章节"
                 errors["unparseable_target"] = assert_error_case(
                     page,
                     unparseable_source,
                     evidence,
                     "bookmark-chapter-split-unparseable-target.png",
-                    "目标页无法解析",
+                    "第 2 个一级书签",
                 )
             finally:
                 context.close()
@@ -426,9 +456,9 @@ def run_browser_flow(
     if len(expected_resource_errors) > len(expected_preview_errors):
         browser_errors.extend(expected_resource_errors[len(expected_preview_errors) :])
     browser_errors.extend(unexpected_console_errors)
-    if len(expected_preview_errors) != 3:
+    if len(expected_preview_errors) != 2:
         browser_errors.append(
-            f"Expected three explicit invalid-bookmark responses, received {len(expected_preview_errors)}"
+            f"Expected two explicit invalid-bookmark responses, received {len(expected_preview_errors)}"
         )
     diagnostics_path.write_text(
         "\n".join(
@@ -547,18 +577,18 @@ def main() -> None:
             partial_archive_results = inspect_archive(
                 partial_archive_path,
                 evidence,
-                ["前置页.pdf", "重复章节.pdf", "末章.pdf"],
+                ["01_前置内容.pdf", "02_重复章节.pdf", "03_末章.pdf"],
                 [[1, 2], [3, 4], [9, 10, 11, 12]],
             )
             archive_results = inspect_archive(
                 archive_path,
                 evidence,
                 [
-                    "前置页.pdf",
-                    "重复章节.pdf",
-                    "重复章节 (2).pdf",
-                    "第三章.pdf",
-                    "末章.pdf",
+                    "01_前置内容.pdf",
+                    "02_重复章节.pdf",
+                    "03_重复章节 (2).pdf",
+                    "04_第三章.pdf",
+                    "05_末章.pdf",
                 ],
                 [[1, 2], [3, 4], [5, 6], [7, 8], [9, 10, 11, 12]],
             )
@@ -582,7 +612,7 @@ def main() -> None:
         + "\n".join(archive_results)
         + "\nError cases:\n"
         + f"No level-one bookmarks: {errors['no_bookmarks']}\n"
-        + f"Same-page level-one bookmarks: {errors['same_page']}\n"
+        + f"Same-page level-one bookmarks: {errors['same_page_merged']}\n"
         + f"Unparseable bookmark target: {errors['unparseable_target']}\n"
         + f"Source SHA-256 unchanged: {source_hash}\n"
         + f"Unexpected browser console.error, pageerror, HTTP failures: {len(browser_errors)}\n"
@@ -591,7 +621,7 @@ def main() -> None:
     )
     (evidence / "verification.txt").write_text(report, encoding="utf-8")
     print("PDFQuay bookmark chapter split browser smoke test passed")
-    print("Verified selection, preface, duplicate names, final chapter, and invalid bookmarks")
+    print("Verified selection, preface, merged bookmarks, safe duplicate names, and invalid bookmarks")
     print(f"Selected ZIP saved to {partial_archive_path}")
     print(f"Complete ZIP saved to {archive_path}")
     print(f"Screenshots, logs, extracted PDFs, and report saved under {evidence}")

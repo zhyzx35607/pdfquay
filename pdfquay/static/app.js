@@ -581,7 +581,9 @@ function renderBookmarkSplitItems() {
     return;
   }
   if (bookmarkSplitStatusState === "error") {
-    bookmarkSplitStatus.textContent = bookmarkSplitError || "无法读取章节书签，请重试。";
+    bookmarkSplitStatus.textContent = bookmarkSplitError.includes("没有一级书签")
+      ? "PDF 中没有一级书签，请切换到“手动输入范围”按页码拆分。"
+      : bookmarkSplitError || "无法读取章节书签，请重试。";
     return;
   }
   if (!bookmarkSplitItems.length) {
@@ -1623,7 +1625,10 @@ async function renderSplitPreview() {
     }
     if (activeSplitMode() === "bookmark") {
       if (bookmarkSplitStatusState === "error") {
-        setEmpty("无法读取章节书签", bookmarkSplitError || "请重新选择按章节书签拆分。 ");
+        const message = bookmarkSplitError.includes("没有一级书签")
+          ? "请切换到“手动输入范围”，按页码拆分 PDF。"
+          : bookmarkSplitError || "请重新选择按章节书签拆分。";
+        setEmpty(bookmarkSplitError.includes("没有一级书签") ? "没有一级书签" : "无法读取章节书签", message);
       } else if (bookmarkSplitStatusState === "loading" || bookmarkSplitStatusState === "idle") {
         setEmpty("正在读取章节书签", "读取完成后可预览待拆分页面。");
       } else if (!bookmarkSplitItems.length) {
