@@ -28,6 +28,10 @@ jobs:
       - run: python scripts/smoke_pdf_add_page_numbers.py
       - run: python scripts/smoke_page_extract.py
       - run: python scripts/smoke_pdf_page_extract.py
+      - run: python scripts/smoke_pdfquay_extract_pages.py
+        env:
+          PDFQUAY_SMOKE_EVIDENCE_DIR: ${{ runner.temp }}/page-extract-evidence
+          TMPDIR: ${{ runner.temp }}
       - run: python scripts/smoke_pdf_page_rotation.py
       - run: python scripts/smoke_pdf_rotate_selected_pages.py
       - run: python scripts/smoke_pdf_split_ranges.py
@@ -66,3 +70,14 @@ jobs:
             ${{ runner.temp }}/duplex-scan-merge-evidence/*.log
             ${{ runner.temp }}/duplex-scan-merge-evidence/*.json
             ${{ runner.temp }}/duplex-scan-merge-evidence/*.png
+      - name: 上传选定页面提取验收证据
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: page-extract-evidence
+          path: |
+            ${{ runner.temp }}/page-extract-evidence/*.log
+            ${{ runner.temp }}/page-extract-evidence/*.json
+            ${{ runner.temp }}/page-extract-evidence/*.jsonl
+            ${{ runner.temp }}/page-extract-evidence/*.png
+            ${{ runner.temp }}/page-extract-evidence/*.pdf
