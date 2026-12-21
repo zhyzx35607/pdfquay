@@ -1,0 +1,1221 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 122f79c..b111af0 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -42,6 +42,19 @@ jobs:
+         env:
+           PDFQUAY_SMOKE_EVIDENCE_DIR: ${{ runner.temp }}/duplex-scan-merge-evidence
+           TMPDIR: ${{ runner.temp }}
++      - run: python scripts/smoke_a4_print_copy.py
++        env:
++          PDFQUAY_SMOKE_EVIDENCE_DIR: ${{ runner.temp }}/a4-print-copy-evidence
++          TMPDIR: ${{ runner.temp }}
++      - name: 上传 A4 打印副本验收证据
++        if: always()
++        uses: actions/upload-artifact@v4
++        with:
++          name: a4-print-copy-evidence
++          path: |
++            ${{ runner.temp }}/a4-print-copy-evidence/verification.txt
++            ${{ runner.temp }}/a4-print-copy-evidence/*.pdf
++            ${{ runner.temp }}/a4-print-copy-evidence/*.png
+       - run: python -m pdfquay --help
+       - name: 上传双面扫描合并验收证据
+         if: always()
+diff --git a/README.md b/README.md
+index 3f6c3a9..bcea31d 100644
+--- a/README.md
++++ b/README.md
+@@ -15,6 +15,7 @@ pdfquay 是一款在本机运行的 PDF 整理工具。你可以重组分别扫
+ - **页面拆分：**分别指定多个页码范围，将每个范围导出为独立 PDF，并打包成 ZIP 下载；原始文件保持不变。
+ - **固定页数分卷：**指定每卷页数后，按原始顺序自动连续分卷并打包成 ZIP；最后一卷可以少于设定页数，原始文件保持不变。
+ - **页面整理：**拖动页面卡片调整顺序，旋转倒置页面，移除多余页面并撤回本次移除；卡片显示原页码和当前输出顺序，导出前可检查最终顺序。
++- **A4 打印副本：**将 PDF 页面按可见 CropBox 内容（含页面旋转）等比例居中适配 A4 纵向或横向纸张，不裁切内容、不改变页序，并保留文字与矢量内容；另存为新文件，不覆盖原件。
+ - **页码：**在页脚左侧、居中或右侧添加纯数字，或“当前页/总页数”；可设置起始编号并跳过封面。
+ - **页面预览：**切换页面查看实际效果，再下载处理后的 PDF。
+ - **本机处理：**网页服务默认只监听本机地址；网页/API 上传内容在服务所在机器处理，不会发送到云端。每次请求中上传的文件内容合计上限为 50 MiB。
+@@ -500,6 +501,25 @@ python scripts/smoke_bookmark_chapter_zip.py
+ 
+ 整理结果会下载为新 PDF，原始文件不会被覆盖。页面顺序按原 PDF 页码识别；没有放入最终顺序的页面不会导出。
+ 
++## 生成 A4 打印副本
++
++当原 PDF 页面尺寸不统一、需要按常见 A4 纸张打印，或希望预先检查页面在纸张上的留白与方向时，可生成 A4 打印副本。每页可选择 A4 纵向或横向；内容会按 PDF 页面当前可见的 CropBox 区域计算，并考虑页面已有旋转，再等比例缩放、居中放入纸张，不裁切内容、不改变页面顺序，并保留文字和矢量内容。处理会导出新 PDF，不会覆盖原始文件。受密码保护的 PDF 不会被自动解密，需先提供可读取的未加密文件。
++
++网页操作：
++
++1. 在浏览器中打开 pdfquay，选择“A4 打印副本”工具并上传 PDF。
++2. 选择 A4 纵向或横向；页面预览显示原 PDF 内容，导出后可检查打印副本的适配效果与留白。
++3. 确认设置后点击下载；下载的是新的 A4 PDF，原始文件保持不变。
++
++### 本地复验
++
++在已安装项目依赖的虚拟环境中，从仓库根目录运行以下验收命令。检查需要 Playwright Python 包及运行环境中已有、与 Playwright 兼容的 Chromium；脚本复用现有浏览器，不会下载或安装 Chromium。临时文件、浏览器输出和验收证据保存在 `$TMPDIR` 下新建的目录中；如需指定位置，可先设置 `TMPDIR`。
++
++```bash
++python -m pip install playwright
++python scripts/smoke_a4_print_copy.py
++```
++
+ ## 通过网页添加页码
+ 
+ 1. 按上方命令启动服务，在浏览器中打开本机地址，然后选择“给 PDF 加上页码”工具。
+@@ -608,6 +628,7 @@ python scripts/smoke_pdf_merge_reorder.py
+ python scripts/smoke_pdf_clickable_outline.py
+ python scripts/smoke_duplex_scan_interleave.py
+ python scripts/smoke_duplex_scan_merge.py
++python scripts/smoke_a4_print_copy.py
+ python -m pdfquay --help
+ ```
+ 
+diff --git a/pdfquay/core.py b/pdfquay/core.py
+index 844ebb4..44098d8 100644
+--- a/pdfquay/core.py
++++ b/pdfquay/core.py
+@@ -8,12 +8,13 @@ import tempfile
+ from collections.abc import Iterable, Mapping, Sequence
+ from contextlib import ExitStack
+ from io import BytesIO
++from math import isfinite
+ from pathlib import Path
+ from typing import Any
+ 
+-from pypdf import PdfReader, PdfWriter
++from pypdf import PdfReader, PdfWriter, Transformation
+ from pypdf.errors import PdfReadError
+-from pypdf.generic import NameObject
++from pypdf.generic import NameObject, RectangleObject
+ 
+ _PAGE_RANGE = re.compile(r"^(\d+)(?:\s*-\s*(\d+))?$")
+ _ROTATIONS = {90, 180, 270}
+@@ -435,6 +436,59 @@ def pdf_page_count_bytes(source: bytes) -> int:
+     return len(_open_pdf_bytes(source).pages)
+ 
+ 
++def fit_pages_to_a4_bytes(source: bytes, orientation: str = "portrait") -> bytes:
++    """Fit each visible page area onto a centered A4 page without rasterizing."""
++    if orientation not in ("portrait", "landscape"):
++        raise ValueError("页面方向必须是 portrait 或 landscape。")
++
++    reader = _open_pdf_bytes(source)
++    a4_width, a4_height = 210 * 72 / 25.4, 297 * 72 / 25.4
++    if orientation == "landscape":
++        a4_width, a4_height = a4_height, a4_width
++
++    writer = PdfWriter()
++    output = BytesIO()
++    try:
++        for source_page in reader.pages:
++            page = writer.add_page(source_page)
++            page[NameObject("/MediaBox")] = RectangleObject(page.mediabox)
++            page[NameObject("/CropBox")] = RectangleObject(page.cropbox)
++            page.transfer_rotation_to_content()
++
++            crop_box = page.cropbox
++            crop_left = float(crop_box.left)
++            crop_bottom = float(crop_box.bottom)
++            crop_width = float(crop_box.width)
++            crop_height = float(crop_box.height)
++            if (
++                not all(
++                    isfinite(value)
++                    for value in (crop_left, crop_bottom, crop_width, crop_height)
++                )
++                or crop_width <= 0
++                or crop_height <= 0
++            ):
++                raise ValueError("PDF 页面可见区域无效，无法调整为 A4。")
++
++            scale = min(a4_width / crop_width, a4_height / crop_height)
++            translate_x = (a4_width - crop_width * scale) / 2 - crop_left * scale
++            translate_y = (a4_height - crop_height * scale) / 2 - crop_bottom * scale
++            page.add_transformation(
++                Transformation(ctm=(scale, 0, 0, scale, translate_x, translate_y))
++            )
++            page.mediabox = RectangleObject((0, 0, a4_width, a4_height))
++            page.cropbox = RectangleObject((0, 0, a4_width, a4_height))
++            page.bleedbox = RectangleObject((0, 0, a4_width, a4_height))
++            page.trimbox = RectangleObject((0, 0, a4_width, a4_height))
++            page.artbox = RectangleObject((0, 0, a4_width, a4_height))
++        writer.write(output)
++    except ValueError:
++        raise
++    except Exception as error:
++        raise ValueError("无法生成 A4 PDF，请检查源文件后重试。") from error
++    return output.getvalue()
++
++
+ def split_pdf(
+     source: str | Path,
+     output_dir: str | Path,
+diff --git a/pdfquay/static/app.css b/pdfquay/static/app.css
+index 0b70845..812d1c2 100644
+--- a/pdfquay/static/app.css
++++ b/pdfquay/static/app.css
+@@ -128,6 +128,9 @@ h1 { margin: 0; font-size: clamp(30px, 4.5vw, 43px); line-height: 1.15; letter-s
+ .bookmark-split-item-copy small { color: #8795a7; font-size: 9px; line-height: 1.4; }
+ .bookmark-split-empty { margin: 0; color: #8795a7; font-size: 10px; line-height: 1.5; }
+ .rotate-settings { display: flex; min-height: 590px; flex-direction: column; padding: 24px 20px 20px; }
++.a4-settings { display: flex; min-height: 590px; flex-direction: column; padding: 24px 20px 20px; }
++.a4-status { min-height: 30px; margin: 0 0 12px 36px; color: #536b87; font-size: 10px; line-height: 1.5; }
++.a4-settings .download { flex: 0 0 auto; }
+ .rotate-field { display: flex; flex-direction: column; gap: 7px; margin: 7px 0 16px 36px; color: #516177; font-size: 11px; font-weight: 620; }
+ .rotate-field input { width: 100%; height: 38px; padding: 0 10px; border: 1px solid #e1e7ee; border-radius: 7px; color: #263a52; background: #fff; font: inherit; font-size: 13px; font-weight: 450; outline: none; }
+ .rotate-field input:focus { border-color: #75a7e9; box-shadow: 0 0 0 3px #ecf4ff; }
+@@ -291,7 +294,7 @@ footer span { padding: 0 5px; color: #c1c9d2; }
+ @media (max-width: 820px) {
+   .layout { max-width: 600px; padding-top: 35px; }
+   .workspace { grid-template-columns: 1fr; }
+-  .extract-settings, .split-settings, .rotate-settings, .outline-settings { min-height: 440px; }
++  .extract-settings, .split-settings, .rotate-settings, .outline-settings, .a4-settings { min-height: 440px; }
+   .organizer-settings { min-height: 440px; }
+   .merge-settings { min-height: 440px; }
+   .duplex-settings { min-height: 440px; }
+@@ -317,7 +320,7 @@ footer span { padding: 0 5px; color: #c1c9d2; }
+   .field-group, .number-fields, .note { margin-left: 0; }
+   .download { width: 100%; margin-left: 0; }
+   .status { margin-left: 0; }
+-  .extract-settings, .split-settings, .rotate-settings, .outline-settings { min-height: 0; padding: 19px 12px; }
++  .extract-settings, .split-settings, .rotate-settings, .outline-settings, .a4-settings { min-height: 0; padding: 19px 12px; }
+   .organizer-settings { min-height: 0; padding: 19px 12px; }
+   .merge-settings { min-height: 0; padding: 19px 12px; }
+   .outline-row { grid-template-columns: 46px minmax(70px, 1fr) 56px; gap: 4px; padding: 6px; }
+diff --git a/pdfquay/static/app.js b/pdfquay/static/app.js
+index 2ff5045..67c57d6 100644
+--- a/pdfquay/static/app.js
++++ b/pdfquay/static/app.js
+@@ -8,6 +8,7 @@ const pageWrap = document.querySelector("#page-wrap");
+ const pageCount = document.querySelector("#page-count");
+ const pageLabel = document.querySelector("#page-label");
+ const previewTitle = document.querySelector("#preview-title");
++const previewFoot = document.querySelector(".preview-foot");
+ const introEyebrow = document.querySelector("#intro-eyebrow");
+ const introTitle = document.querySelector("#intro-title");
+ const introDescription = document.querySelector("#intro-description");
+@@ -39,6 +40,9 @@ const organizerSequence = document.querySelector("#organizer-sequence");
+ const organizerCount = document.querySelector("#organizer-count");
+ const undoPageRemoval = document.querySelector("#undo-page-removal");
+ const downloadOrganized = document.querySelector("#download-organized");
++const a4Status = document.querySelector("#a4-status");
++const a4OrientationInputs = [...document.querySelectorAll('input[name="a4-orientation"]')];
++const downloadA4 = document.querySelector("#download-a4");
+ const rotateRanges = document.querySelector("#rotate-ranges");
+ const rotateRangeError = document.querySelector("#rotate-range-error");
+ const rotateSummary = document.querySelector("#rotate-summary");
+@@ -104,6 +108,9 @@ let mergeTotalPages = 0;
+ let mergeDownloading = false;
+ let draggedMergePage = null;
+ let rotationDownloading = false;
++let a4FileLoading = false;
++let a4Downloading = false;
++let a4DownloadResult = "";
+ let duplexFrontFile = null;
+ let duplexBackFile = null;
+ let duplexInfoSequence = 0;
+@@ -717,6 +724,25 @@ function updateRotationControls() {
+   }
+ }
+ 
++function updateA4Controls() {
++  const hasPages = Boolean(sourceFile && totalPages);
++  downloadA4.disabled = !hasPages || a4FileLoading || a4Downloading;
++  a4OrientationInputs.forEach((input) => {
++    input.disabled = a4Downloading;
++  });
++  const orientation = a4OrientationInputs.find((input) => input.checked)?.value;
++  const orientationLabel = orientation === "landscape" ? "横向" : "纵向";
++  a4Status.textContent = a4Downloading
++    ? "正在生成 A4 打印副本…"
++    : !sourceFile
++      ? "选择 PDF 后即可生成 A4 打印副本。"
++      : a4FileLoading
++        ? "正在读取 PDF 页面信息…"
++        : !hasPages
++          ? "无法读取 PDF，请检查文件是否完整且未加密。"
++          : a4DownloadResult || `${totalPages} 页已就绪，将按 A4 ${orientationLabel}纸张生成打印副本。`;
++}
++
+ function renderSplitRanges() {
+   splitRangeList.replaceChildren();
+   splitRanges.forEach((range, index) => {
+@@ -1474,6 +1500,8 @@ async function loadFile(file) {
+     return;
+   }
+   const sequence = ++fileLoadSequence;
++  a4FileLoading = true;
++  a4DownloadResult = "";
+   clearTimeout(extractionTimer);
+   extractionSequence += 1;
+   organizerPreviewGeneration += 1;
+@@ -1514,6 +1542,7 @@ async function loadFile(file) {
+   saveOutline.disabled = true;
+   downloadOrganized.disabled = true;
+   updateExtractionControls();
++  updateA4Controls();
+   updateRotationControls();
+   undoPageRemoval.disabled = true;
+   renderOutline();
+@@ -1528,6 +1557,8 @@ async function loadFile(file) {
+     if (sequence !== fileLoadSequence) return;
+     totalPages = result.page_count;
+     if (!totalPages) throw new Error("该 PDF 没有页面。");
++    a4FileLoading = false;
++    updateA4Controls();
+     organizerRotations = Array.from({ length: totalPages }, (_, index) => {
+       const rotation = Number(result.rotations?.[index] || 0);
+       return ((rotation % 360) + 360) % 360;
+@@ -1558,7 +1589,9 @@ async function loadFile(file) {
+       : "PDF 已就绪，可添加章节书签。";
+   } catch (error) {
+     if (sequence !== fileLoadSequence) return;
++    a4FileLoading = false;
+     totalPages = 0;
++    updateA4Controls();
+     pageCount.textContent = "无法读取";
+     addOutlineRoot.disabled = true;
+     saveOutline.disabled = true;
+@@ -1780,9 +1813,9 @@ function setTool(tool) {
+   activeTool = tool;
+   fileInput.multiple = tool === "merge";
+   introEyebrow.lastChild.textContent = tool === "metadata"
+-    ? " PDF 元数据" : tool === "merge" ? " 合并 PDF" : tool === "rotate" ? " 旋转页面" : tool === "duplex" ? " 双面扫描" : " 页面整理";
++    ? " PDF 元数据" : tool === "merge" ? " 合并 PDF" : tool === "rotate" ? " 旋转页面" : tool === "duplex" ? " 双面扫描" : tool === "a4" ? " A4 打印副本" : " 页面整理";
+   introTitle.textContent = tool === "metadata"
+-    ? "查看与编辑 PDF 元数据" : tool === "merge" ? "按顺序合并 PDF 文件" : tool === "rotate" ? "按页码旋转 PDF 页面" : tool === "duplex" ? "重组双面扫描 PDF" : "整理 PDF 页面顺序";
++    ? "查看与编辑 PDF 元数据" : tool === "merge" ? "按顺序合并 PDF 文件" : tool === "rotate" ? "按页码旋转 PDF 页面" : tool === "duplex" ? "重组双面扫描 PDF" : tool === "a4" ? "生成适合打印的 A4 PDF" : "整理 PDF 页面顺序";
+   introDescription.textContent = tool === "metadata"
+     ? "读取 PDF 文档信息，勾选需要修改的字段并下载副本。"
+     : tool === "merge"
+@@ -1791,7 +1824,9 @@ function setTool(tool) {
+         ? "选择页码范围和旋转角度，导出旋转后的 PDF。文件只在本机处理。"
+         : tool === "duplex"
+           ? "分别选择正面和背面扫描件，按扫描顺序交错合并。文件只在本机处理。"
+-          : "拖动页面调整顺序，旋转方向或移除多余页面。文件只在本机处理。";
++          : tool === "a4"
++            ? "将每页等比例缩放并居中放入 A4 纸张，可选择纵向或横向。文件只在本机处理。"
++            : "拖动页面调整顺序，旋转方向或移除多余页面。文件只在本机处理。";
+   uploadPanel.hidden = tool === "metadata" || tool === "duplex";
+   previewPanel.hidden = tool === "metadata" || tool === "duplex";
+   document.querySelectorAll(".tool-tab").forEach((button) => {
+@@ -1808,14 +1843,23 @@ function setTool(tool) {
+       : tool === "extract" ? "检查提取页面顺序"
+         : tool === "split" ? "检查待拆分页面"
+           : tool === "rotate" ? "检查待旋转页面"
+-            : tool === "merge" ? "检查待合并文件" : "检查页码位置";
++            : tool === "merge" ? "检查待合并文件"
++              : tool === "a4" ? "查看原 PDF 页面" : "检查页码位置";
++  previewFoot.textContent = tool === "a4"
++    ? "此处预览原 PDF 页面；A4 适配效果请在下载的打印副本中查看。"
++    : "预览采用所选页面的实际尺寸与方向";
+   updateUploadLabel();
+   if (sourceFile && tool === "organizer") renderOrganizer();
+   updateExtractionControls();
++  updateA4Controls();
+   updateDuplexControls();
+   pageIndex = Math.min(pageIndex, Math.max(pageCountForActiveTool() - 1, 0));
+   updatePager();
+-  if (sourceFile && tool !== "metadata" && tool !== "organizer" && tool !== "extract" && tool !== "split" && tool !== "duplex") pageCount.textContent = `${totalPages} 页`;
++  if (sourceFile && tool !== "metadata" && tool !== "organizer" && tool !== "extract" && tool !== "split" && tool !== "duplex") {
++    pageCount.textContent = tool === "a4" && !totalPages
++      ? a4FileLoading ? "读取中" : "无法读取"
++      : `${totalPages} 页`;
++  }
+   if (tool === "split") {
+     updateSplitControls();
+     if (activeSplitMode() === "bookmark") refreshBookmarkSplitPreview();
+@@ -1868,6 +1912,10 @@ metadataEditList.addEventListener("change", (event) => {
+   if (event.target.matches("input[data-metadata-enabled]")) updateMetadataControls();
+ });
+ duplexReverseBack.addEventListener("change", refreshDuplexInfo);
++a4OrientationInputs.forEach((input) => input.addEventListener("change", () => {
++  a4DownloadResult = "";
++  updateA4Controls();
++}));
+ uploadArea.addEventListener("dragover", (event) => {
+   event.preventDefault();
+   uploadArea.classList.add("dragging");
+@@ -2317,6 +2365,40 @@ downloadRotated.addEventListener("click", async () => {
+   }
+ });
+ 
++downloadA4.addEventListener("click", async () => {
++  if (!sourceFile || !totalPages || a4FileLoading || a4Downloading) {
++    updateA4Controls();
++    return;
++  }
++  const file = sourceFile;
++  const fileSequence = fileLoadSequence;
++  const data = new FormData();
++  data.append("file", file);
++  data.append("orientation", a4OrientationInputs.find((input) => input.checked).value);
++  a4Downloading = true;
++  a4DownloadResult = "";
++  updateA4Controls();
++  status.textContent = "正在生成 A4 打印副本…";
++  try {
++    const response = await fetch("/api/a4/download", { method: "POST", body: data });
++    if (!response.ok) return await readError(response, "A4 打印副本生成失败。");
++    const pdf = await response.blob();
++    startDownload(pdf, "A4打印副本_" + file.name);
++    if (fileSequence === fileLoadSequence) {
++      a4DownloadResult = "已下载 A4 打印副本，原文件保持不变。";
++      status.textContent = "已下载 A4 打印副本，原文件保持不变。";
++    }
++  } catch (error) {
++    if (fileSequence === fileLoadSequence) {
++      a4DownloadResult = error.message;
++      status.textContent = error.message;
++    }
++  } finally {
++    a4Downloading = false;
++    updateA4Controls();
++  }
++});
++
+ saveOutline.addEventListener("click", async () => {
+   if (!sourceFile || !totalPages) return;
+   if (outline.length === 0) {
+diff --git a/pdfquay/templates/index.html b/pdfquay/templates/index.html
+index 88c4da7..d170975 100644
+--- a/pdfquay/templates/index.html
++++ b/pdfquay/templates/index.html
+@@ -27,6 +27,7 @@
+       <button class="tool-tab" type="button" data-tool="split" aria-pressed="false">拆分 PDF</button>
+       <button class="tool-tab" type="button" data-tool="outline" aria-pressed="false">章节书签</button>
+       <button class="tool-tab" type="button" data-tool="organizer" aria-pressed="false">页面整理</button>
++      <button class="tool-tab" type="button" data-tool="a4" aria-pressed="false">A4 打印副本</button>
+       <button class="tool-tab" type="button" data-tool="rotate" aria-pressed="false">旋转页面</button>
+       <button class="tool-tab" type="button" data-tool="merge" aria-pressed="false">合并 PDF</button>
+       <button class="tool-tab" type="button" data-tool="duplex" aria-pressed="false">双面扫描重组</button>
+@@ -146,6 +147,20 @@
+         <button id="download-organized" class="download" type="button" disabled><span aria-hidden="true">↓</span> 下载整理后的 PDF</button>
+       </div>
+ 
++      <div class="a4-settings panel tool-panel" data-tool-panel="a4" hidden>
++        <div class="section-title options-heading"><span class="step">02</span><div><h2>生成 A4 打印副本</h2><p>按所选纸张方向等比例缩放并居中每一页</p></div></div>
++        <fieldset class="field-group">
++          <legend>A4 纸张方向</legend>
++          <div class="segmented two">
++            <label><input type="radio" name="a4-orientation" value="portrait" checked><span>纵向 <small>210 × 297 mm</small></span></label>
++            <label><input type="radio" name="a4-orientation" value="landscape"><span>横向 <small>297 × 210 mm</small></span></label>
++          </div>
++        </fieldset>
++        <p id="a4-status" class="a4-status" aria-live="polite">选择 PDF 后即可生成 A4 打印副本。</p>
++        <div class="note"><span aria-hidden="true">ⓘ</span><p>页面可见内容会完整保留并居中放入 A4 纸张，不裁切、不改变页序。导出为新文件，原件不会被覆盖。</p></div>
++        <button id="download-a4" class="download" type="button" disabled><span aria-hidden="true">↓</span> 下载 A4 打印副本</button>
++      </div>
++
+       <div class="rotate-settings panel tool-panel" data-tool-panel="rotate" hidden>
+         <div class="section-title options-heading"><span class="step">02</span><div><h2>旋转指定页面</h2><p>输入页码范围并选择顺时针旋转角度</p></div></div>
+         <label class="rotate-field" for="rotate-ranges"><span>页码范围</span><input id="rotate-ranges" type="text" inputmode="text" placeholder="例如 1,3-5" autocomplete="off" aria-describedby="rotate-range-help rotate-range-error" disabled><small id="rotate-range-help">页码从 1 开始，用逗号分隔单页或连续范围</small><small id="rotate-range-error" class="rotate-range-error" aria-live="polite"></small></label>
+diff --git a/pdfquay/web.py b/pdfquay/web.py
+index e0691cb..343c7fc 100644
+--- a/pdfquay/web.py
++++ b/pdfquay/web.py
+@@ -16,6 +16,7 @@ from .core import (
+     edit_metadata_bytes,
+     extract_pages_bytes,
+     bookmark_chapter_items_bytes,
++    fit_pages_to_a4_bytes,
+     merge_pdfs_bytes,
+     parse_page_ranges,
+     pdf_page_count_bytes,
+@@ -514,6 +515,28 @@ def create_app() -> Flask:
+         except Exception:
+             return jsonify(error="无法导出旋转后的 PDF，请检查文件并重试。"), 400
+ 
++    @app.post("/api/a4/download")
++    def api_a4_download():
++        try:
++            data, original_name = uploaded_pdf(reject_oversize=True)
++            orientation = request.form.get("orientation", "portrait")
++            result = fit_pages_to_a4_bytes(data, orientation)
++            safe_name = _readable_filename_piece(original_name, "文档")
++            if not safe_name.lower().endswith(".pdf"):
++                safe_name += ".pdf"
++            return send_file(
++                io.BytesIO(result),
++                mimetype="application/pdf",
++                as_attachment=True,
++                download_name=f"A4打印副本_{safe_name}",
++            )
++        except ValueError as error:
++            return jsonify(error=str(error)), 400
++        except RequestEntityTooLarge as error:
++            return too_large(error)
++        except Exception:
++            return jsonify(error="无法生成 A4 打印副本，请检查文件并重试。"), 400
++
+     @app.post("/api/merge/info")
+     def api_merge_info():
+         try:
+diff --git a/scripts/smoke_a4_print_copy.py b/scripts/smoke_a4_print_copy.py
+new file mode 100644
+index 0000000..e82f75e
+--- /dev/null
++++ b/scripts/smoke_a4_print_copy.py
+@@ -0,0 +1,567 @@
++"""Verify A4 print-copy output through the local browser application."""
++
++from __future__ import annotations
++
++import hashlib
++import io
++import json
++import os
++import re
++import select
++import subprocess
++import sys
++import tempfile
++import time
++from dataclasses import dataclass
++from pathlib import Path
++from urllib.parse import urlsplit
++
++import pymupdf
++from playwright.sync_api import Page, sync_playwright
++from pypdf import PdfReader, PdfWriter
++from pypdf.generic import RectangleObject
++
++
++ROOT = Path(__file__).resolve().parents[1]
++CLI = [sys.executable, "-m", "pdfquay"]
++MARKER_SIDES = ("TL", "TR", "BL", "BR", "T", "R", "B", "L")
++MARKER_PATTERN = re.compile(r"PDFQUAY-A4-P(\d+)-(TL|TR|BL|BR|T|R|B|L)")
++POINTS_PER_MM = 72 / 25.4
++A4_WIDTH = 210 * POINTS_PER_MM
++A4_HEIGHT = 297 * POINTS_PER_MM
++GEOMETRY_TOLERANCE = 1.5
++
++
++@dataclass(frozen=True)
++class FixturePage:
++    width: float
++    height: float
++    crop_box: tuple[float, float, float, float]
++    rotation: int
++    anchors: dict[str, tuple[float, float]]
++
++
++def fixture_pages() -> list[FixturePage]:
++    specifications = (
++        (500.0, 700.0, (32.0, 28.0, 468.0, 672.0), 0),
++        (720.0, 480.0, (34.0, 26.0, 686.0, 454.0), 0),
++        (460.0, 700.0, (26.0, 34.0, 434.0, 666.0), 90),
++    )
++    pages: list[FixturePage] = []
++    for width, height, crop_box, rotation in specifications:
++        left, bottom, right, top = crop_box
++        center_x = (left + right) / 2
++        center_y = (bottom + top) / 2
++        anchors = {
++            "TL": (left + 8, top - 15),
++            "TR": (right - 95, top - 15),
++            "BL": (left + 8, bottom + 9),
++            "BR": (right - 95, bottom + 9),
++            "T": (center_x - 15, top - 15),
++            "R": (right - 95, center_y),
++            "B": (center_x - 15, bottom + 9),
++            "L": (left + 8, center_y),
++        }
++        pages.append(FixturePage(width, height, crop_box, rotation, anchors))
++    return pages
++
++
++def create_pdf(path: Path) -> list[FixturePage]:
++    """Create mixed-size pages with edge markers and nonzero CropBox origins."""
++    specifications = fixture_pages()
++    with pymupdf.open() as document:
++        for page_number, specification in enumerate(specifications, start=1):
++            page = document.new_page(
++                width=specification.width,
++                height=specification.height,
++            )
++            for side in MARKER_SIDES:
++                marker = f"PDFQUAY-A4-P{page_number}-{side}"
++                x, pdf_y = specification.anchors[side]
++                page.insert_text(
++                    (x, specification.height - pdf_y),
++                    marker,
++                    fontsize=7,
++                    fontname="helv",
++                )
++
++        initial_pdf = document.tobytes(garbage=4, deflate=True)
++
++    reader = PdfReader(io.BytesIO(initial_pdf))
++    writer = PdfWriter()
++    for source_page, specification in zip(reader.pages, specifications, strict=True):
++        page = writer.add_page(source_page)
++        page.cropbox = RectangleObject(specification.crop_box)
++        if specification.rotation:
++            page.rotate(specification.rotation)
++    with path.open("wb") as stream:
++        writer.write(stream)
++    return specifications
++
++
++def read_server_url(process: subprocess.Popen[bytes]) -> str:
++    if process.stdout is None:
++        raise AssertionError("The service has no captured output")
++
++    deadline = time.monotonic() + 15
++    output = ""
++    while time.monotonic() < deadline:
++        ready, _, _ = select.select([process.stdout], [], [], 0.25)
++        if ready:
++            output += os.read(process.stdout.fileno(), 4096).decode(errors="replace")
++            match = re.search(r"http://127\.0\.0\.1:(\d+)", output)
++            if match:
++                return match.group(0)
++        if process.poll() is not None:
++            break
++    raise AssertionError(
++        "The local service did not report its URL "
++        f"(exit code: {process.poll()}): {output}"
++    )
++
++
++def browser_launch_options(playwright: object) -> dict[str, object]:
++    """Use the installed Playwright browser, with a cache-path fallback."""
++    executable = Path(playwright.chromium.executable_path)
++    if executable.is_file():
++        return {"headless": True}
++
++    browser_cache = Path(
++        os.environ.get(
++            "PLAYWRIGHT_BROWSERS_PATH",
++            Path.home() / ".cache" / "ms-playwright",
++        )
++    )
++    cached_executables = sorted(
++        [
++            *browser_cache.glob("chromium-*/chrome-linux64/chrome"),
++            *browser_cache.glob("chromium-*/chrome-linux/chrome"),
++        ],
++        key=lambda path: int(path.parents[1].name.removeprefix("chromium-")),
++    )
++    if not cached_executables:
++        raise AssertionError(f"No preinstalled Chromium was found in {browser_cache}")
++    return {"headless": True, "executable_path": str(cached_executables[-1])}
++
++
++def fit_geometry(
++    specification: FixturePage,
++    target_size: tuple[float, float],
++) -> tuple[float, float, float, float, float, float]:
++    """Return scale, centered offsets, and the rotated visible dimensions."""
++    left, bottom, right, top = specification.crop_box
++    crop_width = right - left
++    crop_height = top - bottom
++    if specification.rotation % 180:
++        visible_width, visible_height = crop_height, crop_width
++    else:
++        visible_width, visible_height = crop_width, crop_height
++
++    target_width, target_height = target_size
++    scale = min(target_width / visible_width, target_height / visible_height)
++    offset_x = (target_width - visible_width * scale) / 2
++    offset_y = (target_height - visible_height * scale) / 2
++    return scale, offset_x, offset_y, visible_width, visible_height, crop_width
++
++
++def expected_output_anchor(
++    specification: FixturePage,
++    side: str,
++    target_size: tuple[float, float],
++) -> tuple[float, float]:
++    scale, offset_x, offset_y, _visible_width, _visible_height, crop_width = (
++        fit_geometry(specification, target_size)
++    )
++    left, bottom, right, top = specification.crop_box
++    source_x, source_y = specification.anchors[side]
++    relative_x = source_x - left
++    relative_y = source_y - bottom
++
++    rotation = specification.rotation % 360
++    if rotation == 0:
++        visible_x, visible_y = relative_x, relative_y
++    elif rotation == 90:
++        visible_x, visible_y = relative_y, crop_width - relative_x
++    elif rotation == 180:
++        visible_x, visible_y = right - source_x, top - source_y
++    elif rotation == 270:
++        visible_x, visible_y = top - source_y, relative_x
++    else:
++        raise AssertionError(f"Unsupported fixture rotation: {rotation}")
++
++    return offset_x + scale * visible_x, offset_y + scale * visible_y
++
++
++def text_span_anchors(pdf_path: Path) -> list[dict[str, tuple[float, float]]]:
++    with pymupdf.open(pdf_path) as document:
++        pages: list[dict[str, tuple[float, float]]] = []
++        for page in document:
++            page_anchors: dict[str, tuple[float, float]] = {}
++            for block in page.get_text("dict")["blocks"]:
++                for line in block.get("lines", []):
++                    for span in line["spans"]:
++                        match = MARKER_PATTERN.fullmatch(span["text"])
++                        if not match:
++                            continue
++                        marker = f"P{match.group(1)}-{match.group(2)}"
++                        origin_x, origin_y = span["origin"]
++                        page_anchors[marker] = (
++                            float(origin_x),
++                            float(page.rect.height - origin_y),
++                        )
++            pages.append(page_anchors)
++    return pages
++
++
++def assert_source_fixture(
++    source_bytes: bytes,
++    specifications: list[FixturePage],
++) -> None:
++    reader = PdfReader(io.BytesIO(source_bytes))
++    assert len(reader.pages) == len(specifications), len(reader.pages)
++    for index, (page, specification) in enumerate(
++        zip(reader.pages, specifications, strict=True),
++        start=1,
++    ):
++        actual_media = tuple(float(value) for value in page.mediabox)
++        expected_media = (0.0, 0.0, specification.width, specification.height)
++        assert all(
++            abs(actual - expected) <= 0.1
++            for actual, expected in zip(actual_media, expected_media, strict=True)
++        ), (index, actual_media, expected_media)
++        actual_crop = tuple(float(value) for value in page.cropbox)
++        assert all(
++            abs(actual - expected) <= 0.1
++            for actual, expected in zip(
++                actual_crop,
++                specification.crop_box,
++                strict=True,
++            )
++        ), (index, actual_crop, specification.crop_box)
++        assert int(page.rotation or 0) == specification.rotation, (
++            index,
++            page.rotation,
++        )
++
++
++def verify_output(
++    pdf_path: Path,
++    orientation: str,
++    specifications: list[FixturePage],
++) -> list[str]:
++    target_size = (
++        (A4_WIDTH, A4_HEIGHT)
++        if orientation == "portrait"
++        else (A4_HEIGHT, A4_WIDTH)
++    )
++    reader = PdfReader(pdf_path)
++    assert len(reader.pages) == len(specifications), (
++        orientation,
++        len(reader.pages),
++    )
++
++    expected_page_markers = [
++        f"PDFQUAY-A4-P{page_number}-"
++        for page_number in range(1, len(specifications) + 1)
++    ]
++    actual_page_markers: list[str] = []
++    output_details: list[str] = []
++    for page_number, (page, specification) in enumerate(
++        zip(reader.pages, specifications, strict=True),
++        start=1,
++    ):
++        actual_width = float(page.mediabox.width)
++        actual_height = float(page.mediabox.height)
++        assert abs(actual_width - target_size[0]) <= 0.8, (
++            orientation,
++            page_number,
++            actual_width,
++            target_size[0],
++        )
++        assert abs(actual_height - target_size[1]) <= 0.8, (
++            orientation,
++            page_number,
++            actual_height,
++            target_size[1],
++        )
++        assert int(page.rotation or 0) == 0, (orientation, page_number, page.rotation)
++
++        crop = tuple(float(value) for value in page.cropbox)
++        assert all(
++            abs(actual - expected) <= 0.8
++            for actual, expected in zip(
++                crop,
++                (0.0, 0.0, target_size[0], target_size[1]),
++                strict=True,
++            )
++        ), (orientation, page_number, crop, target_size)
++
++        text = page.extract_text() or ""
++        markers = MARKER_PATTERN.findall(text)
++        expected_markers = [
++            (str(page_number), side)
++            for side in MARKER_SIDES
++        ]
++        assert markers == expected_markers, (
++            orientation,
++            page_number,
++            markers,
++            expected_markers,
++        )
++        actual_page_markers.append(f"PDFQUAY-A4-P{page_number}-")
++
++        scale, offset_x, offset_y, visible_width, visible_height, _ = fit_geometry(
++            specification,
++            target_size,
++        )
++        transformed_corners = (
++            (offset_x, offset_y),
++            (offset_x + scale * visible_width, offset_y),
++            (offset_x, offset_y + scale * visible_height),
++            (
++                offset_x + scale * visible_width,
++                offset_y + scale * visible_height,
++            ),
++        )
++        for x, y in transformed_corners:
++            assert -GEOMETRY_TOLERANCE <= x <= target_size[0] + GEOMETRY_TOLERANCE, (
++                orientation,
++                page_number,
++                "visible crop x outside target",
++                x,
++            )
++            assert -GEOMETRY_TOLERANCE <= y <= target_size[1] + GEOMETRY_TOLERANCE, (
++                orientation,
++                page_number,
++                "visible crop y outside target",
++                y,
++            )
++
++        output_details.append(
++            f"page {page_number}: A4={actual_width:.2f}x{actual_height:.2f} pt, "
++            f"rotation=0, source_crop={specification.crop_box}, "
++            f"fit_scale={scale:.6f}, centered_offset=({offset_x:.2f}, {offset_y:.2f}) pt, "
++            "visible_crop=inside-target"
++        )
++
++    assert actual_page_markers == expected_page_markers, actual_page_markers
++
++    actual_anchors = text_span_anchors(pdf_path)
++    assert len(actual_anchors) == len(specifications), len(actual_anchors)
++    for page_number, (actual, specification) in enumerate(
++        zip(actual_anchors, specifications, strict=True),
++        start=1,
++    ):
++        expected_keys = {f"P{page_number}-{side}" for side in MARKER_SIDES}
++        assert set(actual) == expected_keys, (page_number, set(actual), expected_keys)
++        for side in MARKER_SIDES:
++            expected_x, expected_y = expected_output_anchor(
++                specification,
++                side,
++                target_size,
++            )
++            actual_x, actual_y = actual[f"P{page_number}-{side}"]
++            assert abs(actual_x - expected_x) <= GEOMETRY_TOLERANCE, (
++                orientation,
++                page_number,
++                side,
++                "x",
++                actual_x,
++                expected_x,
++            )
++            assert abs(actual_y - expected_y) <= GEOMETRY_TOLERANCE, (
++                orientation,
++                page_number,
++                side,
++                "y",
++                actual_y,
++                expected_y,
++            )
++        output_details.append(
++            f"page {page_number}: all 8 corner/edge markers match centered-fit coordinates"
++        )
++    return output_details
++
++
++def evidence_directory() -> Path:
++    configured_directory = os.environ.get("PDFQUAY_SMOKE_EVIDENCE_DIR")
++    if configured_directory:
++        directory = Path(configured_directory).expanduser().resolve()
++        directory.mkdir(parents=True, exist_ok=True)
++        return directory
++
++    temporary_parent = Path(os.environ.get("TMPDIR", tempfile.gettempdir()))
++    return Path(tempfile.mkdtemp(prefix="pdfquay-a4-print-copy-", dir=temporary_parent))
++
++
++def run_browser_flow(
++    url: str,
++    source: Path,
++    evidence: Path,
++    report: list[str],
++) -> dict[str, list[int]]:
++    browser_errors: list[str] = []
++    api_responses: dict[str, list[int]] = {"portrait": [], "landscape": []}
++    active_orientation = "portrait"
++
++    with sync_playwright() as playwright:
++        browser = playwright.chromium.launch(**browser_launch_options(playwright))
++        context = browser.new_context(accept_downloads=True)
++        page = context.new_page()
++        page.on(
++            "console",
++            lambda message: browser_errors.append(f"console.error: {message.text}")
++            if message.type == "error"
++            else None,
++        )
++        page.on("pageerror", lambda error: browser_errors.append(f"pageerror: {error}"))
++
++        def capture_response(response: object) -> None:
++            if urlsplit(response.url).path == "/api/a4/download":
++                api_responses[active_orientation].append(response.status)
++            if response.status >= 500:
++                browser_errors.append(f"HTTP {response.status}: {response.url}")
++
++        page.on("response", capture_response)
++
++        try:
++            page.goto(url, wait_until="networkidle", timeout=30000)
++            page.locator('.tool-tab[data-tool="a4"]').click()
++            page.locator("#file-input").set_input_files(str(source))
++            page.wait_for_function(
++                "document.querySelector('#download-a4').disabled === false",
++                timeout=30000,
++            )
++
++            for orientation in ("portrait", "landscape"):
++                active_orientation = orientation
++                radio = page.locator(
++                    f'input[name="a4-orientation"][value="{orientation}"]'
++                )
++                radio.locator("xpath=..").click()
++                assert radio.is_checked(), f"The {orientation} A4 option was not selected"
++
++                output_path = evidence / f"downloaded-a4-{orientation}.pdf"
++                screenshot_path = evidence / f"a4-{orientation}-after-download.png"
++                with page.expect_download(timeout=30000) as download_event:
++                    page.locator("#download-a4").click()
++                download = download_event.value
++                expected_filename = f"A4打印副本_{source.name}"
++                assert download.suggested_filename == expected_filename, (
++                    orientation,
++                    download.suggested_filename,
++                    expected_filename,
++                )
++                download.save_as(output_path)
++                page.wait_for_function(
++                    "document.querySelector('#status').textContent.includes('已下载')",
++                    timeout=30000,
++                )
++                page.screenshot(path=str(screenshot_path), full_page=True)
++                report.append(f"browser screenshot: {screenshot_path}")
++                report.append(f"download filename: {download.suggested_filename}")
++                report.append(f"downloaded PDF: {output_path}")
++
++            assert api_responses == {"portrait": [200], "landscape": [200]}, (
++                "Expected one successful POST to /api/a4/download per orientation",
++                api_responses,
++            )
++            assert not browser_errors, "Browser errors or HTTP 5xx:\n" + "\n".join(
++                browser_errors
++            )
++        finally:
++            context.close()
++            browser.close()
++
++    return api_responses
++
++
++def main() -> None:
++    evidence = evidence_directory()
++    report_path = evidence / "verification.txt"
++    report = [
++        "PDFQuay A4 print-copy browser smoke evidence",
++        f"evidence_directory: {evidence}",
++        "fixture_pages: 3 mixed-size pages; page 3 has /Rotate 90",
++        "fixture_cropboxes: nonzero origins on all pages",
++        "fixture_markers: TL, TR, BL, BR, T, R, B, L on each page",
++    ]
++
++    def record(message: str) -> None:
++        print(message, flush=True)
++        report.append(message)
++        report_path.write_text("\n".join(report) + "\n", encoding="utf-8")
++
++    record(f"Evidence directory: {evidence}")
++    environment = os.environ.copy()
++    environment["PYTHONPATH"] = os.pathsep.join(
++        filter(None, (str(ROOT), environment.get("PYTHONPATH", "")))
++    )
++    environment["PYTHONDONTWRITEBYTECODE"] = "1"
++
++    try:
++        with tempfile.TemporaryDirectory(
++            prefix="pdfquay-a4-print-copy-",
++            dir=environment.get("TMPDIR"),
++        ) as temporary:
++            root = Path(temporary)
++            server_temporary = root / "server-temp"
++            server_temporary.mkdir()
++            source = root / "mixed-size-a4-fixture.pdf"
++            specifications = create_pdf(source)
++            source_bytes = source.read_bytes()
++            source_hash = hashlib.sha256(source_bytes).hexdigest()
++            assert_source_fixture(source_bytes, specifications)
++            record(f"Fixture verified: {len(specifications)} pages, sha256={source_hash}")
++
++            environment["TMPDIR"] = str(server_temporary)
++            process = subprocess.Popen(
++                [*CLI, "serve", "--host", "127.0.0.1", "--port", "0"],
++                cwd=ROOT,
++                env=environment,
++                stdout=subprocess.PIPE,
++                stderr=subprocess.STDOUT,
++            )
++            try:
++                url = read_server_url(process)
++                record(f"Local app started: {url}")
++                api_responses = run_browser_flow(url, source, evidence, report)
++                for orientation in ("portrait", "landscape"):
++                    output_path = evidence / f"downloaded-a4-{orientation}.pdf"
++                    assert output_path.is_file(), (
++                        f"The browser did not save the {orientation} A4 PDF"
++                    )
++                    details = verify_output(output_path, orientation, specifications)
++                    record(f"{orientation.title()} API statuses: {api_responses[orientation]}")
++                    for detail in details:
++                        record(f"{orientation}: {detail}")
++
++                current_source = source.read_bytes()
++                assert current_source == source_bytes, "The fixture bytes changed after upload"
++                assert hashlib.sha256(current_source).hexdigest() == source_hash, (
++                    "The uploaded source PDF changed"
++                )
++                record(f"Source unchanged: sha256={source_hash}")
++            finally:
++                if process.poll() is None:
++                    process.terminate()
++                    try:
++                        process.wait(timeout=5)
++                    except subprocess.TimeoutExpired:
++                        process.kill()
++                        process.wait(timeout=5)
++                if process.stdout is not None:
++                    process.stdout.close()
++
++            assert not any(server_temporary.iterdir()), "The service left temporary files"
++
++        record("RESULT: PASS — portrait and landscape A4 browser downloads verified")
++    except Exception as error:
++        record(f"RESULT: FAIL — {type(error).__name__}: {error}")
++        raise
++    finally:
++        report_path.write_text("\n".join(report) + "\n", encoding="utf-8")
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/tests/test_a4_print_copy.py b/tests/test_a4_print_copy.py
+new file mode 100644
+index 0000000..dad0e30
+--- /dev/null
++++ b/tests/test_a4_print_copy.py
+@@ -0,0 +1,191 @@
++from __future__ import annotations
++
++import hashlib
++from io import BytesIO
++import unittest
++
++import pymupdf
++from pypdf import PdfReader, PdfWriter
++
++from pdfquay.core import fit_pages_to_a4_bytes
++from pdfquay.web import create_app
++
++
++_A4_WIDTH = 595.2756
++_A4_HEIGHT = 841.8898
++_PAGE_SPECS = (
++    (380, 560, 0),
++    (720, 450, 90),
++    (500, 690, 270),
++)
++_CORNERS = ("TL", "TR", "BL", "BR")
++
++
++def _make_pdf_with_corner_marks() -> bytes:
++    with pymupdf.open() as document:
++        for page_number, (width, height, rotation) in enumerate(_PAGE_SPECS, start=1):
++            page = document.new_page(width=width, height=height)
++            page.set_cropbox(pymupdf.Rect(18, 22, width - 18, height - 22))
++            visible_width = page.rect.width
++            visible_height = page.rect.height
++            marks = (
++                (20, 28, f"P{page_number:02d}-TL"),
++                (visible_width - 75, 28, f"P{page_number:02d}-TR"),
++                (20, visible_height - 18, f"P{page_number:02d}-BL"),
++                (visible_width - 75, visible_height - 18, f"P{page_number:02d}-BR"),
++            )
++            for x, y, label in marks:
++                page.insert_text((x, y), label, fontsize=11)
++            page.set_rotation(rotation)
++        output = BytesIO()
++        document.save(output)
++        return output.getvalue()
++
++
++def _make_encrypted_pdf(source: bytes) -> bytes:
++    reader = PdfReader(BytesIO(source))
++    writer = PdfWriter()
++    for page in reader.pages:
++        writer.add_page(page)
++    writer.encrypt("secret")
++    output = BytesIO()
++    writer.write(output)
++    return output.getvalue()
++
++
++class A4PrintCopyAssertions:
++    def assert_fitted_pdf(self, result: bytes, orientation: str):
++        target_width, target_height = (
++            (_A4_WIDTH, _A4_HEIGHT)
++            if orientation == "portrait"
++            else (_A4_HEIGHT, _A4_WIDTH)
++        )
++        expected_mark_order = [
++            f"P{page_number:02d}-{corner}"
++            for page_number in range(1, len(_PAGE_SPECS) + 1)
++            for corner in _CORNERS
++        ]
++        actual_mark_order = []
++
++        with pymupdf.open(stream=result, filetype="pdf") as document:
++            self.assertEqual(document.page_count, len(_PAGE_SPECS))
++            for page_number, page in enumerate(document, start=1):
++                with self.subTest(orientation=orientation, page=page_number):
++                    self.assertEqual(page.rotation, 0)
++                    self.assertAlmostEqual(page.rect.width, target_width, delta=0.1)
++                    self.assertAlmostEqual(page.rect.height, target_height, delta=0.1)
++                    text = page.get_text("text", sort=False)
++                    page_mark_order = [
++                        f"P{page_number:02d}-{corner}" for corner in _CORNERS
++                    ]
++                    positions = [text.find(mark) for mark in page_mark_order]
++                    self.assertTrue(all(position >= 0 for position in positions), text)
++                    self.assertEqual(positions, sorted(positions), text)
++                    actual_mark_order.extend(page_mark_order)
++
++            self.assertEqual(actual_mark_order, expected_mark_order)
++
++
++class A4PrintCopyCoreTest(A4PrintCopyAssertions, unittest.TestCase):
++    def setUp(self):
++        self.source = _make_pdf_with_corner_marks()
++
++    def assert_rotation_geometry_matches_source(self, result: bytes, orientation: str):
++        target_width, target_height = (
++            (_A4_WIDTH, _A4_HEIGHT)
++            if orientation == "portrait"
++            else (_A4_HEIGHT, _A4_WIDTH)
++        )
++
++        with (
++            pymupdf.open(stream=self.source, filetype="pdf") as source_document,
++            pymupdf.open(stream=result, filetype="pdf") as result_document,
++        ):
++            for source_page, result_page in zip(
++                source_document, result_document, strict=True
++            ):
++                source_width = source_page.rect.width
++                source_height = source_page.rect.height
++                scale = min(target_width / source_width, target_height / source_height)
++                offset_x = (target_width - source_width * scale) / 2
++                offset_y = (target_height - source_height * scale) / 2
++
++                for corner in _CORNERS:
++                    mark = f"P{source_page.number + 1:02d}-{corner}"
++                    source_rect = source_page.search_for(mark)[0]
++                    visible_rect = source_rect * source_page.rotation_matrix
++                    result_rect = result_page.search_for(mark)[0]
++                    expected_x = offset_x + (visible_rect.x0 + visible_rect.x1) * scale / 2
++                    expected_y = offset_y + (visible_rect.y0 + visible_rect.y1) * scale / 2
++                    result_x = (result_rect.x0 + result_rect.x1) / 2
++                    result_y = (result_rect.y0 + result_rect.y1) / 2
++                    with self.subTest(page=source_page.number + 1, mark=mark):
++                        self.assertAlmostEqual(result_x, expected_x, delta=3)
++                        self.assertAlmostEqual(result_y, expected_y, delta=3)
++
++    def test_fit_pages_to_a4_bytes_supports_both_orientations_and_normalizes_rotation(self):
++        source_digest = hashlib.sha256(self.source).digest()
++
++        for orientation in ("portrait", "landscape"):
++            with self.subTest(orientation=orientation):
++                result = fit_pages_to_a4_bytes(self.source, orientation)
++
++                self.assert_fitted_pdf(result, orientation)
++                self.assert_rotation_geometry_matches_source(result, orientation)
++                self.assertEqual(hashlib.sha256(self.source).digest(), source_digest)
++
++
++class A4PrintCopyWebTest(A4PrintCopyAssertions, unittest.TestCase):
++    def setUp(self):
++        app = create_app()
++        app.config.update(TESTING=True)
++        self.client = app.test_client()
++        self.source = _make_pdf_with_corner_marks()
++        self.source_digest = hashlib.sha256(self.source).digest()
++
++    def post(self, orientation: str | None, source: bytes | None = None):
++        values = {}
++        if orientation is not None:
++            values["orientation"] = orientation
++        if source is not None:
++            values["file"] = (BytesIO(source), "source.pdf")
++        return self.client.post(
++            "/api/a4/download",
++            data=values,
++            content_type="multipart/form-data",
++        )
++
++    def assert_chinese_error(self, response):
++        self.assertEqual(response.status_code, 400)
++        self.assertEqual(response.mimetype, "application/json")
++        self.assertIsInstance(response.json.get("error"), str)
++        self.assertRegex(response.json["error"], r"[\u4e00-\u9fff]")
++
++    def test_download_returns_fitted_pdf_for_both_orientations(self):
++        for orientation in ("portrait", "landscape"):
++            with self.subTest(orientation=orientation):
++                response = self.post(orientation, self.source)
++
++                self.assertEqual(response.status_code, 200, response.get_json(silent=True))
++                self.assertEqual(response.mimetype, "application/pdf")
++                self.assertIn("attachment", response.headers["Content-Disposition"])
++                self.assert_fitted_pdf(response.data, orientation)
++                self.assertEqual(hashlib.sha256(self.source).digest(), self.source_digest)
++
++    def test_download_rejects_missing_parameters_invalid_orientation_and_invalid_pdfs(self):
++        encrypted = _make_encrypted_pdf(self.source)
++        requests = (
++            (None, None),
++            ("portrait", None),
++            ("", self.source),
++            ("diagonal", self.source),
++            ("portrait", b"not a PDF"),
++            ("portrait", encrypted),
++        )
++        for orientation, source in requests:
++            with self.subTest(orientation=orientation, source_length=len(source or b"")):
++                self.assert_chinese_error(self.post(orientation, source))
++
++
++if __name__ == "__main__":
++    unittest.main()

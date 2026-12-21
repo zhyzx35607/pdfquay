@@ -16,6 +16,7 @@ from .core import (
     edit_metadata_bytes,
     extract_pages_bytes,
     bookmark_chapter_items_bytes,
+    fit_pages_to_a4_bytes,
     merge_pdfs_bytes,
     parse_page_ranges,
     pdf_page_count_bytes,
@@ -513,6 +514,28 @@ def create_app() -> Flask:
             return too_large(error)
         except Exception:
             return jsonify(error="无法导出旋转后的 PDF，请检查文件并重试。"), 400
+
+    @app.post("/api/a4/download")
+    def api_a4_download():
+        try:
+            data, original_name = uploaded_pdf(reject_oversize=True)
+            orientation = request.form.get("orientation", "portrait")
+            result = fit_pages_to_a4_bytes(data, orientation)
+            safe_name = _readable_filename_piece(original_name, "文档")
+            if not safe_name.lower().endswith(".pdf"):
+                safe_name += ".pdf"
+            return send_file(
+                io.BytesIO(result),
+                mimetype="application/pdf",
+                as_attachment=True,
+                download_name=f"A4打印副本_{safe_name}",
+            )
+        except ValueError as error:
+            return jsonify(error=str(error)), 400
+        except RequestEntityTooLarge as error:
+            return too_large(error)
+        except Exception:
+            return jsonify(error="无法生成 A4 打印副本，请检查文件并重试。"), 400
 
     @app.post("/api/merge/info")
     def api_merge_info():

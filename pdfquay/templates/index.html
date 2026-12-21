@@ -27,6 +27,7 @@
       <button class="tool-tab" type="button" data-tool="split" aria-pressed="false">拆分 PDF</button>
       <button class="tool-tab" type="button" data-tool="outline" aria-pressed="false">章节书签</button>
       <button class="tool-tab" type="button" data-tool="organizer" aria-pressed="false">页面整理</button>
+      <button class="tool-tab" type="button" data-tool="a4" aria-pressed="false">A4 打印副本</button>
       <button class="tool-tab" type="button" data-tool="rotate" aria-pressed="false">旋转页面</button>
       <button class="tool-tab" type="button" data-tool="merge" aria-pressed="false">合并 PDF</button>
       <button class="tool-tab" type="button" data-tool="duplex" aria-pressed="false">双面扫描重组</button>
@@ -144,6 +145,20 @@
           </ol>
         </div>
         <button id="download-organized" class="download" type="button" disabled><span aria-hidden="true">↓</span> 下载整理后的 PDF</button>
+      </div>
+
+      <div class="a4-settings panel tool-panel" data-tool-panel="a4" hidden>
+        <div class="section-title options-heading"><span class="step">02</span><div><h2>生成 A4 打印副本</h2><p>按所选纸张方向等比例缩放并居中每一页</p></div></div>
+        <fieldset class="field-group">
+          <legend>A4 纸张方向</legend>
+          <div class="segmented two">
+            <label><input type="radio" name="a4-orientation" value="portrait" checked><span>纵向 <small>210 × 297 mm</small></span></label>
+            <label><input type="radio" name="a4-orientation" value="landscape"><span>横向 <small>297 × 210 mm</small></span></label>
+          </div>
+        </fieldset>
+        <p id="a4-status" class="a4-status" aria-live="polite">选择 PDF 后即可生成 A4 打印副本。</p>
+        <div class="note"><span aria-hidden="true">ⓘ</span><p>页面可见内容会完整保留并居中放入 A4 纸张，不裁切、不改变页序。导出为新文件，原件不会被覆盖。</p></div>
+        <button id="download-a4" class="download" type="button" disabled><span aria-hidden="true">↓</span> 下载 A4 打印副本</button>
       </div>
 
       <div class="rotate-settings panel tool-panel" data-tool-panel="rotate" hidden>

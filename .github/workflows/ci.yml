@@ -42,6 +42,19 @@ jobs:
         env:
           PDFQUAY_SMOKE_EVIDENCE_DIR: ${{ runner.temp }}/duplex-scan-merge-evidence
           TMPDIR: ${{ runner.temp }}
+      - run: python scripts/smoke_a4_print_copy.py
+        env:
+          PDFQUAY_SMOKE_EVIDENCE_DIR: ${{ runner.temp }}/a4-print-copy-evidence
+          TMPDIR: ${{ runner.temp }}
+      - name: 上传 A4 打印副本验收证据
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a4-print-copy-evidence
+          path: |
+            ${{ runner.temp }}/a4-print-copy-evidence/verification.txt
+            ${{ runner.temp }}/a4-print-copy-evidence/*.pdf
+            ${{ runner.temp }}/a4-print-copy-evidence/*.png
       - run: python -m pdfquay --help
       - name: 上传双面扫描合并验收证据
         if: always()
