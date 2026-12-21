@@ -1,0 +1,646 @@
+commit df4be63566ba26f833373ce7980fc7109a75a6c0
+Author:     zhyzx35607 <zhyzx35607@users.noreply.github.com>
+AuthorDate: Mon Dec 21 14:45:01 2026 +0000
+Commit:     zhyzx35607 <zhyzx35607@users.noreply.github.com>
+CommitDate: Mon Dec 21 14:45:01 2026 +0000
+
+    feat: 新增指定页面旋转验收与中文说明
+
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index ee27ff5..c05a05e 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -34,6 +34,10 @@ jobs:
+           TMPDIR: ${{ runner.temp }}
+       - run: python scripts/smoke_pdf_page_rotation.py
+       - run: python scripts/smoke_pdf_rotate_selected_pages.py
++      - run: python scripts/smoke_pdfquay_rotate_pages.py
++        env:
++          PDFQUAY_SMOKE_EVIDENCE_DIR: ${{ runner.temp }}/page-rotation-evidence
++          TMPDIR: ${{ runner.temp }}
+       - run: python scripts/smoke_pdf_split_ranges.py
+       - run: python scripts/smoke_pdf_batch_split.py
+       - run: python scripts/smoke_bookmark_chapter_split.py
+@@ -81,3 +85,14 @@ jobs:
+             ${{ runner.temp }}/page-extract-evidence/*.jsonl
+             ${{ runner.temp }}/page-extract-evidence/*.png
+             ${{ runner.temp }}/page-extract-evidence/*.pdf
++      - name: 上传选定页面旋转验收证据
++        if: always()
++        uses: actions/upload-artifact@v4
++        with:
++          name: page-rotation-evidence
++          path: |
++            ${{ runner.temp }}/page-rotation-evidence/*.log
++            ${{ runner.temp }}/page-rotation-evidence/*.json
++            ${{ runner.temp }}/page-rotation-evidence/*.jsonl
++            ${{ runner.temp }}/page-rotation-evidence/*.png
++            ${{ runner.temp }}/page-rotation-evidence/*.pdf
+diff --git a/README.md b/README.md
+index 0317b1a..9b91344 100644
+--- a/README.md
++++ b/README.md
+@@ -11,7 +11,7 @@ pdfquay 是一款在本机运行的 PDF 整理工具。你可以重组分别扫
+ - **有序合并：**网页端可调整文件顺序和所有输出页面的顺序，选择页面预览并恢复默认页序；也可移除不需要的文件，但不会移除页面。HTTP API 同样支持跨文件页面级重排和输出页预览。
+ - **章节导航：**为每个书签指定目标页；点击书签可定位到对应页面预览，导出的 PDF 可在常见阅读器中通过书签跳转。
+ - **按页码抽取：**填写单页或页码范围，检查展开后的最终页序，按输出顺序逐页预览，再下载一个只含所选页面的新 PDF。
+-- **指定页面旋转：**在页面预览中选择一个或多个页面，确认已选页数和顺时针旋转角度后，下载保留全部页面的新 PDF。
++- **指定页面旋转：**按原 PDF 页码选择页面，确认已选页数和顺时针旋转角度后，下载保留全部页面的新 PDF。
+ - **页面拆分：**分别指定多个页码范围，将每个范围导出为独立 PDF，并打包成 ZIP 下载；原始文件保持不变。
+ - **固定页数分卷：**指定每卷页数后，按原始顺序自动连续分卷并打包成 ZIP；最后一卷可以少于设定页数，原始文件保持不变。
+ - **页面整理：**拖动页面卡片调整顺序，旋转倒置页面，移除多余页面并撤回本次移除；卡片显示原页码和当前输出顺序，导出前可检查最终顺序。
+@@ -321,21 +321,35 @@ pdfquay extract-pages input.pdf --pages "2-4,7,10-12" -o extracted.pdf
+ ### 网页旋转与扫描校正
+ 
+ 1. 启动本机服务（见“安装与启动”），在浏览器打开 <http://127.0.0.1:8000>，选择“旋转页面”并上传 PDF。
+-2. 在“页码范围”中填写要旋转的页码，例如 `1` 或 `3-5`；用逗号组合单页和范围，例如 `1,3-5`。页码从 1 开始，范围包含首尾页。
+-3. 选择顺时针 90°、180° 或 270°。提交前，界面会显示将旋转的页数和角度；所选角度会叠加到页面已有的旋转角度。点击下载后，未选中的页面与页面顺序保持不变，原文件不会被覆盖。
++2. 对照原 PDF 的页面预览，在“页码范围”中填写单页 `2`、升序范围 `3-5` 或组合 `1,3-5`。原页码从 1 开始，范围包含首尾页，多个项目用英文逗号分隔。格式有误、页码越界或重复指定时，按输入框旁的中文提示修正。
++3. 选择顺时针 90°、180° 或 270°，核对界面汇总的页数和角度，再点击“下载旋转后的 PDF”。
+ 
+-例如，五页 PDF 中只需调整第 2、4 页时，输入 `2,4` 并选择所需角度；下载按钮上方会显示将旋转 2 页及对应角度。下载后检查 PDF 仍有五页、页序不变，只有第 2、4 页旋转，且原始文件未被覆盖。
++选中页面的输出角度为已有旋转角度加上所选角度后对 360° 取余。工具按原页序导出完整 PDF，保留源文件。上传 `扫描页示例.pdf` 时，浏览器建议将新文件保存为 `已旋转_扫描页示例.pdf`。
+ 
+ ### 本地复验
+ 
+-在已激活的虚拟环境中安装 Playwright Python 包，并确保运行环境已有兼容的 Chromium。从仓库根目录运行：
++按“安装与启动”安装项目并激活虚拟环境，然后在仓库根目录运行以下命令。脚本自行启动临时本机服务，并复用预装的兼容 Chromium。若浏览器缓存位于自定义目录，可用 `PLAYWRIGHT_BROWSERS_PATH` 指定路径。
+ 
+ ```bash
+ python -m pip install playwright
+-python scripts/smoke_pdf_rotate_selected_pages.py
++python scripts/smoke_pdfquay_rotate_pages.py
++```
++
++检查会在真实 Chromium 中上传中文文件名的五页样例，验证越界页码提示及下载禁用状态，并实际下载单页旋转和 `1,3-5` 分别顺时针旋转 90°、180°、270° 的结果。检查核对中文下载名、输出页数、逐页文字标记、旋转值及源文件 SHA-256。截图、日志、输入与下载 PDF 和 `verification.json` 默认保存在系统临时目录下的 `pdfquay-rotate-pages-*` 中，也可用 `PDFQUAY_SMOKE_EVIDENCE_DIR` 指定证据目录。
++
++手动复验时，在仓库根目录生成样例到“安装与启动”中设置的 `$TMPDIR`。
++
++```bash
++python examples/page_rotation/generate_sample.py "$TMPDIR/扫描页示例.pdf"
+ ```
+ 
+-脚本会生成带有页面标记和既有旋转角度的测试 PDF，启动临时本机服务并通过真实浏览器上传文件、填写页码、选择角度并下载；检查结果中的页数、页面顺序、逐页文本及旋转状态，同时确认源文件未被修改。它复用环境中已有的兼容 Chromium，不会下载或安装浏览器；截图、下载文件、退出码和逐页核对结果保存在 `$TMPDIR` 下的证据目录中。
++上传生成的文件，填写 `1,3-5` 后，界面应显示选中 4 页。原 PDF 的逐页旋转角度为 `[0°, 90°, 0°, 90°, 0°]`。对同一份原 PDF 分别选择三个角度，下载结果应保留五页及原页序，并具有下表中的旋转角度。
++
++| 所选顺时针角度 | 输出第 1 至第 5 页的旋转角度 |
++| --- | --- |
++| 90° | 90°、90°、90°、180°、90° |
++| 180° | 180°、90°、180°、270°、180° |
++| 270° | 270°、90°、270°、0°、270° |
+ 
+ ### HTTP 接口
+ 
+@@ -677,7 +691,7 @@ python -m pdfquay --help
+ 
+ `scripts/smoke_pdf_page_rotation.py` 通过本机 HTTP 服务验证按页码范围旋转页面的下载结果、页面顺序、旋转角度及原始文件完整性，并确认临时文件已清理。
+ 
+-`scripts/smoke_pdf_rotate_selected_pages.py` 使用真实浏览器上传 PDF、填写选页范围、选择角度并下载；检查页数、逐页文本与旋转值，并保留截图、下载文件、退出码和逐页结果；运行方式见“指定页面旋转”的“本地复验”。
++`scripts/smoke_pdf_rotate_selected_pages.py` 使用真实浏览器检查组合页码范围的 90° 旋转和下载，保留截图、下载文件、退出码和逐页结果。
+ 
+ `scripts/smoke_pdf_split_pages.py` 是页面拆分的 HTTP 冒烟检查：通过真实本机 HTTP 请求验证 ZIP 中每个 PDF 的页数、页面内容及顺序，检查无效格式和越界页码均返回 HTTP 400 与明确中文提示，并确认原始文件未被修改。
+ 
+diff --git a/examples/page_rotation/README.md b/examples/page_rotation/README.md
+new file mode 100644
+index 0000000..e8d2f43
+--- /dev/null
++++ b/examples/page_rotation/README.md
+@@ -0,0 +1,32 @@
++# 指定页面旋转样例
++
++本目录提供一个可重复生成的五页 PDF。页面文字均为合成标签，每页都有可搜索的唯一标记。
++
++| 原页码 | 页面标记 | 生成时已有旋转 |
++| --- | --- | --- |
++| 1 | `PDFQUAY-SELECTED-ROTATION-PAGE-1` | 0° |
++| 2 | `PDFQUAY-SELECTED-ROTATION-PAGE-2` | 90° |
++| 3 | `PDFQUAY-SELECTED-ROTATION-PAGE-3` | 0° |
++| 4 | `PDFQUAY-SELECTED-ROTATION-PAGE-4` | 90° |
++| 5 | `PDFQUAY-SELECTED-ROTATION-PAGE-5` | 0° |
++
++## 生成样例 PDF
++
++将 `TMPDIR` 指向仓库外的临时目录，在已安装项目依赖的 Python 环境中从仓库根目录运行。
++
++```bash
++python examples/page_rotation/generate_sample.py \
++  "${TMPDIR:?请先将 TMPDIR 指向仓库外的临时目录}/page_rotation_sample.pdf"
++```
++
++脚本使用项目依赖的 PyMuPDF 和内置 Helvetica 字体，并会自动创建输出路径的父目录。
++
++## 在网页中验证
++
++启动 `pdfquay serve` 后，在浏览器选择“旋转页面”，上传生成的
++`$TMPDIR/page_rotation_sample.pdf`，填写页码范围 `1,3-5`，选择顺时针 90°，然后点击“下载旋转后的 PDF”。
++下载结果应有五页，页面标记按原页序排列，逐页旋转角度应为 `[90, 90, 90, 180, 90]`。
++
++页面上的 `SOURCE-ROTATION` 标签记录生成时的角度。请通过下载后的页面方向或 PDF 的旋转属性核对结果。
++
++也可以选择 `2,4` 和 90°，此时只有已有旋转的两页会再增加 90°，结果旋转值为 `[0, 180, 0, 180, 0]`。
+diff --git a/examples/page_rotation/generate_sample.py b/examples/page_rotation/generate_sample.py
+new file mode 100644
+index 0000000..fc2642d
+--- /dev/null
++++ b/examples/page_rotation/generate_sample.py
+@@ -0,0 +1,82 @@
++#!/usr/bin/env python3
++"""Generate a labeled PDF fixture for the selected-page rotation tool."""
++
++from __future__ import annotations
++
++import argparse
++from pathlib import Path
++
++import pymupdf
++
++
++PAGE_ROTATIONS = (0, 90, 0, 90, 0)
++PAGE_WIDTH = 612
++PAGE_HEIGHT = 792
++MARKER_TEMPLATE = "PDFQUAY-SELECTED-ROTATION-PAGE-{page_number}"
++
++
++def create_sample(output_path: Path) -> None:
++    """Create five synthetic pages with visible markers and source rotations."""
++    with pymupdf.open() as document:
++        page_count = len(PAGE_ROTATIONS)
++        for page_number, source_rotation in enumerate(PAGE_ROTATIONS, start=1):
++            page = document.new_page(width=PAGE_WIDTH, height=PAGE_HEIGHT)
++            marker = MARKER_TEMPLATE.format(page_number=page_number)
++            page.draw_rect(
++                pymupdf.Rect(38, 38, PAGE_WIDTH - 38, PAGE_HEIGHT - 38),
++                color=(0.08, 0.25, 0.52),
++                width=3,
++            )
++            page.insert_text(
++                (72, 92),
++                marker,
++                fontname="helv",
++                fontsize=22,
++                color=(0.08, 0.25, 0.52),
++            )
++            page.draw_line(
++                pymupdf.Point(72, 118),
++                pymupdf.Point(PAGE_WIDTH - 72, 118),
++                color=(0.08, 0.25, 0.52),
++                width=1.5,
++            )
++            page.insert_text(
++                (72, 154),
++                f"SOURCE-ROTATION={source_rotation}-DEGREES",
++                fontname="helv",
++                fontsize=15,
++                color=(0.25, 0.25, 0.25),
++            )
++            page.insert_textbox(
++                pymupdf.Rect(72, 280, PAGE_WIDTH - 72, 410),
++                f"PAGE {page_number} OF {page_count}",
++                fontname="helv",
++                fontsize=42,
++                align=pymupdf.TEXT_ALIGN_CENTER,
++                color=(0.08, 0.25, 0.52),
++            )
++            page.insert_textbox(
++                pymupdf.Rect(72, 650, PAGE_WIDTH - 72, 686),
++                "SYNTHETIC SAMPLE - NO REAL DATA",
++                fontname="helv",
++                fontsize=14,
++                align=pymupdf.TEXT_ALIGN_CENTER,
++                color=(0.25, 0.25, 0.25),
++            )
++            if source_rotation:
++                page.set_rotation(source_rotation)
++
++        output_path.parent.mkdir(parents=True, exist_ok=True)
++        document.save(output_path, garbage=4, deflate=True)
++
++
++def main() -> None:
++    parser = argparse.ArgumentParser(description="生成用于验证指定页面旋转的五页 PDF。")
++    parser.add_argument("output", type=Path, metavar="输出路径", help="生成的 PDF 保存路径")
++    arguments = parser.parse_args()
++    create_sample(arguments.output)
++    print(f"已生成 {len(PAGE_ROTATIONS)} 页的旋转样例 PDF，保存至 {arguments.output}")
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/pdfquay/web.py b/pdfquay/web.py
+index 343c7fc..af446da 100644
+--- a/pdfquay/web.py
++++ b/pdfquay/web.py
+@@ -499,7 +499,7 @@ def create_app() -> Flask:
+                 raise ValueError("旋转角度仅支持 90、180 或 270 度。")
+ 
+             result = rotate_pages_bytes(data, pages, angle)
+-            safe_name = secure_filename(Path(original_name).name) or "文档.pdf"
++            safe_name = _readable_filename_piece(original_name, "文档.pdf")
+             if not safe_name.lower().endswith(".pdf"):
+                 safe_name += ".pdf"
+             return send_file(
+diff --git a/scripts/smoke_pdfquay_rotate_pages.py b/scripts/smoke_pdfquay_rotate_pages.py
+new file mode 100644
+index 0000000..e66e1c8
+--- /dev/null
++++ b/scripts/smoke_pdfquay_rotate_pages.py
+@@ -0,0 +1,232 @@
++"""通过真实 Chromium 网页验收中文 PDF 的指定页面旋转与下载。"""
++
++from __future__ import annotations
++
++import hashlib
++import json
++import logging
++import os
++import re
++import subprocess
++import sys
++import tempfile
++from pathlib import Path
++from typing import Any
++from urllib.parse import unquote
++
++from playwright.sync_api import expect, sync_playwright
++from pypdf import PdfReader
++
++from smoke_pdf_rotate_selected_pages import read_server_url, stop_server, write_json
++from smoke_pdfquay_extract_pages import browser_executable
++
++
++ROOT = Path(__file__).resolve().parents[1]
++SOURCE_ROTATIONS = [0, 90, 0, 90, 0]
++CASES = [("1,3-5", (1, 3, 4, 5), angle) for angle in (90, 180, 270)] + [
++    ("2", (2,), 90),
++]
++
++
++def verify_pdf(source: Path, output: Path, selected: tuple[int, ...], angle: int) -> list[dict[str, Any]]:
++    source_reader, reader = PdfReader(source), PdfReader(output)
++    assert len(reader.pages) == len(SOURCE_ROTATIONS), "输出 PDF 页数发生变化"
++    checks = []
++    for number, (original, page) in enumerate(zip(source_reader.pages, reader.pages), start=1):
++        markers = re.findall(r"PDFQUAY-SELECTED-ROTATION-PAGE-(\d+)\b", page.extract_text() or "")
++        assert markers == [str(number)], f"第 {number} 页的内容标识或页序错误"
++        assert page.extract_text() == original.extract_text(), f"第 {number} 页的文本发生变化"
++        assert page.get_contents().get_data() == original.get_contents().get_data(), (
++            f"第 {number} 页的内容流发生变化"
++        )
++        assert tuple(page.mediabox) == tuple(original.mediabox), f"第 {number} 页的页面尺寸发生变化"
++        source_rotation = int(original.rotation or 0) % 360
++        expected = (source_rotation + (angle if number in selected else 0)) % 360
++        actual = int(page.rotation or 0) % 360
++        assert actual == expected, f"第 {number} 页的旋转为 {actual}°，预期 {expected}°"
++        checks.append({
++            "page": number, "text_marker": int(markers[0]), "content_unchanged": True,
++            "source_rotation": source_rotation, "selected": number in selected,
++            "expected_rotation": expected, "actual_rotation": actual,
++        })
++    return checks
++
++
++def verify_browser(url: str, source: Path, evidence: Path, verification: dict[str, Any]) -> None:
++    events: list[dict[str, Any]] = []
++    with (evidence / "browser-events.jsonl").open("w", encoding="utf-8") as browser_log:
++        def record(event_type: str, **fields: Any) -> None:
++            event = {"type": event_type, **fields}
++            events.append(event)
++            browser_log.write(json.dumps(event, ensure_ascii=False) + "\n")
++            browser_log.flush()
++
++        with sync_playwright() as playwright:
++            executable = browser_executable(playwright)
++            verification["browser_executable"] = str(executable)
++            logging.info("复用预装 Chromium %s", executable)
++            browser = playwright.chromium.launch(headless=True, executable_path=str(executable))
++            page = browser.new_page(accept_downloads=True, viewport={"width": 1440, "height": 1000})
++            page.on("console", lambda message: record("console", level=message.type, text=message.text))
++            page.on("pageerror", lambda error: record("pageerror", text=str(error)))
++            page.on("request", lambda request: record("request", method=request.method, url=request.url))
++            page.on("response", lambda response: record("response", status=response.status, url=response.url))
++            page.on("download", lambda download: record("download", filename=download.suggested_filename))
++            try:
++                page.goto(url, wait_until="networkidle")
++                page.locator(".tool-tab[data-tool='rotate']").click()
++                page.locator("#file-input").set_input_files(source)
++                ranges = page.locator("#rotate-ranges")
++                button = page.locator("#download-rotated")
++                error = page.locator("#rotate-range-error")
++                expect(ranges).to_be_enabled(timeout=30000)
++                verification["invalid_inputs"] = []
++                for index, (invalid, message) in enumerate((
++                    ("6", "页码须在 1 到 5 之间。"), ("无效", "格式无效"),
++                ), start=1):
++                    start = len(events)
++                    ranges.fill(invalid)
++                    expect(error).to_contain_text(message)
++                    expect(ranges).to_have_attribute("aria-invalid", "true")
++                    expect(button).to_be_disabled()
++                    box = button.bounding_box()
++                    assert box is not None, "下载按钮不可见"
++                    page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
++                    page.wait_for_timeout(250)
++                    phase = events[start:]
++                    assert not any(event["type"] == "download" for event in phase), "非法输入产生了下载"
++                    assert not any(
++                        event["type"] == "request" and event["url"].endswith("/api/rotate/download")
++                        for event in phase
++                    ), "非法输入发送了旋转下载请求"
++                    screenshot = evidence / f"invalid-{index}.png"
++                    page.screenshot(path=str(screenshot), full_page=True)
++                    verification["invalid_inputs"].append({
++                        "range": invalid, "error": error.inner_text(), "download_button_disabled": True,
++                        "download_events": 0, "download_requests": 0, "screenshot": str(screenshot),
++                    })
++                    logging.info("非法输入 %s 已显示中文反馈并阻止下载", invalid)
++
++                verification["downloads"] = []
++                for index, (selection, selected, angle) in enumerate(CASES, start=1):
++                    ranges.fill(selection)
++                    page.locator(f'input[name="rotate-angle"][value="{angle}"]').check(force=True)
++                    expect(error).to_be_empty()
++                    expect(page.locator("#page-count")).to_have_text("5 页")
++                    expect(ranges).to_have_attribute("aria-invalid", "false")
++                    summary = page.locator("#rotate-summary")
++                    expect(summary).to_contain_text(f"{len(selected)} 页")
++                    expect(summary).to_contain_text(f"{angle}°")
++                    expect(button).to_be_enabled()
++                    with page.expect_response(lambda response: response.url.endswith("/api/rotate/download")) as response_event:
++                        with page.expect_download() as download_event:
++                            button.click()
++                    response, download = response_event.value, download_event.value
++                    assert response.status == 200, f"旋转请求失败 HTTP {response.status}"
++                    assert response.headers["content-type"].startswith("application/pdf")
++                    filename = f"已旋转_{source.name}"
++                    assert download.suggested_filename == filename, download.suggested_filename
++                    disposition = response.headers.get("content-disposition", "")
++                    assert filename in unquote(disposition), f"接口下载名未保留中文 {disposition}"
++                    output = evidence / f"download-{index}-{angle}.pdf"
++                    download.save_as(output)
++                    assert download.failure() is None, "浏览器下载失败"
++                    expect(page.locator("#status")).to_contain_text("已下载旋转后的 PDF")
++                    expect(button).to_be_enabled()
++                    screenshot = evidence / f"download-{index}-{angle}.png"
++                    page.screenshot(path=str(screenshot), full_page=True)
++                    verification["downloads"].append({
++                        "range": selection, "selected_pages": list(selected), "angle": angle,
++                        "suggested_filename": download.suggested_filename, "content_disposition": disposition,
++                        "output": str(output), "screenshot": str(screenshot), "summary": summary.inner_text(),
++                        "sha256": hashlib.sha256(output.read_bytes()).hexdigest(),
++                        "pages": verify_pdf(source, output, selected, angle),
++                    })
++                    logging.info("已验证 %s 顺时针 %s° 的下载及全部五页", selection, angle)
++
++                unexpected = [event for event in events if (
++                    event["type"] == "pageerror"
++                    or (event["type"] == "console" and event["level"] == "error")
++                    or (event["type"] == "response" and event["status"] >= 400)
++                )]
++                assert not unexpected, f"浏览器出现异常 {unexpected}"
++                assert sum(event["type"] == "download" for event in events) == len(CASES)
++                verification["browser_errors"] = unexpected
++            except BaseException:
++                try:
++                    page.screenshot(path=str(evidence / "failure.png"), full_page=True)
++                except Exception:
++                    logging.exception("保存失败截图时发生异常")
++                raise
++            finally:
++                browser.close()
++
++
++def main() -> None:
++    temp_root = Path(os.environ.get("TMPDIR") or tempfile.gettempdir()).expanduser().resolve()
++    temp_root.mkdir(parents=True, exist_ok=True)
++    configured = os.environ.get("PDFQUAY_SMOKE_EVIDENCE_DIR")
++    evidence = Path(configured).expanduser().resolve() if configured else Path(
++        tempfile.mkdtemp(prefix="pdfquay-rotate-pages-", dir=temp_root)
++    )
++    evidence.mkdir(parents=True, exist_ok=True)
++    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", handlers=[
++        logging.FileHandler(evidence / "run.log", mode="w", encoding="utf-8"),
++        logging.StreamHandler(sys.stdout),
++    ])
++    source = evidence / "中文旋转样例.pdf"
++    runtime_temp = evidence / "runtime-temp"
++    runtime_temp.mkdir(exist_ok=True)
++    environment = os.environ.copy()
++    environment["TMPDIR"] = str(runtime_temp)
++    environment["PYTHONPATH"] = os.pathsep.join(filter(None, (str(ROOT), environment.get("PYTHONPATH", ""))))
++    environment["PYTHONDONTWRITEBYTECODE"] = "1"
++    verification: dict[str, Any] = {"evidence_directory": str(evidence), "source": str(source)}
++    process = None
++    failure = None
++    logging.info("证据目录 %s", evidence)
++    try:
++        assert not any(runtime_temp.iterdir()), f"运行临时目录不为空 {runtime_temp}"
++        generated = subprocess.run(
++            [sys.executable, str(ROOT / "examples/page_rotation/generate_sample.py"), str(source)],
++            cwd=ROOT, env=environment, check=True, capture_output=True, text=True,
++        )
++        logging.info("%s", generated.stdout.strip())
++        rotations = [int(page.rotation or 0) for page in PdfReader(source).pages]
++        assert rotations == SOURCE_ROTATIONS, f"样例未包含预期的既有旋转 {rotations}"
++        verification["source_pages"] = verify_pdf(source, source, (), 0)
++        verification["source_sha256_before"] = hashlib.sha256(source.read_bytes()).hexdigest()
++        server_log = evidence / "server.log"
++        with server_log.open("wb") as output:
++            process = subprocess.Popen(
++                [sys.executable, "-m", "pdfquay", "serve", "--host", "127.0.0.1", "--port", "0"],
++                cwd=ROOT, env=environment, stdout=output, stderr=subprocess.STDOUT,
++            )
++            url = read_server_url(process, server_log)
++            verification["server_url"] = url
++            logging.info("已启动本地服务 %s", url)
++            verify_browser(url, source, evidence, verification)
++        verification["source_sha256_after"] = hashlib.sha256(source.read_bytes()).hexdigest()
++        assert verification["source_sha256_after"] == verification["source_sha256_before"], "源文件发生变化"
++        verification["source_hash_unchanged"] = True
++    except BaseException as error:
++        failure = error
++        logging.exception("验收失败")
++    finally:
++        verification["server_return_code"] = stop_server(process)
++        leftovers = sorted(path.name for path in runtime_temp.iterdir())
++        verification["runtime_temp_leftovers"] = leftovers
++        if leftovers and failure is None:
++            failure = AssertionError(f"运行临时目录存在残留 {leftovers}")
++        verification["result"] = "passed" if failure is None else "failed"
++        if failure is not None:
++            verification["failure"] = str(failure)
++        write_json(evidence / "verification.json", verification)
++        logging.info("本地服务已停止，证据目录 %s", evidence)
++    if failure is not None:
++        raise failure
++    logging.info("通过 PDFQuay 指定页面旋转真实浏览器验收")
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/tests/test_core.py b/tests/test_core.py
+index 5e16b3f..2c5d7d1 100644
+--- a/tests/test_core.py
++++ b/tests/test_core.py
+@@ -11,7 +11,7 @@ from pathlib import Path
+ import pymupdf
+ from pypdf import PdfReader, PdfWriter
+ 
+-from pdfquay.core import extract_pages, parse_page_ranges, rotate_pages_bytes
++from pdfquay.core import extract_pages, parse_page_ranges, rotate_pages_bytes, rotate_pdf
+ 
+ 
+ def create_pdf(path: Path, markers: list[str]) -> None:
+@@ -47,36 +47,55 @@ class CoreSmokeTest(unittest.TestCase):
+             )
+             self.assertEqual(hashlib.sha256(source.read_bytes()).digest(), source_hash)
+ 
+-    def test_rotate_bytes_rotates_only_selected_pages_and_preserves_all_pages(self):
++    def test_rotate_adds_to_existing_rotations_and_preserves_page_order(self):
+         with tempfile.TemporaryDirectory() as directory:
+             source_path = Path(directory) / "source.pdf"
+-            create_pdf(source_path, ["PAGE-ONE", "PAGE-TWO", "PAGE-THREE"])
++            markers = [f"PAGE-{number}" for number in range(1, 7)]
++            original_rotations = [0, 90, 90, 180, 0, 270]
++            selected_pages = [5, 3, 2, 0]
++            create_pdf(source_path, markers)
+             source_reader = PdfReader(str(source_path))
+             source_writer = PdfWriter()
+-            for page in source_reader.pages:
+-                source_writer.add_page(page)
+-            source_writer.pages[0].rotate(90)
+-            source_writer.pages[1].rotate(90)
++            for page, rotation in zip(
++                source_reader.pages, original_rotations, strict=True
++            ):
++                copied_page = source_writer.add_page(page)
++                copied_page.rotate(rotation)
+             source_stream = BytesIO()
+             source_writer.write(source_stream)
+             source = source_stream.getvalue()
++            source_path.write_bytes(source)
+             source_hash = hashlib.sha256(source).digest()
+ 
+             for angle in (90, 180, 270):
+-                with self.subTest(angle=angle):
+-                    result = rotate_pages_bytes(source, [0, 2], angle)
+-                    pages = PdfReader(BytesIO(result)).pages
+-
+-                    self.assertEqual(len(pages), 3)
+-                    self.assertEqual(
+-                        [page.rotation % 360 for page in pages],
+-                        [(90 + angle) % 360, 90, angle],
+-                    )
+-                    self.assertEqual(
+-                        [page.extract_text().strip() for page in pages],
+-                        ["PAGE-ONE", "PAGE-TWO", "PAGE-THREE"],
+-                    )
+-            self.assertEqual(hashlib.sha256(source).digest(), source_hash)
++                expected_rotations = [
++                    (rotation + angle) % 360
++                    if index in selected_pages
++                    else rotation
++                    for index, rotation in enumerate(original_rotations)
++                ]
++                for interface in ("bytes", "file"):
++                    with self.subTest(angle=angle, interface=interface):
++                        if interface == "bytes":
++                            result = rotate_pages_bytes(source, selected_pages, angle)
++                        else:
++                            output_path = Path(directory) / f"rotated-{angle}.pdf"
++                            rotate_pdf(source_path, output_path, selected_pages, angle)
++                            result = output_path.read_bytes()
++                        pages = PdfReader(BytesIO(result)).pages
++
++                        self.assertEqual(len(pages), len(markers))
++                        self.assertEqual(
++                            [page.rotation % 360 for page in pages],
++                            expected_rotations,
++                        )
++                        self.assertEqual(
++                            [page.extract_text().strip() for page in pages], markers
++                        )
++                        self.assertEqual(
++                            hashlib.sha256(source_path.read_bytes()).digest(),
++                            source_hash,
++                        )
+ 
+     def test_rotate_bytes_rejects_invalid_angles_and_page_indexes(self):
+         with tempfile.TemporaryDirectory() as directory:
+diff --git a/tests/test_page_rotation.py b/tests/test_page_rotation.py
+index 513a0aa..11b0922 100644
+--- a/tests/test_page_rotation.py
++++ b/tests/test_page_rotation.py
+@@ -9,6 +9,7 @@ import threading
+ import unittest
+ from pathlib import Path
+ from unittest.mock import patch
++from urllib.parse import unquote
+ 
+ import pymupdf
+ from werkzeug.serving import make_server
+@@ -36,14 +37,19 @@ class PageRotationWebTest(unittest.TestCase):
+         self.source_hash = hashlib.sha256(self.source_data).digest()
+         self.client = create_app().test_client()
+ 
+-    def post(self, values: dict | None = None, source: bytes | None = None):
++    def post(
++        self,
++        values: dict | None = None,
++        source: bytes | None = None,
++        filename: str = "source.pdf",
++    ):
+         return self.client.post(
+             "/api/rotate/download",
+             data={
+                 **(values or {}),
+                 "file": (
+                     io.BytesIO(self.source_data if source is None else source),
+-                    "source.pdf",
++                    filename,
+                 ),
+             },
+             content_type="multipart/form-data",
+@@ -78,6 +84,17 @@ class PageRotationWebTest(unittest.TestCase):
+                 with pymupdf.open(stream=response.data, filetype="pdf") as result:
+                     self.assertEqual(result[0].rotation, angle)
+ 
++    def test_download_preserves_readable_chinese_filename(self):
++        response = self.post(
++            {"ranges": "1", "angle": "90"}, filename="会议材料.pdf"
++        )
++
++        self.assertEqual(response.status_code, 200, response.get_json(silent=True))
++        disposition = response.headers["Content-Disposition"]
++        self.assertIn("attachment", disposition)
++        encoded_name = disposition.split("filename*=UTF-8''", 1)[1]
++        self.assertEqual(unquote(encoded_name), "已旋转_会议材料.pdf")
++
+     def test_download_rejects_missing_and_invalid_ranges(self):
+         for values in (
+             {"angle": "90"},
+@@ -101,6 +118,25 @@ class PageRotationWebTest(unittest.TestCase):
+             with self.subTest(source=source):
+                 self.assert_chinese_error(self.post({"ranges": "1", "angle": "90"}, source))
+ 
++    def test_download_rejects_missing_file(self):
++        response = self.client.post(
++            "/api/rotate/download", data={"ranges": "1", "angle": "90"}
++        )
++
++        self.assert_chinese_error(response)
++
++    def test_download_rejects_encrypted_pdf(self):
++        with pymupdf.open(stream=self.source_data, filetype="pdf") as document:
++            encrypted = document.tobytes(
++                encryption=pymupdf.PDF_ENCRYPT_AES_256,
++                owner_pw="owner-password",
++                user_pw="reader-password",
++            )
++
++        self.assert_chinese_error(
++            self.post({"ranges": "1", "angle": "90"}, encrypted)
++        )
++
+     def test_download_reports_oversized_uploads(self):
+         with patch("pdfquay.web.MAX_UPLOAD_BYTES", 8):
+             response = self.post(
