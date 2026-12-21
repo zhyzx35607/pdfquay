@@ -42,7 +42,7 @@ class BookmarkChapterItemsTest(unittest.TestCase):
             [
                 {
                     "id": "preface",
-                    "title": "前置页",
+                    "title": "前置内容",
                     "start_page": 1,
                     "end_page": 1,
                     "page_count": 1,
@@ -71,24 +71,70 @@ class BookmarkChapterItemsTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "没有一级书签"):
             bookmark_chapter_items_bytes(_make_pdf(2, []))
 
-    def test_rejects_unresolvable_and_out_of_range_targets(self):
+    def test_reports_the_specific_unresolvable_or_out_of_range_bookmark(self):
         for page_index, expected in ((None, "无法解析"), (999, "无法解析或超出")):
             with self.subTest(page_index=page_index):
-                source = _make_pdf(2, [("异常章节", page_index, None)])
-                with self.assertRaisesRegex(ValueError, expected):
+                source = _make_pdf(
+                    2,
+                    [
+                        ("正常章节", 0, None),
+                        ("异常章节", page_index, None),
+                    ],
+                )
+                with self.assertRaisesRegex(ValueError, "第 2 个一级书签") as context:
                     bookmark_chapter_items_bytes(source)
+                self.assertIn(expected, str(context.exception))
 
-    def test_rejects_level_one_bookmarks_on_the_same_page(self):
-        source = _make_pdf(3, [("第一章", 1, None), ("第二章", 1, None)])
+    def test_merges_level_one_bookmarks_on_the_same_page(self):
+        source = _make_pdf(
+            5,
+            [
+                ("第一章", 1, None),
+                ("同页别名", 1, None),
+                ("第二章", 3, None),
+            ],
+        )
 
-        with self.assertRaisesRegex(ValueError, "同一物理页"):
-            bookmark_chapter_items_bytes(source)
+        items = bookmark_chapter_items_bytes(source)
+
+        self.assertEqual(
+            items,
+            [
+                {
+                    "id": "preface",
+                    "title": "前置内容",
+                    "start_page": 1,
+                    "end_page": 1,
+                    "page_count": 1,
+                    "page_indexes": [0],
+                },
+                {
+                    "id": "chapter-1",
+                    "title": "第一章、同页别名",
+                    "start_page": 2,
+                    "end_page": 3,
+                    "page_count": 2,
+                    "page_indexes": [1, 2],
+                },
+                {
+                    "id": "chapter-2",
+                    "title": "第二章",
+                    "start_page": 4,
+                    "end_page": 5,
+                    "page_count": 2,
+                    "page_indexes": [3, 4],
+                },
+            ],
+        )
 
     def test_rejects_reverse_level_one_targets(self):
         source = _make_pdf(3, [("第一章", 2, None), ("第二章", 1, None)])
 
-        with self.assertRaisesRegex(ValueError, "不能倒序"):
+        with self.assertRaisesRegex(ValueError, "第 2 个一级书签") as context:
             bookmark_chapter_items_bytes(source)
+        self.assertIn("不能倒序", str(context.exception))
+        self.assertIn("第 3 页", str(context.exception))
+        self.assertIn("第 2 页", str(context.exception))
 
     def test_reuses_page_indexes_with_existing_splitter(self):
         source = _make_pdf(3, [("第一章", 1, None)])

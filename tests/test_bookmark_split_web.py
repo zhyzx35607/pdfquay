@@ -12,24 +12,31 @@ from werkzeug.datastructures import MultiDict
 from pdfquay.web import create_app
 
 
-def _make_pdf(*, with_bookmarks: bool = True) -> bytes:
+def _make_pdf_with_toc(toc: list[list[object]], *, page_count: int = 7) -> bytes:
     with pymupdf.open() as document:
-        for number in range(1, 8):
+        for number in range(1, page_count + 1):
             page = document.new_page()
             page.insert_text((72, 72), f"PAGE-{number}")
-        if with_bookmarks:
-            document.set_toc(
-                [
-                    [1, "第一章", 2],
-                    [2, "第一章小节", 2],
-                    [1, "重复标题", 4],
-                    [1, "重复标题", 5],
-                    [1, "末章", 7],
-                ]
-            )
+        if toc:
+            document.set_toc(toc)
         output = BytesIO()
         document.save(output)
         return output.getvalue()
+
+
+def _make_pdf(*, with_bookmarks: bool = True) -> bytes:
+    toc = (
+        [
+            [1, "第一章", 2],
+            [2, "第一章小节", 2],
+            [1, "重复标题", 4],
+            [1, "重复标题", 5],
+            [1, "末章", 7],
+        ]
+        if with_bookmarks
+        else []
+    )
+    return _make_pdf_with_toc(toc)
 
 
 class BookmarkSplitWebTest(unittest.TestCase):
@@ -84,7 +91,7 @@ class BookmarkSplitWebTest(unittest.TestCase):
         items = payload["items"]
         self.assertEqual(
             [item["title"] for item in items],
-            ["前置页", "第一章", "重复标题", "重复标题", "末章"],
+            ["前置内容", "第一章", "重复标题", "重复标题", "末章"],
         )
         self.assertTrue(
             all(
@@ -102,18 +109,26 @@ class BookmarkSplitWebTest(unittest.TestCase):
             [(1, 1, 1), (2, 3, 2), (4, 4, 1), (5, 6, 2), (7, 7, 1)],
         )
 
-    def test_preview_rejects_multiple_root_bookmarks_on_same_page(self):
-        with pymupdf.open() as document:
-            document.new_page()
-            document.new_page()
-            document.set_toc([[1, "第一章", 1], [1, "第二章", 1]])
-            output = BytesIO()
-            document.save(output)
+    def test_preview_merges_multiple_root_bookmarks_on_same_page(self):
+        source = _make_pdf_with_toc(
+            [[1, "第一章", 1], [1, "同页别名", 1]], page_count=3
+        )
 
-        response = self._post_preview(output.getvalue())
+        response = self._post_preview(source)
 
-        self.assert_chinese_error(response)
-        self.assertIn("同一页", response.get_json()["error"])
+        self.assertEqual(response.status_code, 200, response.get_json(silent=True))
+        self.assertEqual(
+            response.get_json()["items"],
+            [
+                {
+                    "id": "chapter-1",
+                    "title": "第一章、同页别名",
+                    "start_page": 1,
+                    "end_page": 3,
+                    "page_count": 3,
+                }
+            ],
+        )
 
     def test_preview_rejects_reverse_root_bookmarks_with_distinct_message(self):
         with pymupdf.open() as document:
@@ -145,8 +160,8 @@ class BookmarkSplitWebTest(unittest.TestCase):
             self.assertTrue(all("重复标题" in name for name in names))
             self.assertTrue(all(re.search(r"[\u4e00-\u9fff]", name) for name in names))
             expected_pages_by_name = {
-                "重复标题.pdf": ["PAGE-4"],
-                "重复标题 (2).pdf": ["PAGE-5", "PAGE-6"],
+                "01_重复标题.pdf": ["PAGE-4"],
+                "02_重复标题 (2).pdf": ["PAGE-5", "PAGE-6"],
             }
             self.assertEqual(set(names), set(expected_pages_by_name))
             for name, expected_pages in expected_pages_by_name.items():
@@ -154,6 +169,35 @@ class BookmarkSplitWebTest(unittest.TestCase):
                     reader = PdfReader(BytesIO(archive.read(name)))
                     pages = [page.extract_text().strip() for page in reader.pages]
                     self.assertEqual(len(pages), len(expected_pages))
+                    self.assertEqual(pages, expected_pages)
+
+    def test_download_sanitizes_chinese_filenames_and_preserves_collisions(self):
+        source = _make_pdf_with_toc(
+            [
+                [1, "章节/说\u200b明:测试", 2],
+                [1, "目录/说明:测试", 4],
+            ]
+        )
+
+        response = self._post_download(["chapter-1", "chapter-2"], source)
+
+        self.assertEqual(response.status_code, 200, response.get_json(silent=True))
+        with zipfile.ZipFile(BytesIO(response.data)) as archive:
+            names = archive.namelist()
+            self.assertEqual(names, ["01_说明测试.pdf", "02_说明测试 (2).pdf"])
+            self.assertEqual(len(names), len(set(names)))
+            self.assertTrue(all(re.search(r"[\u4e00-\u9fff]", name) for name in names))
+            self.assertTrue(
+                all(not any(character in name for character in '/\\:*?"<>|') for name in names)
+            )
+            expected_pages_by_name = {
+                "01_说明测试.pdf": ["PAGE-2", "PAGE-3"],
+                "02_说明测试 (2).pdf": ["PAGE-4", "PAGE-5", "PAGE-6", "PAGE-7"],
+            }
+            for name, expected_pages in expected_pages_by_name.items():
+                with self.subTest(name=name):
+                    reader = PdfReader(BytesIO(archive.read(name)))
+                    pages = [page.extract_text().strip() for page in reader.pages]
                     self.assertEqual(pages, expected_pages)
 
     def test_download_can_select_preface_and_last_chapter(self):

@@ -581,18 +581,20 @@ function renderBookmarkSplitItems() {
     return;
   }
   if (bookmarkSplitStatusState === "error") {
-    bookmarkSplitStatus.textContent = bookmarkSplitError || "无法读取章节书签，请重试。";
+    bookmarkSplitStatus.textContent = bookmarkSplitError.includes("没有一级书签")
+      ? "PDF 中没有一级书签，请切换到“手动输入范围”按页码拆分。"
+      : bookmarkSplitError || "无法读取章节书签，请重试。";
     return;
   }
   if (!bookmarkSplitItems.length) {
-    bookmarkSplitStatus.textContent = "没有可用于拆分的章节书签。";
+    bookmarkSplitStatus.textContent = "没有可用于拆分的一级书签，请切换到“手动输入范围”按页码拆分。";
     const message = document.createElement("p");
     message.className = "bookmark-split-empty";
-    message.textContent = "请先为 PDF 添加章节书签，再重新选择文件。";
+    message.textContent = "也可以先为 PDF 添加一级章节书签，再重新选择文件。";
     bookmarkSplitItemsList.append(message);
     return;
   }
-  bookmarkSplitStatus.textContent = `共 ${bookmarkSplitItems.length} 个可拆分章节；已选择 ${selectedBookmarkSplitItems().length} 个。`;
+  bookmarkSplitStatus.textContent = `共 ${bookmarkSplitItems.length} 个可拆分章节（一级书签）；已选择 ${selectedBookmarkSplitItems().length} 个。`;
   bookmarkSplitItems.forEach((item) => {
     const label = document.createElement("label");
     label.className = "bookmark-split-item";
@@ -1623,11 +1625,14 @@ async function renderSplitPreview() {
     }
     if (activeSplitMode() === "bookmark") {
       if (bookmarkSplitStatusState === "error") {
-        setEmpty("无法读取章节书签", bookmarkSplitError || "请重新选择按章节书签拆分。 ");
+        const message = bookmarkSplitError.includes("没有一级书签")
+          ? "请切换到“手动输入范围”，按页码拆分 PDF。"
+          : bookmarkSplitError || "请重新选择按章节书签拆分。";
+        setEmpty(bookmarkSplitError.includes("没有一级书签") ? "没有一级书签" : "无法读取章节书签", message);
       } else if (bookmarkSplitStatusState === "loading" || bookmarkSplitStatusState === "idle") {
         setEmpty("正在读取章节书签", "读取完成后可预览待拆分页面。");
       } else if (!bookmarkSplitItems.length) {
-        setEmpty("没有章节书签", "请先为 PDF 添加章节书签，再重新选择文件。");
+        setEmpty("没有一级书签", "请切换到“手动输入范围”按页码拆分，或先为 PDF 添加一级章节书签。");
       } else {
         setEmpty("请选择章节书签", "勾选一个或多个章节后预览待拆分页面。");
       }

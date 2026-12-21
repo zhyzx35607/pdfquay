@@ -5,7 +5,7 @@ pdfquay 是一款在本机运行的 PDF 整理工具。你可以重组分别扫�
 ## 功能亮点
 
 - **章节书签：**读取 PDF 中已有的书签，可新增一级章节并编辑标题、页码、顺序或删除条目；导出为可点击的阅读器书签，不会插入正文目录页。
-- **按章节书签拆分：**以一级书签作为章节起点，按原 PDF 页码范围将所选章节分别导出为 PDF 并打包成 ZIP。
+- **按章节书签拆分：**在“拆分 PDF”中按一级书签识别章节起点，显示原 PDF 页码范围；可勾选章节并将各章节分别导出为 PDF、打包成 ZIP。首个章节之前的页面会作为独立的“前置内容”项目。
 - **PDF 元数据：**查看文档属性并选择需要修改的字段，导出带有新元数据的 PDF；原始文件不会被覆盖。
 - **双面扫描重组：**将先扫描的全部正面页与随后扫描的背面页重新交错排列；可指定背面扫描顺序与正面相同或相反。
 - **有序合并：**网页端可调整文件顺序和所有输出页面的顺序，选择页面预览并恢复默认页序；也可移除不需要的文件，但不会移除页面。HTTP API 同样支持跨文件页面级重排和输出页预览。
@@ -420,9 +420,69 @@ python scripts/smoke_pdf_batch_split.py
 
 ## 按章节书签拆分 PDF
 
-上传带有一级书签的 PDF 后，选择要拆分的条目并下载 ZIP。一级书签的目标页按原 PDF 的物理页码定义章节起点：每章从自己的起始页开始，到下一个一级书签起始页的前一页结束；最后一章延伸至 PDF 末页。首个一级书签之前的页面会作为独立条目列出。例如，10 页 PDF 的一级书签位于第 3 页和第 7 页时，拆分范围为前置页面 `1-2`、第一章 `3-6` 和第二章 `7-10`。
+此功能根据 PDF 中已有的一级书签拆分，不会通过正文目录文字自动识别章节。一级书签的目标页是原 PDF 的物理页码：每章从自己的起始页开始，到下一个一级书签起始页的前一页结束；最后一章延伸至 PDF 末页。若首个一级书签不在第 1 页，之前的页面会作为独立的“前置内容”项目列出。例如，10 页 PDF 的一级书签位于第 3 页和第 7 页时，拆分项目依次为前置内容 `1-2`、第一章 `3-6` 和第二章 `7-10`。每个项目显示标题、页码范围和页数，二级书签不会另行拆成文件。
 
-每个选中的条目在 ZIP 中生成一个 PDF，且各出现一次；未选中的条目不会导出。无效输入、多个一级书签指向同一物理页，或 PDF 没有一级书签时，会显示中文错误且不能下载。拆分不会覆盖或修改原始 PDF。
+### 本地启动与生成样例
+
+先按“安装与启动”完成依赖安装，在仓库根目录启动本机网页服务：
+
+```bash
+pdfquay serve --host 127.0.0.1 --port 8000
+```
+
+在另一个终端中运行以下代码，生成一个 10 页、含两个一级章节书签的本地样例 PDF。书签起始页为第 3 页和第 7 页，因此预期拆分范围为 `1-2`、`3-6` 和 `7-10`：
+
+```bash
+python - <<'PY'
+import pymupdf
+
+with pymupdf.open() as document:
+    for page_number in range(1, 11):
+        page = document.new_page()
+        page.insert_text((72, 72), f"章节拆分样例 · 第 {page_number} 页")
+    document.set_toc([
+        [1, "第一章 绪论", 3],
+        [1, "第二章 方法", 7],
+    ])
+    document.save("章节样例.pdf")
+PY
+```
+
+### 网页操作
+
+1. 打开 <http://127.0.0.1:8000>，选择“拆分 PDF”，再选择“按章节书签拆分”。
+2. 上传 `章节样例.pdf`，等待章节列表显示目标页和范围；示例应列出“前置内容”第 1–2 页、“第一章 绪论”第 3–6 页和“第二章 方法”第 7–10 页。
+3. 默认会选中所有可拆分项目。可取消不需要的项目；至少保留一个勾选项后，点击“下载拆分文件 ZIP”。
+4. 解压下载的 ZIP，每个选中的章节或前置内容对应一个独立 PDF。原始文件不会被覆盖或修改。
+
+### HTTP 接口
+
+预览和下载均使用 `POST` 与 `multipart/form-data`。`/api/split/bookmarks/preview` 接收 `file` 并返回可拆分项目及其范围；`/api/split/bookmarks/download` 接收同一个 `file` 和一个或多个重复的 `item_ids` 字段，返回 ZIP。可先查看样例的拆分项目，再下载前置内容和两个章节：
+
+```bash
+curl -f -X POST http://127.0.0.1:8000/api/split/bookmarks/preview \
+  -F 'file=@章节样例.pdf' \
+  -o 章节拆分预览.json
+
+curl -f -X POST http://127.0.0.1:8000/api/split/bookmarks/download \
+  -F 'file=@章节样例.pdf' \
+  -F 'item_ids=preface' \
+  -F 'item_ids=chapter-1' \
+  -F 'item_ids=chapter-2' \
+  -o 章节拆分.zip
+```
+
+预览响应会返回每个项目的 `id`、标题、起止页和页数；下载时按预览得到的 `item_ids` 选择项目，不需要拆分前置内容时可省略 `preface`。没有一级书签、书签目标页无法解析或顺序倒退时，接口返回错误且网页不能下载；无效输入、损坏或加密 PDF 也会显示中文错误。网页/API 单次请求的上传内容合计上限为 50 MiB。
+
+### 冒烟检查
+
+安装项目依赖后，从仓库根目录运行新的章节 ZIP 冒烟检查：
+
+```bash
+python scripts/smoke_bookmark_chapter_zip.py
+```
+
+完整 CI 也会运行此命令；现有 `scripts/smoke_bookmark_chapter_split.py` 检查仍保留。
 
 ## 查看和编辑 PDF 元数据
 
@@ -542,6 +602,7 @@ python scripts/smoke_pdf_rotate_selected_pages.py
 python scripts/smoke_pdf_split_ranges.py
 python scripts/smoke_pdf_batch_split.py
 python scripts/smoke_bookmark_chapter_split.py
+python scripts/smoke_bookmark_chapter_zip.py
 python scripts/smoke_ordered_pdf_merge.py
 python scripts/smoke_pdf_merge_reorder.py
 python scripts/smoke_pdf_clickable_outline.py
@@ -571,6 +632,8 @@ python -m pdfquay --help
 `scripts/smoke_pdf_split_pages.py` 是页面拆分的 HTTP 冒烟检查：通过真实本机 HTTP 请求验证 ZIP 中每个 PDF 的页数、页面内容及顺序，检查无效格式和越界页码均返回 HTTP 400 与明确中文提示，并确认原始文件未被修改。
 
 `scripts/smoke_bookmark_chapter_split.py` 验证按一级书签起点拆分章节的页码范围、ZIP 下载结果和输入错误响应，并确认原始 PDF 未被修改。
+
+`scripts/smoke_bookmark_chapter_zip.py` 是章节 ZIP 拆分的新增冒烟检查；也可按本节“按章节书签拆分 PDF”的说明单独运行。
 
 `scripts/smoke_ordered_pdf_merge.py` 是有序合并的 HTTP 冒烟检查：通过重复的 `files` 表单字段按指定顺序上传多个 PDF，检查下载响应、合并后页面标记的顺序、无效文件的中文错误响应，以及原始文件是否保持不变。
 

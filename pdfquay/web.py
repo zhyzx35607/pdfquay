@@ -417,9 +417,11 @@ def create_app() -> Flask:
             with zipfile.ZipFile(
                 archive, mode="w", compression=zipfile.ZIP_DEFLATED
             ) as bundle:
-                for item, pdf_bytes in zip(selected, split_pdfs, strict=True):
+                for index, (item, pdf_bytes) in enumerate(
+                    zip(selected, split_pdfs, strict=True), start=1
+                ):
                     bundle.writestr(
-                        _unique_chapter_filename(item["title"], used_names),
+                        f"{index:02d}_{_unique_chapter_filename(item['title'], used_names)}",
                         pdf_bytes,
                     )
 

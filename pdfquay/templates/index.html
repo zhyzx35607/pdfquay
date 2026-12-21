@@ -82,13 +82,13 @@
       </div>
 
       <div class="split-settings panel tool-panel" data-tool-panel="split" hidden>
-        <div class="section-title options-heading"><span class="step">02</span><div><h2>拆分 PDF</h2><p>每个页码范围导出为一个 PDF，并打包下载</p></div></div>
+        <div class="section-title options-heading"><span class="step">02</span><div><h2>拆分 PDF</h2><p>按页数、页码范围或 PDF 一级章节书签拆分，并打包下载</p></div></div>
         <fieldset class="field-group split-mode-group">
           <legend>拆分方式</legend>
           <div class="segmented three">
             <label><input type="radio" name="split-mode" value="fixed" checked><span>按页数分卷</span></label>
             <label><input type="radio" name="split-mode" value="manual"><span>手动输入范围</span></label>
-            <label><input type="radio" name="split-mode" value="bookmark"><span>按章节书签拆分</span></label>
+            <label><input type="radio" name="split-mode" value="bookmark"><span>按一级书签拆分</span></label>
           </div>
         </fieldset>
 
@@ -110,7 +110,7 @@
           <div id="split-ranges" class="split-ranges" aria-live="polite"></div>
         </div>
         <div id="bookmark-split-controls" class="bookmark-split-controls" hidden>
-          <p id="bookmark-split-status" class="bookmark-split-status" aria-live="polite">选择此方式后读取章节书签。</p>
+          <p id="bookmark-split-status" class="bookmark-split-status" aria-live="polite">选择此方式后读取 PDF 一级书签，并预览每章标题与页码范围。</p>
           <div id="bookmark-split-items" class="split-ranges bookmark-split-items" aria-label="选择要拆分的章节书签"></div>
         </div>
         <button id="download-batch-split" class="download" type="button" disabled><span aria-hidden="true">↓</span> 下载拆分文件 ZIP</button>

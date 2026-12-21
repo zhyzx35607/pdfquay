@@ -362,7 +362,9 @@ def bookmark_chapter_items_bytes(source: bytes) -> list[dict[str, Any]]:
     if not destinations:
         raise ValueError("PDF 中没有一级书签，无法按章节拆分。")
 
-    chapters: list[tuple[str, int]] = []
+    chapters: list[tuple[list[str], int]] = []
+    previous_title: str | None = None
+    previous_page: int | None = None
     for number, destination in enumerate(destinations, start=1):
         title = getattr(destination, "title", None)
         if not isinstance(title, str) or not title.strip():
@@ -382,14 +384,18 @@ def bookmark_chapter_items_bytes(source: bytes) -> list[dict[str, Any]]:
             raise ValueError(
                 f"第 {number} 个一级书签“{title}”的目标页无法解析或超出 PDF 页数范围。"
             )
-        if chapters and page_index == chapters[-1][1]:
+        if previous_page is not None and page_index < previous_page:
             raise ValueError(
-                "多个一级书签指向同一物理页（同一页），无法确定章节边界。"
-                "请调整书签后重试。"
+                f"第 {number} 个一级书签“{title}”的目标页（第 {page_index + 1} 页）"
+                f"早于前一书签“{previous_title}”的目标页（第 {previous_page + 1} 页），"
+                "一级书签不能倒序。请按实际 PDF 页序调整书签后重试。"
             )
-        if chapters and page_index < chapters[-1][1]:
-            raise ValueError("一级书签目标页不能倒序。请按实际 PDF 页序调整书签后重试。")
-        chapters.append((title, page_index))
+        if chapters and page_index == chapters[-1][1]:
+            chapters[-1][0].append(title)
+        else:
+            chapters.append(([title], page_index))
+        previous_title = title
+        previous_page = page_index
 
     items: list[dict[str, Any]] = []
     first_chapter_index = chapters[0][1]
@@ -397,7 +403,7 @@ def bookmark_chapter_items_bytes(source: bytes) -> list[dict[str, Any]]:
         items.append(
             {
                 "id": "preface",
-                "title": "前置页",
+                "title": "前置内容",
                 "start_page": 1,
                 "end_page": first_chapter_index,
                 "page_count": first_chapter_index,
@@ -405,7 +411,7 @@ def bookmark_chapter_items_bytes(source: bytes) -> list[dict[str, Any]]:
             }
         )
 
-    for number, (title, start_index) in enumerate(chapters, start=1):
+    for number, (titles, start_index) in enumerate(chapters, start=1):
         end_index = (
             chapters[number][1] - 1
             if number < len(chapters)
@@ -414,7 +420,7 @@ def bookmark_chapter_items_bytes(source: bytes) -> list[dict[str, Any]]:
         items.append(
             {
                 "id": f"chapter-{number}",
-                "title": title,
+                "title": "、".join(titles),
                 "start_page": start_index + 1,
                 "end_page": end_index + 1,
                 "page_count": end_index - start_index + 1,
