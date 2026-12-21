@@ -666,7 +666,7 @@ python -m pdfquay --help
 
 `scripts/smoke_ordered_pdf_merge.py` 是有序合并的 HTTP 冒烟检查：通过重复的 `files` 表单字段按指定顺序上传多个 PDF，检查下载响应、合并后页面标记的顺序、无效文件的中文错误响应，以及原始文件是否保持不变。
 
-`scripts/smoke_pdf_merge_reorder.py` 是合并页面重排的真实浏览器冒烟检查，需要 Playwright 和预装的兼容 Chromium。脚本上传两份各含两页的 PDF，调整文件顺序和页面顺序，预览后下载，核对交错结果 B1、A1、B2、A2，并确认源文件哈希不变、服务临时文件已清理且没有浏览器脚本错误或 HTTP 5xx 响应；运行方式见“按顺序合并多个 PDF”的“本地复验”。
+`scripts/smoke_pdf_merge_reorder.py` 是合并页面重排的真实浏览器冒烟检查，需要 Playwright 和预装的兼容 Chromium。脚本上传两份各含两页的 PDF，核对多选顺序与每个文件显示的页数，调整文件顺序和页面顺序，预览后下载并核对建议文件名 `已合并_合并文档.pdf` 与交错结果 B1、A1、B2、A2；同时确认源文件哈希不变、服务临时文件已清理且没有浏览器脚本错误或 HTTP 5xx 响应。运行方式见“按顺序合并多个 PDF”的“本地复验”。
 
 首次冷启动服务时，在仓库根目录安装项目依赖并启动网页：
 
