@@ -240,6 +240,12 @@ def run_browser_flow(url: str, source_paths: dict[str, Path], download_path: Pat
                 }"""
             )
 
+            page.locator("#merge-order-mode").select_option("pages")
+            page.wait_for_function(
+                """() => !document.querySelector('#merge-page-organizer')?.hidden
+                  && document.querySelectorAll('#merge-pages .merge-page-row').length === 4"""
+            )
+
             page.locator(
                 "#merge-pages li[data-merge-page-index='2'] "
                 "button[data-merge-page-action='up']"
