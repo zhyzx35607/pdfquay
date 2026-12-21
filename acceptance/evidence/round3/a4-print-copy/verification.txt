@@ -1,0 +1,30 @@
+PDFQuay A4 print-copy browser smoke evidence
+evidence_directory: /data/factory-workspaces/auto-20261221-pdfquay-a4-print-copy/acceptance/evidence/round3/a4-print-copy
+fixture_pages: 3 mixed-size pages; page 3 has /Rotate 90
+fixture_cropboxes: nonzero origins on all pages
+fixture_markers: TL, TR, BL, BR, T, R, B, L on each page
+Evidence directory: /data/factory-workspaces/auto-20261221-pdfquay-a4-print-copy/acceptance/evidence/round3/a4-print-copy
+Fixture verified: 3 pages, sha256=c829f0461d7a0189a0e71e0b5704cd7426ccdb334ed338532207275a98f7070f
+Local app started: http://127.0.0.1:37805
+browser screenshot: /data/factory-workspaces/auto-20261221-pdfquay-a4-print-copy/acceptance/evidence/round3/a4-print-copy/a4-portrait-after-download.png
+download filename: A4打印副本_mixed-size-a4-fixture.pdf
+downloaded PDF: /data/factory-workspaces/auto-20261221-pdfquay-a4-print-copy/acceptance/evidence/round3/a4-print-copy/downloaded-a4-portrait.pdf
+browser screenshot: /data/factory-workspaces/auto-20261221-pdfquay-a4-print-copy/acceptance/evidence/round3/a4-print-copy/a4-landscape-after-download.png
+download filename: A4打印副本_mixed-size-a4-fixture.pdf
+downloaded PDF: /data/factory-workspaces/auto-20261221-pdfquay-a4-print-copy/acceptance/evidence/round3/a4-print-copy/downloaded-a4-landscape.pdf
+Portrait API statuses: [200]
+portrait: page 1: A4=595.28x841.89 pt, rotation=0, source_crop=(32.0, 28.0, 468.0, 672.0), fit_scale=1.307282, centered_offset=(12.65, 0.00) pt, visible_crop=inside-target
+portrait: page 2: A4=595.28x841.89 pt, rotation=0, source_crop=(34.0, 26.0, 686.0, 454.0), fit_scale=0.912999, centered_offset=(0.00, 225.56) pt, visible_crop=inside-target
+portrait: page 3: A4=595.28x841.89 pt, rotation=0, source_crop=(26.0, 34.0, 434.0, 666.0), fit_scale=0.941892, centered_offset=(0.00, 228.80) pt, visible_crop=inside-target
+portrait: page 1: all 8 corner/edge markers match centered-fit coordinates
+portrait: page 2: all 8 corner/edge markers match centered-fit coordinates
+portrait: page 3: all 8 corner/edge markers match centered-fit coordinates
+Landscape API statuses: [200]
+landscape: page 1: A4=841.89x595.28 pt, rotation=0, source_crop=(32.0, 28.0, 468.0, 672.0), fit_scale=0.924341, centered_offset=(219.44, 0.00) pt, visible_crop=inside-target
+landscape: page 2: A4=841.89x595.28 pt, rotation=0, source_crop=(34.0, 26.0, 686.0, 454.0), fit_scale=1.291242, centered_offset=(0.00, 21.31) pt, visible_crop=inside-target
+landscape: page 3: A4=841.89x595.28 pt, rotation=0, source_crop=(26.0, 34.0, 434.0, 666.0), fit_scale=1.332104, centered_offset=(0.00, 25.89) pt, visible_crop=inside-target
+landscape: page 1: all 8 corner/edge markers match centered-fit coordinates
+landscape: page 2: all 8 corner/edge markers match centered-fit coordinates
+landscape: page 3: all 8 corner/edge markers match centered-fit coordinates
+Source unchanged: sha256=c829f0461d7a0189a0e71e0b5704cd7426ccdb334ed338532207275a98f7070f
+RESULT: PASS — portrait and landscape A4 browser downloads verified
