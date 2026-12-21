@@ -450,7 +450,7 @@ def fit_pages_to_a4_bytes(source: bytes, orientation: str = "portrait") -> bytes
     output = BytesIO()
     try:
         for source_page in reader.pages:
-            page = source_page
+            page = writer.add_page(source_page)
             page[NameObject("/MediaBox")] = RectangleObject(page.mediabox)
             page[NameObject("/CropBox")] = RectangleObject(page.cropbox)
             page.transfer_rotation_to_content()
@@ -473,17 +473,14 @@ def fit_pages_to_a4_bytes(source: bytes, orientation: str = "portrait") -> bytes
             scale = min(a4_width / crop_width, a4_height / crop_height)
             translate_x = (a4_width - crop_width * scale) / 2 - crop_left * scale
             translate_y = (a4_height - crop_height * scale) / 2 - crop_bottom * scale
-            output_page = writer.add_blank_page(width=a4_width, height=a4_height)
-            output_page.merge_transformed_page(
-                page,
-                Transformation(
-                    ctm=(scale, 0, 0, scale, translate_x, translate_y)
-                ),
+            page.add_transformation(
+                Transformation(ctm=(scale, 0, 0, scale, translate_x, translate_y))
             )
-            output_page.cropbox = RectangleObject((0, 0, a4_width, a4_height))
-            output_page.bleedbox = RectangleObject((0, 0, a4_width, a4_height))
-            output_page.trimbox = RectangleObject((0, 0, a4_width, a4_height))
-            output_page.artbox = RectangleObject((0, 0, a4_width, a4_height))
+            page.mediabox = RectangleObject((0, 0, a4_width, a4_height))
+            page.cropbox = RectangleObject((0, 0, a4_width, a4_height))
+            page.bleedbox = RectangleObject((0, 0, a4_width, a4_height))
+            page.trimbox = RectangleObject((0, 0, a4_width, a4_height))
+            page.artbox = RectangleObject((0, 0, a4_width, a4_height))
         writer.write(output)
     except ValueError:
         raise
