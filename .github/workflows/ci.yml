@@ -45,6 +45,20 @@ jobs:
       - run: python scripts/smoke_ordered_pdf_merge.py
       - run: python scripts/smoke_pdf_merge_reorder.py
       - run: python scripts/smoke_pdfquay_batch_merge.py
+      - run: python scripts/smoke_pdfquay_merge_order.py
+        env:
+          PDFQUAY_SMOKE_EVIDENCE_DIR: ${{ runner.temp }}/merge-upload-order-evidence
+          TMPDIR: ${{ runner.temp }}
+      - name: 上传文件级合并顺序验收证据
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: merge-upload-order-evidence
+          path: |
+            ${{ runner.temp }}/merge-upload-order-evidence/verification.json
+            ${{ runner.temp }}/merge-upload-order-evidence/*.log
+            ${{ runner.temp }}/merge-upload-order-evidence/*.pdf
+            ${{ runner.temp }}/merge-upload-order-evidence/*.png
       - run: python scripts/smoke_pdf_clickable_outline.py
       - run: python scripts/smoke_duplex_scan_interleave.py
       - run: python scripts/smoke_duplex_scan_merge.py

@@ -53,6 +53,9 @@ const mergeFilesList = document.querySelector("#merge-files");
 const mergePagesList = document.querySelector("#merge-pages");
 const resetMergePages = document.querySelector("#reset-merge-pages");
 const downloadMerged = document.querySelector("#download-merged");
+const mergeOrderModeInput = document.querySelector("#merge-order-mode");
+const mergeHelp = document.querySelector("#merge-help");
+const mergePageOrganizer = document.querySelector("#merge-page-organizer");
 const duplexFrontInput = document.querySelector("#duplex-front-input");
 const duplexBackInput = document.querySelector("#duplex-back-input");
 const duplexFrontName = document.querySelector("#duplex-front-name");
@@ -101,6 +104,8 @@ let previewTimer = null;
 let previewUrl = null;
 let mergeFiles = [];
 let mergePages = [];
+let mergeOrderMode = "files";
+let draggedMergeFile = null;
 let mergeInfoSequence = 0;
 let mergeInfoStatus = "idle";
 let mergeInfoError = "";
@@ -273,7 +278,7 @@ function updatePager() {
 }
 
 function pageCountForActiveTool() {
-  if (activeTool === "merge") return mergeInfoStatus === "ready" ? mergePages.length : 0;
+  if (activeTool === "merge") return mergeInfoStatus === "ready" ? mergeOutputPages().length : 0;
   if (activeTool === "duplex") return 0;
   if (activeTool === "metadata") return 0;
   if (activeTool === "organizer") return organizerPages.length;
@@ -865,6 +870,7 @@ function updateUploadLabel() {
 }
 
 function updateMergeControls() {
+  const outputPages = mergeOutputPages();
   const totalBytes = mergeFiles.reduce((total, item) => total + item.file.size, 0);
   const exceedsLimit = totalBytes > 50 * 1024 * 1024;
   const sizeLabel = formatFileSize(totalBytes);
@@ -879,21 +885,22 @@ function updateMergeControls() {
   } else if (mergeInfoStatus === "error") {
     mergeSummary.textContent = mergeInfoError;
   } else if (mergeInfoStatus === "ready") {
-    mergeSummary.textContent = `${mergeFiles.length} 个 PDF · 源页面 ${mergeTotalPages} 页，输出 ${mergePages.length} 页 · ${sizeLabel}`;
+    mergeSummary.textContent = `${mergeFiles.length} 个 PDF · 源页面 ${mergeTotalPages} 页，输出 ${outputPages.length} 页 · ${sizeLabel}`;
   } else {
     mergeSummary.textContent = `${mergeFiles.length} 个 PDF · ${sizeLabel}`;
   }
 
   downloadMerged.disabled = mergeDownloading
     || mergeFiles.length < 2
-    || !mergePages.length
+    || !outputPages.length
     || exceedsLimit
     || mergeInfoStatus !== "ready";
-  resetMergePages.disabled = mergeDownloading || mergeInfoStatus !== "ready" || isDefaultMergePages();
+  resetMergePages.disabled = mergeDownloading || mergeOrderMode !== "pages" || mergeInfoStatus !== "ready" || isDefaultMergePages();
+  mergeOrderModeInput.disabled = mergeDownloading;
   fileInput.disabled = mergeDownloading;
   if (activeTool === "merge") {
     pageCount.textContent = mergeInfoStatus === "ready"
-      ? `${mergePages.length} 页`
+      ? `${outputPages.length} 页`
       : mergeFiles.length ? "读取中" : "等待文件";
     updatePager();
     updateUploadLabel();
@@ -914,6 +921,8 @@ function renderMergeFiles() {
   mergeFiles.forEach(({ file, pageCount: count }, index) => {
     const row = document.createElement("li");
     row.className = "merge-file-row";
+    row.draggable = !mergeDownloading;
+    row.dataset.mergeFileIndex = String(index);
 
     const position = document.createElement("span");
     position.className = "merge-position";
@@ -960,6 +969,10 @@ function defaultMergePages() {
   ));
 }
 
+function mergeOutputPages() {
+  return mergeOrderMode === "pages" ? mergePages : defaultMergePages();
+}
+
 function sameMergePage(left, right) {
   return Boolean(left && right && left.source === right.source && left.page === right.page);
 }
@@ -974,6 +987,19 @@ function setMergePages(pages, selected = mergePages[pageIndex], fallbackIndex = 
 
 function regroupMergePages() {
   return mergeFiles.flatMap((source) => mergePages.filter((item) => item.source === source));
+}
+
+function moveMergeFile(from, to) {
+  if (from < 0 || from >= mergeFiles.length || to < 0 || to >= mergeFiles.length || from === to) return;
+  const selected = mergePages[pageIndex];
+  const preservePageOrder = !isDefaultMergePages();
+  const reordered = [...mergeFiles];
+  const [item] = reordered.splice(from, 1);
+  reordered.splice(to, 0, item);
+  mergeFiles = reordered;
+  if (!preservePageOrder) setMergePages(defaultMergePages(), selected);
+  renderMergeFiles();
+  if (activeTool === "merge") renderPreview();
 }
 
 function moveMergePage(from, to) {
@@ -1004,7 +1030,6 @@ function renderMergePages() {
         ? "无法生成页面列表，请检查所选文件。"
         : "读取至少两个 PDF 后，将在此显示每一页。";
     mergePagesList.append(empty);
-    pageIndex = 0;
     updateMergeControls();
     return;
   }
@@ -1064,12 +1089,14 @@ function renderMergePages() {
 
 async function refreshMergeInfo() {
   const sequence = ++mergeInfoSequence;
+  const files = [...mergeFiles];
+  const selected = mergePages[pageIndex];
   mergeTotalPages = 0;
   mergeInfoError = "";
-  const totalBytes = mergeFiles.reduce((total, item) => total + item.file.size, 0);
-  if (mergeFiles.length < 2 || totalBytes > 50 * 1024 * 1024) {
+  const totalBytes = files.reduce((total, item) => total + item.file.size, 0);
+  if (files.length < 2 || totalBytes > 50 * 1024 * 1024) {
     mergeInfoStatus = "idle";
-    mergeFiles.forEach((item) => { item.pageCount = null; });
+    files.forEach((item) => { item.pageCount = null; });
     mergePages = [];
     pageIndex = 0;
     renderMergeFiles();
@@ -1077,37 +1104,32 @@ async function refreshMergeInfo() {
   }
 
   mergeInfoStatus = "loading";
-  mergeFiles.forEach((item) => { item.pageCount = null; });
+  files.forEach((item) => { item.pageCount = null; });
   renderMergeFiles();
   try {
-    const response = await fetch("/api/merge/info", { method: "POST", body: mergeFormData() });
+    const response = await fetch("/api/merge/info", { method: "POST", body: mergeFormData(files) });
     if (!response.ok) return await readError(response, "无法读取待合并的 PDF。");
     const result = await response.json();
     if (sequence !== mergeInfoSequence) return;
-    mergeFiles.forEach((item, index) => {
+    files.forEach((item, index) => {
       item.pageCount = Number(result.files?.[index]?.page_count) || 0;
     });
     mergeTotalPages = Number(result.total_pages) || 0;
-    const selected = mergePages[pageIndex];
-    const existingPages = mergePages;
-    const reconciledPages = mergeFiles.flatMap((source) => {
-      const seen = new Set();
-      const validPages = existingPages.filter((item) => (
-        item.source === source
-        && Number.isInteger(item.page)
-        && item.page >= 1
-        && item.page <= source.pageCount
-        && !seen.has(item.page)
-      ));
-      validPages.forEach((item) => seen.add(item.page));
-      return validPages.concat(Array.from(
-        { length: source.pageCount },
-        (_, index) => index + 1,
-      ).filter((page) => {
-        if (seen.has(page)) return false;
-        seen.add(page);
-        return true;
-      }).map((page) => ({ source, page })));
+    const seenPages = new Map(mergeFiles.map((source) => [source, new Set()]));
+    const reconciledPages = mergePages.filter((item) => {
+      const seen = seenPages.get(item.source);
+      if (!seen || !Number.isInteger(item.page) || item.page < 1 || item.page > item.source.pageCount || seen.has(item.page)) {
+        return false;
+      }
+      seen.add(item.page);
+      return true;
+    });
+    defaultMergePages().forEach((item) => {
+      const seen = seenPages.get(item.source);
+      if (seen && !seen.has(item.page)) {
+        seen.add(item.page);
+        reconciledPages.push(item);
+      }
     });
     setMergePages(reconciledPages, selected);
     mergeInfoStatus = "ready";
@@ -1157,7 +1179,8 @@ function showMergePreview() {
 }
 
 async function renderMergePreview() {
-  if (mergeInfoStatus !== "ready" || !mergePages.length) {
+  const outputPages = mergeOutputPages();
+  if (mergeInfoStatus !== "ready" || !outputPages.length) {
     ++previewSequence;
     if (previewUrl) {
       URL.revokeObjectURL(previewUrl);
@@ -1172,11 +1195,12 @@ async function renderMergePreview() {
     return;
   }
 
-  pageIndex = Math.min(pageIndex, mergePages.length - 1);
+  pageIndex = Math.min(pageIndex, outputPages.length - 1);
   updatePager();
   const sequence = ++previewSequence;
+  const orderMode = mergeOrderMode;
   const files = [...mergeFiles];
-  const pages = [...mergePages];
+  const pages = [...outputPages];
   const selected = pages[pageIndex];
   if (previewUrl) {
     URL.revokeObjectURL(previewUrl);
@@ -1186,22 +1210,22 @@ async function renderMergePreview() {
   try {
     const response = await fetch("/api/merge/preview", {
       method: "POST",
-      body: mergeFormData(files, pages, pageIndex + 1),
+      body: mergeFormData(files, orderMode === "pages" ? pages : null, pageIndex + 1),
     });
     if (!response.ok) return await readError(response, "合并页面预览生成失败。");
     const image = await response.blob();
     const currentFiles = files.length === mergeFiles.length
       && files.every((item, index) => item === mergeFiles[index]);
-    const currentPages = pages.length === mergePages.length
-      && pages.every((item, index) => sameMergePage(item, mergePages[index]));
-    if (sequence !== previewSequence || activeTool !== "merge" || !currentFiles || !currentPages) return;
+    const currentPages = pages.length === mergeOutputPages().length
+      && pages.every((item, index) => sameMergePage(item, mergeOutputPages()[index]));
+    if (sequence !== previewSequence || activeTool !== "merge" || mergeOrderMode !== orderMode || !currentFiles || !currentPages) return;
     previewUrl = URL.createObjectURL(image);
     const previewImage = document.createElement("img");
     previewImage.className = "preview-image";
     previewImage.alt = `输出第 ${pageIndex + 1} 页，${selected.source.file.name} 原第 ${selected.page} 页预览`;
     previewImage.src = previewUrl;
     pageWrap.replaceChildren(previewImage);
-    pageLabel.textContent = `输出第 ${pageIndex + 1} 页（${selected.source.file.name} 原第 ${selected.page} 页），共 ${mergePages.length} 页`;
+    pageLabel.textContent = `输出第 ${pageIndex + 1} 页（${selected.source.file.name} 原第 ${selected.page} 页），共 ${pages.length} 页`;
     status.textContent = `正在预览 ${selected.source.file.name} 原第 ${selected.page} 页，输出顺序已确认。`;
   } catch (error) {
     if (sequence !== previewSequence || activeTool !== "merge") return;
@@ -1941,14 +1965,65 @@ mergeFilesList.addEventListener("click", (event) => {
   if (action === "remove") {
     mergeFiles.splice(index, 1);
   } else if (action === "up" && index > 0) {
-    [mergeFiles[index - 1], mergeFiles[index]] = [mergeFiles[index], mergeFiles[index - 1]];
+    moveMergeFile(index, index - 1);
+    return;
   } else if (action === "down" && index < mergeFiles.length - 1) {
-    [mergeFiles[index + 1], mergeFiles[index]] = [mergeFiles[index], mergeFiles[index + 1]];
+    moveMergeFile(index, index + 1);
+    return;
   } else {
     return;
   }
   renderMergeFiles();
   refreshMergeInfo();
+});
+
+mergeFilesList.addEventListener("dragstart", (event) => {
+  if (mergeDownloading) return;
+  const row = event.target.closest(".merge-file-row");
+  if (!row) return;
+  const index = Number(row.dataset.mergeFileIndex);
+  if (!Number.isInteger(index) || !mergeFiles[index]) return;
+  draggedMergeFile = mergeFiles[index];
+  row.classList.add("dragging");
+  event.dataTransfer.effectAllowed = "move";
+  event.dataTransfer.setData("text/plain", String(index));
+});
+
+mergeFilesList.addEventListener("dragover", (event) => {
+  if (!draggedMergeFile || !event.target.closest(".merge-file-row")) return;
+  event.preventDefault();
+  event.dataTransfer.dropEffect = "move";
+});
+
+mergeFilesList.addEventListener("drop", (event) => {
+  const row = event.target.closest(".merge-file-row");
+  if (!row || !draggedMergeFile) return;
+  event.preventDefault();
+  const from = mergeFiles.indexOf(draggedMergeFile);
+  const target = Number(row.dataset.mergeFileIndex);
+  if (from < 0 || !Number.isInteger(target)) return;
+  const bounds = row.getBoundingClientRect();
+  let to = target + (event.clientY >= bounds.top + bounds.height / 2 ? 1 : 0);
+  if (from < to) to -= 1;
+  draggedMergeFile = null;
+  mergeFilesList.querySelectorAll(".dragging").forEach((item) => item.classList.remove("dragging"));
+  moveMergeFile(from, to);
+});
+
+mergeFilesList.addEventListener("dragend", () => {
+  draggedMergeFile = null;
+  mergeFilesList.querySelectorAll(".dragging").forEach((item) => item.classList.remove("dragging"));
+});
+
+mergeOrderModeInput.addEventListener("change", () => {
+  if (mergeDownloading) return;
+  mergeOrderMode = mergeOrderModeInput.value === "pages" ? "pages" : "files";
+  mergePageOrganizer.hidden = mergeOrderMode !== "pages";
+  mergeHelp.textContent = mergeOrderMode === "pages"
+    ? "可拖动页面卡片或使用箭头调整任意页面顺序；页面不会被移除或重复。"
+    : "按上方文件列表顺序合并；可拖动文件或使用箭头调整顺序。";
+  updateMergeControls();
+  if (activeTool === "merge") renderPreview();
 });
 
 mergePagesList.addEventListener("click", (event) => {
@@ -2454,8 +2529,8 @@ downloadOrganized.addEventListener("click", async () => {
 
 downloadMerged.addEventListener("click", async () => {
   const files = [...mergeFiles];
-  const pages = [...mergePages];
-  if (files.length < 2 || !pages.length || mergeInfoStatus !== "ready") return;
+  const pages = mergeOrderMode === "pages" ? [...mergePages] : null;
+  if (files.length < 2 || !mergeOutputPages().length || mergeInfoStatus !== "ready") return;
   const totalBytes = files.reduce((total, item) => total + item.file.size, 0);
   if (totalBytes > 50 * 1024 * 1024) return;
   mergeDownloading = true;
