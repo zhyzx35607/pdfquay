@@ -335,7 +335,7 @@ def run_browser_flow(url: str, source: Path, evidence: Path) -> Path:
                 timeout=30_000,
             )
             status = page.locator(BOOKMARK_STATUS).inner_text()
-            assert "5 个可拆分章节" in status, status
+            assert "5 个可拆分章节（一级书签）" in status, status
             assert parse_ui_items(page) == EXPECTED_ITEMS
             assert page.locator(f"{BOOKMARK_ITEMS} input[type=checkbox]:checked").count() == 5
             assert page.locator(DOWNLOAD_BUTTON).is_enabled()
