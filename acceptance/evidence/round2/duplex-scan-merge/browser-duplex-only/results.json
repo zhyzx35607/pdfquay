@@ -1,0 +1,484 @@
+{
+  "evidence_directory": "/data/factory-workspaces/auto-20261220-pdfquay-duplex-scan-merge/acceptance/evidence/round2/duplex-scan-merge/browser-duplex-only",
+  "source_hashes_before": {
+    "正面扫描-两页.pdf": "f4c01e3dbc854f78a7e700db755d49c45fc059d92d62424ad30e3f15c01600c1",
+    "反面扫描-正序两页.pdf": "dbf0dac5065b538ef3b96a377a698522d3cf239a5cb95f041f664459a5f224c8",
+    "反面扫描-倒序两页.pdf": "6e76a9cb48e3592bbb2d7e4de94de6b3a268d54e0623ff8616a4559d1b08915c",
+    "正面扫描-三页.pdf": "f594a7fa404ac77111d2f2074904099488ce556f39cab2d8e2b7be52e273f845",
+    "正面扫描-一页.pdf": "f2939b693bef8e91f0bd2e7c881df8aedf9159b7e0fc19d53be8037a9bb31619",
+    "反面扫描-一页.pdf": "073f92a41756760a8c7d837d7b99aa5214a0a8bf05fa1b9235c79413c0be9d61",
+    "反面扫描-三页.pdf": "e16191cd16362d5f2f52941868cd115c044083ad594791d2c0399a2f804d41d4"
+  },
+  "cases": {
+    "two_pages_default_forward": {
+      "screenshot": "/data/factory-workspaces/auto-20261220-pdfquay-duplex-scan-merge/acceptance/evidence/round2/duplex-scan-merge/browser-duplex-only/2加2-默认正序-preview.png",
+      "preview_mapping": [
+        {
+          "output_page": 1,
+          "side": "front",
+          "source_page": 1,
+          "source_file": "正面扫描-两页.pdf"
+        },
+        {
+          "output_page": 2,
+          "side": "back",
+          "source_page": 1,
+          "source_file": "反面扫描-正序两页.pdf"
+        },
+        {
+          "output_page": 3,
+          "side": "front",
+          "source_page": 2,
+          "source_file": "正面扫描-两页.pdf"
+        },
+        {
+          "output_page": 4,
+          "side": "back",
+          "source_page": 2,
+          "source_file": "反面扫描-正序两页.pdf"
+        }
+      ],
+      "page_count": 4,
+      "pages": [
+        {
+          "output_page": 1,
+          "marker": "FRONT-1",
+          "text": "PDFQUAY-DUPLEX-FRONT-PAGE-1",
+          "width": 341.0,
+          "height": 483.0,
+          "rotation": 0,
+          "side": "front",
+          "source_page": 1,
+          "source_file": "正面扫描-两页.pdf"
+        },
+        {
+          "output_page": 2,
+          "marker": "BACK-1",
+          "text": "PDFQUAY-DUPLEX-BACK-PAGE-1",
+          "width": 527.0,
+          "height": 639.0,
+          "rotation": 90,
+          "side": "back",
+          "source_page": 1,
+          "source_file": "反面扫描-正序两页.pdf"
+        },
+        {
+          "output_page": 3,
+          "marker": "FRONT-2",
+          "text": "PDFQUAY-DUPLEX-FRONT-PAGE-2",
+          "width": 352.0,
+          "height": 496.0,
+          "rotation": 90,
+          "side": "front",
+          "source_page": 2,
+          "source_file": "正面扫描-两页.pdf"
+        },
+        {
+          "output_page": 4,
+          "marker": "BACK-2",
+          "text": "PDFQUAY-DUPLEX-BACK-PAGE-2",
+          "width": 544.0,
+          "height": 658.0,
+          "rotation": 180,
+          "side": "back",
+          "source_page": 2,
+          "source_file": "反面扫描-正序两页.pdf"
+        }
+      ],
+      "mapping": [
+        {
+          "output_page": 1,
+          "side": "front",
+          "source_page": 1,
+          "source_file": "正面扫描-两页.pdf"
+        },
+        {
+          "output_page": 2,
+          "side": "back",
+          "source_page": 1,
+          "source_file": "反面扫描-正序两页.pdf"
+        },
+        {
+          "output_page": 3,
+          "side": "front",
+          "source_page": 2,
+          "source_file": "正面扫描-两页.pdf"
+        },
+        {
+          "output_page": 4,
+          "side": "back",
+          "source_page": 2,
+          "source_file": "反面扫描-正序两页.pdf"
+        }
+      ]
+    },
+    "reverse_file_unchecked": {
+      "screenshot": "/data/factory-workspaces/auto-20261220-pdfquay-duplex-scan-merge/acceptance/evidence/round2/duplex-scan-merge/browser-duplex-only/2加2-倒序扫描文件-选项关闭-preview.png",
+      "preview_mapping": [
+        {
+          "output_page": 1,
+          "side": "front",
+          "source_page": 1,
+          "source_file": "正面扫描-两页.pdf"
+        },
+        {
+          "output_page": 2,
+          "side": "back",
+          "source_page": 1,
+          "source_file": "反面扫描-倒序两页.pdf"
+        },
+        {
+          "output_page": 3,
+          "side": "front",
+          "source_page": 2,
+          "source_file": "正面扫描-两页.pdf"
+        },
+        {
+          "output_page": 4,
+          "side": "back",
+          "source_page": 2,
+          "source_file": "反面扫描-倒序两页.pdf"
+        }
+      ],
+      "page_count": 4,
+      "pages": [
+        {
+          "output_page": 1,
+          "marker": "FRONT-1",
+          "text": "PDFQUAY-DUPLEX-FRONT-PAGE-1",
+          "width": 341.0,
+          "height": 483.0,
+          "rotation": 0,
+          "side": "front",
+          "source_page": 1,
+          "source_file": "正面扫描-两页.pdf"
+        },
+        {
+          "output_page": 2,
+          "marker": "BACK-2",
+          "text": "PDFQUAY-DUPLEX-BACK-PAGE-2",
+          "width": 544.0,
+          "height": 658.0,
+          "rotation": 180,
+          "side": "back",
+          "source_page": 1,
+          "source_file": "反面扫描-倒序两页.pdf"
+        },
+        {
+          "output_page": 3,
+          "marker": "FRONT-2",
+          "text": "PDFQUAY-DUPLEX-FRONT-PAGE-2",
+          "width": 352.0,
+          "height": 496.0,
+          "rotation": 90,
+          "side": "front",
+          "source_page": 2,
+          "source_file": "正面扫描-两页.pdf"
+        },
+        {
+          "output_page": 4,
+          "marker": "BACK-1",
+          "text": "PDFQUAY-DUPLEX-BACK-PAGE-1",
+          "width": 527.0,
+          "height": 639.0,
+          "rotation": 90,
+          "side": "back",
+          "source_page": 2,
+          "source_file": "反面扫描-倒序两页.pdf"
+        }
+      ],
+      "mapping": [
+        {
+          "output_page": 1,
+          "side": "front",
+          "source_page": 1,
+          "source_file": "正面扫描-两页.pdf"
+        },
+        {
+          "output_page": 2,
+          "side": "back",
+          "source_page": 1,
+          "source_file": "反面扫描-倒序两页.pdf"
+        },
+        {
+          "output_page": 3,
+          "side": "front",
+          "source_page": 2,
+          "source_file": "正面扫描-两页.pdf"
+        },
+        {
+          "output_page": 4,
+          "side": "back",
+          "source_page": 2,
+          "source_file": "反面扫描-倒序两页.pdf"
+        }
+      ]
+    },
+    "reverse_file_checked": {
+      "screenshot": "/data/factory-workspaces/auto-20261220-pdfquay-duplex-scan-merge/acceptance/evidence/round2/duplex-scan-merge/browser-duplex-only/2加2-倒序扫描文件-选项开启-preview.png",
+      "preview_mapping": [
+        {
+          "output_page": 1,
+          "side": "front",
+          "source_page": 1,
+          "source_file": "正面扫描-两页.pdf"
+        },
+        {
+          "output_page": 2,
+          "side": "back",
+          "source_page": 2,
+          "source_file": "反面扫描-倒序两页.pdf"
+        },
+        {
+          "output_page": 3,
+          "side": "front",
+          "source_page": 2,
+          "source_file": "正面扫描-两页.pdf"
+        },
+        {
+          "output_page": 4,
+          "side": "back",
+          "source_page": 1,
+          "source_file": "反面扫描-倒序两页.pdf"
+        }
+      ],
+      "page_count": 4,
+      "pages": [
+        {
+          "output_page": 1,
+          "marker": "FRONT-1",
+          "text": "PDFQUAY-DUPLEX-FRONT-PAGE-1",
+          "width": 341.0,
+          "height": 483.0,
+          "rotation": 0,
+          "side": "front",
+          "source_page": 1,
+          "source_file": "正面扫描-两页.pdf"
+        },
+        {
+          "output_page": 2,
+          "marker": "BACK-1",
+          "text": "PDFQUAY-DUPLEX-BACK-PAGE-1",
+          "width": 527.0,
+          "height": 639.0,
+          "rotation": 90,
+          "side": "back",
+          "source_page": 2,
+          "source_file": "反面扫描-倒序两页.pdf"
+        },
+        {
+          "output_page": 3,
+          "marker": "FRONT-2",
+          "text": "PDFQUAY-DUPLEX-FRONT-PAGE-2",
+          "width": 352.0,
+          "height": 496.0,
+          "rotation": 90,
+          "side": "front",
+          "source_page": 2,
+          "source_file": "正面扫描-两页.pdf"
+        },
+        {
+          "output_page": 4,
+          "marker": "BACK-2",
+          "text": "PDFQUAY-DUPLEX-BACK-PAGE-2",
+          "width": 544.0,
+          "height": 658.0,
+          "rotation": 180,
+          "side": "back",
+          "source_page": 1,
+          "source_file": "反面扫描-倒序两页.pdf"
+        }
+      ],
+      "mapping": [
+        {
+          "output_page": 1,
+          "side": "front",
+          "source_page": 1,
+          "source_file": "正面扫描-两页.pdf"
+        },
+        {
+          "output_page": 2,
+          "side": "back",
+          "source_page": 2,
+          "source_file": "反面扫描-倒序两页.pdf"
+        },
+        {
+          "output_page": 3,
+          "side": "front",
+          "source_page": 2,
+          "source_file": "正面扫描-两页.pdf"
+        },
+        {
+          "output_page": 4,
+          "side": "back",
+          "source_page": 1,
+          "source_file": "反面扫描-倒序两页.pdf"
+        }
+      ]
+    },
+    "three_plus_two": {
+      "screenshot": "/data/factory-workspaces/auto-20261220-pdfquay-duplex-scan-merge/acceptance/evidence/round2/duplex-scan-merge/browser-duplex-only/3加2-保留最后正面-preview.png",
+      "preview_mapping": [
+        {
+          "output_page": 1,
+          "side": "front",
+          "source_page": 1,
+          "source_file": "正面扫描-三页.pdf"
+        },
+        {
+          "output_page": 2,
+          "side": "back",
+          "source_page": 1,
+          "source_file": "反面扫描-正序两页.pdf"
+        },
+        {
+          "output_page": 3,
+          "side": "front",
+          "source_page": 2,
+          "source_file": "正面扫描-三页.pdf"
+        },
+        {
+          "output_page": 4,
+          "side": "back",
+          "source_page": 2,
+          "source_file": "反面扫描-正序两页.pdf"
+        },
+        {
+          "output_page": 5,
+          "side": "front",
+          "source_page": 3,
+          "source_file": "正面扫描-三页.pdf"
+        }
+      ],
+      "page_count": 5,
+      "pages": [
+        {
+          "output_page": 1,
+          "marker": "FRONT-1",
+          "text": "PDFQUAY-DUPLEX-FRONT-PAGE-1",
+          "width": 341.0,
+          "height": 483.0,
+          "rotation": 0,
+          "side": "front",
+          "source_page": 1,
+          "source_file": "正面扫描-三页.pdf"
+        },
+        {
+          "output_page": 2,
+          "marker": "BACK-1",
+          "text": "PDFQUAY-DUPLEX-BACK-PAGE-1",
+          "width": 527.0,
+          "height": 639.0,
+          "rotation": 90,
+          "side": "back",
+          "source_page": 1,
+          "source_file": "反面扫描-正序两页.pdf"
+        },
+        {
+          "output_page": 3,
+          "marker": "FRONT-2",
+          "text": "PDFQUAY-DUPLEX-FRONT-PAGE-2",
+          "width": 352.0,
+          "height": 496.0,
+          "rotation": 90,
+          "side": "front",
+          "source_page": 2,
+          "source_file": "正面扫描-三页.pdf"
+        },
+        {
+          "output_page": 4,
+          "marker": "BACK-2",
+          "text": "PDFQUAY-DUPLEX-BACK-PAGE-2",
+          "width": 544.0,
+          "height": 658.0,
+          "rotation": 180,
+          "side": "back",
+          "source_page": 2,
+          "source_file": "反面扫描-正序两页.pdf"
+        },
+        {
+          "output_page": 5,
+          "marker": "FRONT-3",
+          "text": "PDFQUAY-DUPLEX-FRONT-PAGE-3",
+          "width": 363.0,
+          "height": 509.0,
+          "rotation": 180,
+          "side": "front",
+          "source_page": 3,
+          "source_file": "正面扫描-三页.pdf"
+        }
+      ],
+      "mapping": [
+        {
+          "output_page": 1,
+          "side": "front",
+          "source_page": 1,
+          "source_file": "正面扫描-三页.pdf"
+        },
+        {
+          "output_page": 2,
+          "side": "back",
+          "source_page": 1,
+          "source_file": "反面扫描-正序两页.pdf"
+        },
+        {
+          "output_page": 3,
+          "side": "front",
+          "source_page": 2,
+          "source_file": "正面扫描-三页.pdf"
+        },
+        {
+          "output_page": 4,
+          "side": "back",
+          "source_page": 2,
+          "source_file": "反面扫描-正序两页.pdf"
+        },
+        {
+          "output_page": 5,
+          "side": "front",
+          "source_page": 3,
+          "source_file": "正面扫描-三页.pdf"
+        }
+      ]
+    },
+    "正面1页-反面3页": {
+      "error": "正反面页数不匹配：背面页数须与正面相同，或比正面少 1 页。",
+      "hint_visible": true,
+      "download_enabled": false,
+      "download_event_count": 0,
+      "download_request_count": 0,
+      "download_request_urls": [],
+      "click_error": null,
+      "screenshot": "/data/factory-workspaces/auto-20261220-pdfquay-duplex-scan-merge/acceptance/evidence/round2/duplex-scan-merge/browser-duplex-only/正面1页-反面3页-invalid-count.png"
+    },
+    "正面3页-反面1页": {
+      "error": "正反面页数不匹配：背面页数须与正面相同，或比正面少 1 页。",
+      "hint_visible": true,
+      "download_enabled": false,
+      "download_event_count": 0,
+      "download_request_count": 0,
+      "download_request_urls": [],
+      "click_error": null,
+      "screenshot": "/data/factory-workspaces/auto-20261220-pdfquay-duplex-scan-merge/acceptance/evidence/round2/duplex-scan-merge/browser-duplex-only/正面3页-反面1页-invalid-count.png"
+    }
+  },
+  "browser_console_errors": [],
+  "page_errors": [],
+  "http_errors": [],
+  "checks": {
+    "source_bytes_unchanged": true,
+    "no_page_errors": true,
+    "no_http_5xx": true,
+    "no_console_errors": true,
+    "no_http_errors": true
+  },
+  "source_hashes_after": {
+    "正面扫描-两页.pdf": "f4c01e3dbc854f78a7e700db755d49c45fc059d92d62424ad30e3f15c01600c1",
+    "反面扫描-正序两页.pdf": "dbf0dac5065b538ef3b96a377a698522d3cf239a5cb95f041f664459a5f224c8",
+    "反面扫描-倒序两页.pdf": "6e76a9cb48e3592bbb2d7e4de94de6b3a268d54e0623ff8616a4559d1b08915c",
+    "正面扫描-三页.pdf": "f594a7fa404ac77111d2f2074904099488ce556f39cab2d8e2b7be52e273f845",
+    "正面扫描-一页.pdf": "f2939b693bef8e91f0bd2e7c881df8aedf9159b7e0fc19d53be8037a9bb31619",
+    "反面扫描-一页.pdf": "073f92a41756760a8c7d837d7b99aa5214a0a8bf05fa1b9235c79413c0be9d61",
+    "反面扫描-三页.pdf": "e16191cd16362d5f2f52941868cd115c044083ad594791d2c0399a2f804d41d4"
+  }
+}

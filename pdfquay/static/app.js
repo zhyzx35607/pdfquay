@@ -360,6 +360,14 @@ async function refreshDuplexInfo() {
     if (!response.ok) return await readError(response, "无法读取双面扫描 PDF。");
     const result = await response.json();
     if (sequence !== duplexInfoSequence) return;
+    if (result.valid === false) {
+      duplexInfo = null;
+      duplexInfoStatus = "error";
+      duplexSummary.textContent = "请检查正反面 PDF 页数后重试。";
+      duplexError.textContent = result.error || "无法生成输出顺序。";
+      updateDuplexControls();
+      return;
+    }
     duplexInfo = result;
     duplexInfoStatus = "ready";
     duplexSummary.textContent = `正面 ${result.front_pages} 页 · 背面 ${result.back_pages} 页 · 输出 ${result.output_pages} 页`;

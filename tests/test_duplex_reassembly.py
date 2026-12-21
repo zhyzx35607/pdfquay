@@ -186,11 +186,17 @@ class DuplexPageMappingTest(unittest.TestCase):
                     reassemble_duplex_pages(front_pdf, back_pdf, mapping)
 
     def test_rejects_illegal_source_page_count_difference(self):
-        front_pdf = make_pdf("front", [(200, 300, 0)])
-        back_pdf = make_pdf("back", [(240, 340, 0), (260, 360, 0)])
+        mapping = duplex_page_mapping(1, 1)
 
-        with self.assertRaises(ValueError):
-            reassemble_duplex_pages(front_pdf, back_pdf, duplex_page_mapping(1, 2))
+        for front_count, back_count in ((1, 2), (2, 3), (3, 1), (4, 2)):
+            with self.subTest(front_count=front_count, back_count=back_count):
+                front_pdf = make_pdf("front", [(200, 300, 0)] * front_count)
+                back_pdf = make_pdf("back", [(240, 340, 0)] * back_count)
+
+                with self.assertRaises(ValueError) as error:
+                    reassemble_duplex_pages(front_pdf, back_pdf, mapping)
+
+                self.assertIn("页数不匹配", str(error.exception))
 
 
 class DuplexWebTest(unittest.TestCase):
@@ -245,6 +251,7 @@ class DuplexWebTest(unittest.TestCase):
 
                 self.assertEqual(info.status_code, 200)
                 payload = info.get_json()
+                self.assertTrue(payload["valid"])
                 expected_mapping = duplex_page_mapping(
                     3,
                     2,
@@ -282,18 +289,21 @@ class DuplexWebTest(unittest.TestCase):
 
         self.assertEqual((front_pdf, back_pdf), original_sources)
 
-    def test_info_and_download_reject_mismatched_page_counts(self):
+    def test_info_reports_mismatched_page_counts_and_download_rejects_them(self):
         front_pdf = make_pdf("front", [(200, 300, 0), (220, 320, 0), (240, 340, 0)])
         back_pdf = make_pdf("back", [(260, 360, 0)])
 
-        for endpoint in ("/api/duplex/info", "/api/duplex/download"):
-            with self.subTest(endpoint=endpoint):
-                response = self._post_duplex(endpoint, front_pdf, back_pdf)
+        info = self._post_duplex("/api/duplex/info", front_pdf, back_pdf)
+        self.assertEqual(info.status_code, 200)
+        info_payload = info.get_json()
+        self.assertFalse(info_payload["valid"])
+        self.assertIn("页数不匹配", info_payload["error"])
 
-                self.assertEqual(response.status_code, 400)
-                payload = response.get_json()
-                self.assertIsInstance(payload, dict)
-                self.assertIn("页数不匹配", payload["error"])
+        download = self._post_duplex("/api/duplex/download", front_pdf, back_pdf)
+        self.assertEqual(download.status_code, 400)
+        download_payload = download.get_json()
+        self.assertIsInstance(download_payload, dict)
+        self.assertIn("页数不匹配", download_payload["error"])
 
 
 if __name__ == "__main__":

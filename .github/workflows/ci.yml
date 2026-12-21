@@ -37,4 +37,17 @@ jobs:
       - run: python scripts/smoke_pdf_merge_reorder.py
       - run: python scripts/smoke_pdf_clickable_outline.py
       - run: python scripts/smoke_duplex_scan_interleave.py
+      - run: python scripts/smoke_duplex_scan_merge.py
+        env:
+          PDFQUAY_SMOKE_EVIDENCE_DIR: ${{ runner.temp }}/duplex-scan-merge-evidence
+          TMPDIR: ${{ runner.temp }}
       - run: python -m pdfquay --help
+      - name: 上传双面扫描合并验收证据
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: duplex-scan-merge-evidence
+          path: |
+            ${{ runner.temp }}/duplex-scan-merge-evidence/*.log
+            ${{ runner.temp }}/duplex-scan-merge-evidence/*.json
+            ${{ runner.temp }}/duplex-scan-merge-evidence/*.png
