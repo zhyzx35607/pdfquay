@@ -1,65 +1,54 @@
-+ python -m pip install --no-cache-dir .
+Local workflow execution
+Interpreter: Python 3.12.3
+Temporary directory: /data/factory-tmp/auto-20261220-pdfquay-duplex-scan-merge
+Evidence directory: /data/factory-workspaces/auto-20261220-pdfquay-duplex-scan-merge/acceptance/evidence/round2/duplex-scan-merge/browser-duplex-only
+
+$ python -m pip install --no-cache-dir .
 Looking in indexes: https://mirrors.aliyun.com/pypi/simple/
-Processing ./.
+Processing /data/factory-workspaces/auto-20261220-pdfquay-duplex-scan-merge
   Installing build dependencies: started
   Installing build dependencies: finished with status 'done'
   Getting requirements to build wheel: started
   Getting requirements to build wheel: finished with status 'done'
   Preparing metadata (pyproject.toml): started
   Preparing metadata (pyproject.toml): finished with status 'done'
-Collecting Flask>=3.0 (from pdfquay==0.1.0)
-  Downloading flask-3.1.3-py3-none-any.whl (103 kB)
-Collecting PyMuPDF<2,>=1.24 (from pdfquay==0.1.0)
-  Downloading pymupdf-1.28.2-cp310-abi3-manylinux_2_28_x86_64.whl (25.8 MB)
-     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 25.8/25.8 MB 289.7 kB/s  0:01:35
-Collecting pypdf>=4 (from pdfquay==0.1.0)
-  Downloading pypdf-7.4.2-py3-none-any.whl (441 kB)
-Collecting blinker>=1.9.0 (from Flask>=3.0->pdfquay==0.1.0)
-  Downloading blinker-1.9.0-py3-none-any.whl (8.5 kB)
-Collecting click>=8.1.3 (from Flask>=3.0->pdfquay==0.1.0)
-  Downloading click-8.5.1-py3-none-any.whl (126 kB)
-Collecting itsdangerous>=2.2.0 (from Flask>=3.0->pdfquay==0.1.0)
-  Downloading itsdangerous-2.2.0-py3-none-any.whl (16 kB)
-Collecting jinja2>=3.1.2 (from Flask>=3.0->pdfquay==0.1.0)
-  Downloading jinja2-3.1.6-py3-none-any.whl (134 kB)
-Collecting markupsafe>=2.1.1 (from Flask>=3.0->pdfquay==0.1.0)
-  Downloading markupsafe-3.0.4-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (22 kB)
-Collecting werkzeug>=3.1.0 (from Flask>=3.0->pdfquay==0.1.0)
-  Downloading werkzeug-3.1.9-py3-none-any.whl (228 kB)
+Requirement already satisfied: Flask>=3.0 in /data/factory-tmp/auto-20261220-pdfquay-duplex-scan-merge/venv/lib/python3.12/site-packages (from pdfquay==0.1.0) (3.1.3)
+Requirement already satisfied: PyMuPDF<2,>=1.24 in /data/factory-tmp/auto-20261220-pdfquay-duplex-scan-merge/venv/lib/python3.12/site-packages (from pdfquay==0.1.0) (1.28.2)
+Requirement already satisfied: pypdf>=4 in /data/factory-tmp/auto-20261220-pdfquay-duplex-scan-merge/venv/lib/python3.12/site-packages (from pdfquay==0.1.0) (7.4.2)
+Requirement already satisfied: blinker>=1.9.0 in /data/factory-tmp/auto-20261220-pdfquay-duplex-scan-merge/venv/lib/python3.12/site-packages (from Flask>=3.0->pdfquay==0.1.0) (1.9.0)
+Requirement already satisfied: click>=8.1.3 in /data/factory-tmp/auto-20261220-pdfquay-duplex-scan-merge/venv/lib/python3.12/site-packages (from Flask>=3.0->pdfquay==0.1.0) (8.5.1)
+Requirement already satisfied: itsdangerous>=2.2.0 in /data/factory-tmp/auto-20261220-pdfquay-duplex-scan-merge/venv/lib/python3.12/site-packages (from Flask>=3.0->pdfquay==0.1.0) (2.2.0)
+Requirement already satisfied: jinja2>=3.1.2 in /data/factory-tmp/auto-20261220-pdfquay-duplex-scan-merge/venv/lib/python3.12/site-packages (from Flask>=3.0->pdfquay==0.1.0) (3.1.6)
+Requirement already satisfied: markupsafe>=2.1.1 in /data/factory-tmp/auto-20261220-pdfquay-duplex-scan-merge/venv/lib/python3.12/site-packages (from Flask>=3.0->pdfquay==0.1.0) (3.0.4)
+Requirement already satisfied: werkzeug>=3.1.0 in /data/factory-tmp/auto-20261220-pdfquay-duplex-scan-merge/venv/lib/python3.12/site-packages (from Flask>=3.0->pdfquay==0.1.0) (3.1.9)
 Building wheels for collected packages: pdfquay
   Building wheel for pdfquay (pyproject.toml): started
   Building wheel for pdfquay (pyproject.toml): finished with status 'done'
-  Created wheel for pdfquay: filename=pdfquay-0.1.0-py3-none-any.whl size=55820 sha256=c99bb1228c7b5e7a1fe93d012f1bbd9bc08928db374512f4d4823e399d981c2e
-  Stored in directory: /tmp/pdfquay-ci-round2-final.4y1orQ/pip-ephem-wheel-cache-mmlhnrcj/wheels/2e/71/66/a2eece2dccb3ebaf492236460810006cb77ba82a18f2e36211
+  Created wheel for pdfquay: filename=pdfquay-0.1.0-py3-none-any.whl size=55820 sha256=c531943c3e3072671ee580fd16b06ad48659cb4efcf4a3af7ec3cded6214e851
+  Stored in directory: /data/factory-tmp/auto-20261220-pdfquay-duplex-scan-merge/pip-ephem-wheel-cache-s1qqekl9/wheels/d6/47/ec/4fa123c770acf5818895b9b39f9d01ab9b79d20467b95ebb58
 Successfully built pdfquay
-Installing collected packages: pypdf, PyMuPDF, markupsafe, itsdangerous, click, blinker, werkzeug, jinja2, Flask, pdfquay
+Installing collected packages: pdfquay
+  Attempting uninstall: pdfquay
+    Found existing installation: pdfquay 0.1.0
+    Uninstalling pdfquay-0.1.0:
+      Successfully uninstalled pdfquay-0.1.0
+Successfully installed pdfquay-0.1.0
+[exit=0]
 
-Successfully installed Flask-3.1.3 PyMuPDF-1.28.2 blinker-1.9.0 click-8.5.1 itsdangerous-2.2.0 jinja2-3.1.6 markupsafe-3.0.4 pdfquay-0.1.0 pypdf-7.4.2 werkzeug-3.1.9
-
-[notice] A new release of pip is available: 26.3 -> 26.3.1
-[notice] To update, run: pip3 install --upgrade pip
-+ python -m pip install --no-cache-dir playwright
+$ python -m pip install --no-cache-dir playwright
 Looking in indexes: https://mirrors.aliyun.com/pypi/simple/
-Collecting playwright
-  Downloading playwright-1.66.1-py3-none-manylinux1_x86_64.whl (54.8 MB)
-     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 54.8/54.8 MB 404.4 kB/s  0:02:39
-Collecting greenlet<4.0.0,>=3.1.1 (from playwright)
-  Downloading greenlet-3.5.6-cp311-cp311-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl (624 kB)
-     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 624.4/624.4 kB 360.4 kB/s  0:00:01
-Installing collected packages: greenlet, playwright
+Requirement already satisfied: playwright in /data/factory-tmp/auto-20261220-pdfquay-duplex-scan-merge/venv/lib/python3.12/site-packages (1.66.1)
+Requirement already satisfied: greenlet<4.0.0,>=3.1.1 in /data/factory-tmp/auto-20261220-pdfquay-duplex-scan-merge/venv/lib/python3.12/site-packages (from playwright) (3.5.6)
+[exit=0]
 
-Successfully installed greenlet-3.5.6 playwright-1.66.1
-
-[notice] A new release of pip is available: 26.3 -> 26.3.1
-[notice] To update, run: pip3 install --upgrade pip
-+ python -m playwright install --with-deps chromium
+$ python -m playwright install --with-deps chromium
 Installing dependencies...
 Hit:1 https://dl.google.com/linux/chrome-stable/deb stable InRelease
 Hit:2 http://security.ubuntu.com/ubuntu noble-security InRelease
 Hit:3 http://archive.ubuntu.com/ubuntu noble InRelease
 Hit:4 http://archive.ubuntu.com/ubuntu noble-updates InRelease
-Hit:5 http://archive.ubuntu.com/ubuntu noble-backports InRelease
-Hit:6 https://deb.nodesource.com/node_22.x nodistro InRelease
+Hit:5 https://deb.nodesource.com/node_22.x nodistro InRelease
+Hit:6 http://archive.ubuntu.com/ubuntu noble-backports InRelease
 Reading package lists...
 Reading package lists...
 Building dependency tree...
@@ -167,8 +156,12 @@ The following packages were automatically installed and are no longer required:
   node-yallist node-yaml
 Use 'apt autoremove' to remove them.
 0 upgraded, 0 newly installed, 0 to remove and 128 not upgraded.
-+ python -m compileall -q pdfquay
-+ python -m unittest discover -s tests -v
+[exit=0]
+
+$ python -m compileall -q pdfquay
+[exit=0]
+
+$ python -m unittest discover -s tests -v
 test_generated_batches_preserve_content_geometry_and_rotation (test_batch_split.BatchSplitTest.test_generated_batches_preserve_content_geometry_and_rotation) ... ok
 test_ranges_handle_single_page_and_exact_batches (test_batch_split.BatchSplitTest.test_ranges_handle_single_page_and_exact_batches) ... ok
 test_ranges_include_final_partial_batch (test_batch_split.BatchSplitTest.test_ranges_include_final_partial_batch) ... ok
@@ -297,140 +290,167 @@ test_download_rejects_missing_and_invalid_ranges (test_page_rotation.PageRotatio
 test_download_rejects_unsupported_angles (test_page_rotation.PageRotationWebTest.test_download_rejects_unsupported_angles) ... ok
 test_download_reports_oversized_uploads (test_page_rotation.PageRotationWebTest.test_download_reports_oversized_uploads) ... ok
 test_download_rotates_only_selected_one_based_pages (test_page_rotation.PageRotationWebTest.test_download_rotates_only_selected_one_based_pages) ... ok
-test_rotation_summary_shows_selected_page_count_and_angle (test_page_rotation.PageRotationWebTest.test_rotation_summary_shows_selected_page_count_and_angle) ... 127.0.0.1 - - [20/Dec/2026 23:20:11] "GET / HTTP/1.1" 200 -
-127.0.0.1 - - [20/Dec/2026 23:20:11] "GET /static/app.css HTTP/1.1" 200 -
-127.0.0.1 - - [20/Dec/2026 23:20:11] "GET /static/app.js HTTP/1.1" 200 -
-127.0.0.1 - - [20/Dec/2026 23:20:13] "POST /api/organize/info HTTP/1.1" 200 -
-127.0.0.1 - - [20/Dec/2026 23:20:14] "POST /api/extract/info HTTP/1.1" 200 -
-127.0.0.1 - - [20/Dec/2026 23:20:14] "POST /api/outline HTTP/1.1" 200 -
-127.0.0.1 - - [20/Dec/2026 23:20:14] "POST /api/preview HTTP/1.1" 200 -
+test_rotation_summary_shows_selected_page_count_and_angle (test_page_rotation.PageRotationWebTest.test_rotation_summary_shows_selected_page_count_and_angle) ... 127.0.0.1 - - [21/Dec/2026 00:19:45] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 00:19:45] "GET /static/app.js HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 00:19:45] "GET /static/app.css HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 00:19:46] "POST /api/organize/info HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 00:19:46] "POST /api/extract/info HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 00:19:46] "POST /api/outline HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 00:19:47] "POST /api/preview HTTP/1.1" 200 -
 ok
 
 ----------------------------------------------------------------------
-Ran 95 tests in 85.815s
+Ran 95 tests in 36.411s
 
 OK
-+ python tests/e2e_smoke.py
+[exit=0]
+
+$ python tests/e2e_smoke.py
 pypdf reopened saved CLI and HTTP downloads: 5 numbered pages in BODY-PAGE-1..5 order; organizer download order verified
 PDFQuay CLI and local web smoke tests passed
-+ python scripts/smoke_pdf_metadata_edit.py
-127.0.0.1 - - [20/Dec/2026 23:20:46] "GET / HTTP/1.1" 200 -
-127.0.0.1 - - [20/Dec/2026 23:20:46] "POST /api/metadata/info HTTP/1.1" 200 -
-127.0.0.1 - - [20/Dec/2026 23:20:46] "POST /api/metadata/edit HTTP/1.1" 200 -
-127.0.0.1 - - [20/Dec/2026 23:20:46] "[31m[1mPOST /api/metadata/info HTTP/1.1[0m" 400 -
+[exit=0]
+
+$ python scripts/smoke_pdf_metadata_edit.py
+127.0.0.1 - - [21/Dec/2026 00:20:06] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 00:20:06] "POST /api/metadata/info HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 00:20:06] "POST /api/metadata/edit HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 00:20:06] "[31m[1mPOST /api/metadata/info HTTP/1.1[0m" 400 -
 invalid pdf header: b'not a'
 EOF marker not found
-127.0.0.1 - - [20/Dec/2026 23:20:46] "[31m[1mPOST /api/metadata/info HTTP/1.1[0m" 400 -
-127.0.0.1 - - [20/Dec/2026 23:20:46] "[31m[1mPOST /api/metadata/edit HTTP/1.1[0m" 400 -
+127.0.0.1 - - [21/Dec/2026 00:20:06] "[31m[1mPOST /api/metadata/info HTTP/1.1[0m" 400 -
+127.0.0.1 - - [21/Dec/2026 00:20:06] "[31m[1mPOST /api/metadata/edit HTTP/1.1[0m" 400 -
 invalid pdf header: b'not a'
 EOF marker not found
-127.0.0.1 - - [20/Dec/2026 23:20:46] "[31m[1mPOST /api/metadata/edit HTTP/1.1[0m" 400 -
-127.0.0.1 - - [20/Dec/2026 23:20:46] "[31m[1mPOST /api/metadata/edit HTTP/1.1[0m" 400 -
+127.0.0.1 - - [21/Dec/2026 00:20:06] "[31m[1mPOST /api/metadata/edit HTTP/1.1[0m" 400 -
+127.0.0.1 - - [21/Dec/2026 00:20:06] "[31m[1mPOST /api/metadata/edit HTTP/1.1[0m" 400 -
 PDFQuay metadata HTTP smoke test passed
 Edited title and author; preserved subject, pages, text, and original SHA-256
 Missing, invalid-upload, and empty-value errors contain Simplified Chinese
-+ python scripts/smoke_pdf_add_page_numbers.py
-127.0.0.1 - - [20/Dec/2026 23:20:49] "GET / HTTP/1.1" 200 -
-127.0.0.1 - - [20/Dec/2026 23:20:52] "GET / HTTP/1.1" 200 -
-127.0.0.1 - - [20/Dec/2026 23:20:52] "GET /static/app.css HTTP/1.1" 200 -
-127.0.0.1 - - [20/Dec/2026 23:20:52] "GET /static/app.js HTTP/1.1" 200 -
-127.0.0.1 - - [20/Dec/2026 23:20:53] "POST /api/organize/info HTTP/1.1" 200 -
-127.0.0.1 - - [20/Dec/2026 23:20:53] "POST /api/extract/info HTTP/1.1" 200 -
-127.0.0.1 - - [20/Dec/2026 23:20:53] "POST /api/outline HTTP/1.1" 200 -
-127.0.0.1 - - [20/Dec/2026 23:20:54] "POST /api/preview HTTP/1.1" 200 -
-127.0.0.1 - - [20/Dec/2026 23:20:54] "POST /api/preview HTTP/1.1" 200 -
-127.0.0.1 - - [20/Dec/2026 23:20:54] "POST /api/number-pages HTTP/1.1" 200 -
-127.0.0.1 - - [20/Dec/2026 23:20:54] "POST /api/preview HTTP/1.1" 200 -
-127.0.0.1 - - [20/Dec/2026 23:20:56] "POST /api/number-pages HTTP/1.1" 200 -
-127.0.0.1 - - [20/Dec/2026 23:20:56] "[31m[1mPOST /api/number-pages HTTP/1.1[0m" 400 -
-127.0.0.1 - - [20/Dec/2026 23:20:56] "[31m[1mPOST /api/number-pages HTTP/1.1[0m" 400 -
-127.0.0.1 - - [20/Dec/2026 23:20:56] "[31m[1mPOST /api/number-pages HTTP/1.1[0m" 400 -
+[exit=0]
+
+$ python scripts/smoke_pdf_add_page_numbers.py
+127.0.0.1 - - [21/Dec/2026 00:20:10] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 00:20:13] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 00:20:13] "GET /static/app.js HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 00:20:13] "GET /static/app.css HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 00:20:14] "POST /api/organize/info HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 00:20:14] "POST /api/extract/info HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 00:20:14] "POST /api/outline HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 00:20:15] "POST /api/preview HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 00:20:15] "POST /api/preview HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 00:20:16] "POST /api/preview HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 00:20:16] "POST /api/number-pages HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 00:20:16] "POST /api/number-pages HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 00:20:16] "[31m[1mPOST /api/number-pages HTTP/1.1[0m" 400 -
+127.0.0.1 - - [21/Dec/2026 00:20:16] "[31m[1mPOST /api/number-pages HTTP/1.1[0m" 400 -
+127.0.0.1 - - [21/Dec/2026 00:20:16] "[31m[1mPOST /api/number-pages HTTP/1.1[0m" 400 -
 PDFQuay 页码浏览器端到端与 HTTP 冒烟检查通过
-浏览器截图、下载 PDF 和 pypdf 核验记录：/tmp/pdfquay-ci-round2-final.4y1orQ/duplex-scan-merge-evidence
-+ python scripts/smoke_page_extract.py
+[exit=0]
+
+$ python scripts/smoke_page_extract.py
 PDFQuay page-extract HTTP smoke test passed
-+ python scripts/smoke_pdf_page_extract.py
+[exit=0]
+
+$ python scripts/smoke_pdf_page_extract.py
 PDFQuay page-extract browser smoke test passed
 pypdf verified page order [4, 2, 3, 2] and preserved source rotations
-Source SHA-256 unchanged: 8ee5d0e394c4eda5d69353fef815ffbfac15b4e2a21fb87cd47e7e234c562c13
+Source SHA-256 unchanged: 293846053fd4be15f2f64f926dcbddfa3a23f6be6711f1d4daa0c20348fb0718
 Browser console.error, pageerror, HTTP 5xx: 0
-+ python scripts/smoke_pdf_page_rotation.py
+[exit=0]
+
+$ python scripts/smoke_pdf_page_rotation.py
 PDFQuay page-rotation browser smoke test passed
 UI and API range errors matched their Chinese messages
 pypdf verified five pages in order and additive selected-page rotations
-Downloaded PDF saved to /tmp/pdfquay-ci-round2-final.4y1orQ/duplex-scan-merge-evidence/downloaded-rotated.pdf
-Screenshot saved to /tmp/pdfquay-ci-round2-final.4y1orQ/duplex-scan-merge-evidence/page-rotation-after-download.png
-Source SHA-256 unchanged: 7e86392a6ab8df2ec84367a2545058a4d72c74036dcae224d62f41124ebc7fbe
+Downloaded PDF saved to /data/factory-tmp/auto-20261220-pdfquay-duplex-scan-merge/pdfquay-page-rotation-evidence/downloaded-rotated.pdf
+Screenshot saved to /data/factory-tmp/auto-20261220-pdfquay-duplex-scan-merge/pdfquay-page-rotation-evidence/page-rotation-after-download.png
+Source SHA-256 unchanged: 3d0d0b71f83f1ad3114cb98e61461645508ebe70d9261beb23804fbd459fac3c
 Browser console.error, pageerror, HTTP 5xx: 0
-+ python scripts/smoke_pdf_rotate_selected_pages.py
+[exit=0]
+
+$ python scripts/smoke_pdf_rotate_selected_pages.py
 开始 PDF 指定页面旋转浏览器冒烟检查。
 检查通过：共 5 页；页码范围 1,3-5（第 1, 3, 4, 5 页）旋转 90°，源文件未改变。
-证据目录：/tmp/pdfquay-ci-round2-final.4y1orQ/pdfquay-rotate-selected-pages-20261220T232127Z-us4f7jzf
+证据目录：/data/factory-tmp/auto-20261220-pdfquay-duplex-scan-merge/pdfquay-rotate-selected-pages-20261221T002051Z-g634tnm5
 返回码：0
-+ python scripts/smoke_pdf_split_ranges.py
+[exit=0]
+
+$ python scripts/smoke_pdf_split_ranges.py
 PDFQuay 按页码拆分 HTTP 冒烟检查通过
-+ python scripts/smoke_pdf_batch_split.py
+[exit=0]
+
+$ python scripts/smoke_pdf_batch_split.py
 PDFQuay fixed-count batch-split browser smoke test passed
 Browser verified 7 pages at 3/page and 8/page, invalid values, and 1 page at 10/page
 ZIP verified 3/3/1 and 7/1 member counts, page content, rotations, media boxes, and crop boxes
-Seven-page ZIP extracted and independently verified at /tmp/pdfquay-ci-round2-final.4y1orQ/duplex-scan-merge-evidence/extracted-seven-page-zip
-Downloaded seven-page ZIP saved to /tmp/pdfquay-ci-round2-final.4y1orQ/duplex-scan-merge-evidence/batch-seven-pages.zip
-Downloaded oversized-batch ZIP saved to /tmp/pdfquay-ci-round2-final.4y1orQ/duplex-scan-merge-evidence/batch-seven-pages-one-file.zip
-Downloaded one-page ZIP saved to /tmp/pdfquay-ci-round2-final.4y1orQ/duplex-scan-merge-evidence/batch-one-page.zip
-Screenshots and diagnostics saved under /tmp/pdfquay-ci-round2-final.4y1orQ/duplex-scan-merge-evidence
-Service log saved to /tmp/pdfquay-ci-round2-final.4y1orQ/duplex-scan-merge-evidence/service.log (22 lines)
-Source SHA-256 unchanged: 7c8e7ce401e3b80fcdd36dc8698ba30e9aa91141c4f83f2ded37a97b88222f48; one-page source: 9f64ae4bcf561198061d0f5045c800bfb49451acf97d3902737b12dbd46b1ffa
+Seven-page ZIP extracted and independently verified at /data/factory-tmp/auto-20261220-pdfquay-duplex-scan-merge/pdfquay-batch-split-evidence/extracted-seven-page-zip
+Downloaded seven-page ZIP saved to /data/factory-tmp/auto-20261220-pdfquay-duplex-scan-merge/pdfquay-batch-split-evidence/batch-seven-pages.zip
+Downloaded oversized-batch ZIP saved to /data/factory-tmp/auto-20261220-pdfquay-duplex-scan-merge/pdfquay-batch-split-evidence/batch-seven-pages-one-file.zip
+Downloaded one-page ZIP saved to /data/factory-tmp/auto-20261220-pdfquay-duplex-scan-merge/pdfquay-batch-split-evidence/batch-one-page.zip
+Screenshots and diagnostics saved under /data/factory-tmp/auto-20261220-pdfquay-duplex-scan-merge/pdfquay-batch-split-evidence
+Service log saved to /data/factory-tmp/auto-20261220-pdfquay-duplex-scan-merge/pdfquay-batch-split-evidence/service.log (23 lines)
+Source SHA-256 unchanged: 066bde82b9ead568a00b190034eff26ed4533b371b4f5f83615622aa69f60cf0; one-page source: a063e15fda593245c5a399ae906b29c4c67be13b3baa6984fef3d6239eca484b
 Browser console.error, pageerror, HTTP 5xx: 0
-+ python scripts/smoke_bookmark_chapter_split.py
+[exit=0]
+
+$ python scripts/smoke_bookmark_chapter_split.py
 /data/factory-workspaces/auto-20261220-pdfquay-duplex-scan-merge/scripts/smoke_bookmark_chapter_split.py:129: DeprecationWarning: Passing positional arguments to PdfWriter.add_outline_item() is deprecated and will be removed in pypdf 8.0.0. Use keyword arguments instead.
   writer.add_outline_item("目标无法解析", None)
 PDFQuay bookmark chapter split browser smoke test passed
 Verified selection, preface, duplicate names, final chapter, and invalid bookmarks
-Selected ZIP saved to /tmp/pdfquay-ci-round2-final.4y1orQ/duplex-scan-merge-evidence/run-c7zczrhr/bookmark-chapter-split-selected.zip
-Complete ZIP saved to /tmp/pdfquay-ci-round2-final.4y1orQ/duplex-scan-merge-evidence/run-c7zczrhr/bookmark-chapter-split-complete.zip
-Screenshots, logs, extracted PDFs, and report saved under /tmp/pdfquay-ci-round2-final.4y1orQ/duplex-scan-merge-evidence/run-c7zczrhr
-Source SHA-256 unchanged: 354dfee2c1d6eab36217125acadd0294e4f22ed7eb35f7a92f417bfd82657b11
-+ python scripts/smoke_ordered_pdf_merge.py
+Selected ZIP saved to /data/factory-tmp/auto-20261220-pdfquay-duplex-scan-merge/pdfquay-bookmark-chapter-split-evidence/run-exzxb_qs/bookmark-chapter-split-selected.zip
+Complete ZIP saved to /data/factory-tmp/auto-20261220-pdfquay-duplex-scan-merge/pdfquay-bookmark-chapter-split-evidence/run-exzxb_qs/bookmark-chapter-split-complete.zip
+Screenshots, logs, extracted PDFs, and report saved under /data/factory-tmp/auto-20261220-pdfquay-duplex-scan-merge/pdfquay-bookmark-chapter-split-evidence/run-exzxb_qs
+Source SHA-256 unchanged: 3b289aee5248bdcb0eb6d023063e6b23830ddde6338013daa21adfe2048678ae
+[exit=0]
+
+$ python scripts/smoke_ordered_pdf_merge.py
 PDFQuay 有序合并 HTTP 冒烟测试通过
-+ python scripts/smoke_pdf_merge_reorder.py
+[exit=0]
+
+$ python scripts/smoke_pdf_merge_reorder.py
 PDFQuay 文件与页面顺序 Playwright 浏览器冒烟测试通过
-+ python scripts/smoke_pdf_clickable_outline.py
-2026-12-20 23:22:53,403 INFO Evidence directory: /tmp/pdfquay-ci-round2-final.4y1orQ/pdfquay-clickable-outline-9qo55500
-2026-12-20 23:22:53,478 INFO Created 5-page source fixture with an existing outline
-2026-12-20 23:22:55,306 INFO Local service is ready at http://127.0.0.1:38113
-2026-12-20 23:23:00,764 INFO Browser uploaded the real source PDF and loaded its outline
-2026-12-20 23:23:03,887 INFO Browser added outline rows in order with pages: [1, 4, 3]
-2026-12-20 23:23:04,784 INFO Browser showed feedback for an empty outline title
-2026-12-20 23:23:06,170 INFO Browser showed feedback for an out-of-range outline page
-2026-12-20 23:23:10,306 INFO Browser verified accurate jumps for all original and added bookmarks
-2026-12-20 23:23:11,597 INFO Browser deleted the final added outline row and preserved the remaining order
-2026-12-20 23:23:13,199 INFO Browser showed feedback for an empty outline
-2026-12-20 23:23:13,498 INFO Browser outline PDF download saved to /tmp/pdfquay-ci-round2-final.4y1orQ/pdfquay-clickable-outline-9qo55500/outline-ui.pdf
-2026-12-20 23:23:13,605 INFO Outline download contains the expected pages, rotations, and bookmarks
-2026-12-20 23:23:13,688 INFO Split API returned the expected page groups
-2026-12-20 23:23:13,778 INFO Merge API returned the source and secondary pages in upload order
-2026-12-20 23:23:13,867 INFO Rotation API changed only selected pages and retained existing rotation
-2026-12-20 23:23:13,890 INFO Outline API rejected an empty outline with the expected error
-2026-12-20 23:23:13,890 INFO Source fixture SHA256 remains unchanged: ab15829bb606bdeffecc55b232ab80a7f5d2808ada7375044d3b2daced836f71
-2026-12-20 23:23:13,890 INFO All clickable outline smoke checks passed
-+ python scripts/smoke_duplex_scan_interleave.py
-PDFQuay duplex reassembly browser smoke test passed: /tmp/pdfquay-ci-round2-final.4y1orQ/duplex-scan-merge-evidence
-证据目录：/tmp/pdfquay-ci-round2-final.4y1orQ/duplex-scan-merge-evidence
+[exit=0]
+
+$ python scripts/smoke_pdf_clickable_outline.py
+2026-12-21 00:22:10,174 INFO Evidence directory: /data/factory-tmp/auto-20261220-pdfquay-duplex-scan-merge/pdfquay-clickable-outline-7py9uebk
+2026-12-21 00:22:10,246 INFO Created 5-page source fixture with an existing outline
+2026-12-21 00:22:13,346 INFO Local service is ready at http://127.0.0.1:38419
+2026-12-21 00:22:19,359 INFO Browser uploaded the real source PDF and loaded its outline
+2026-12-21 00:22:24,543 INFO Browser added outline rows in order with pages: [1, 4, 3]
+2026-12-21 00:22:26,042 INFO Browser showed feedback for an empty outline title
+2026-12-21 00:22:27,343 INFO Browser showed feedback for an out-of-range outline page
+2026-12-21 00:22:31,558 INFO Browser verified accurate jumps for all original and added bookmarks
+2026-12-21 00:22:33,339 INFO Browser deleted the final added outline row and preserved the remaining order
+2026-12-21 00:22:34,948 INFO Browser showed feedback for an empty outline
+2026-12-21 00:22:35,448 INFO Browser outline PDF download saved to /data/factory-tmp/auto-20261220-pdfquay-duplex-scan-merge/pdfquay-clickable-outline-7py9uebk/outline-ui.pdf
+2026-12-21 00:22:35,543 INFO Outline download contains the expected pages, rotations, and bookmarks
+2026-12-21 00:22:35,669 INFO Split API returned the expected page groups
+2026-12-21 00:22:35,756 INFO Merge API returned the source and secondary pages in upload order
+2026-12-21 00:22:35,928 INFO Rotation API changed only selected pages and retained existing rotation
+2026-12-21 00:22:35,950 INFO Outline API rejected an empty outline with the expected error
+2026-12-21 00:22:35,950 INFO Source fixture SHA256 remains unchanged: 7e20dba8f5a17f66a1dd065898b43194462f409e16c6879c885874ec5032133e
+2026-12-21 00:22:35,951 INFO All clickable outline smoke checks passed
+[exit=0]
+
+$ python scripts/smoke_duplex_scan_interleave.py
+PDFQuay duplex reassembly browser smoke test passed: /data/factory-tmp/auto-20261220-pdfquay-duplex-scan-merge/pdfquay-duplex-reassemble-ytmamne6
+证据目录：/data/factory-tmp/auto-20261220-pdfquay-duplex-scan-merge/pdfquay-duplex-reassemble-ytmamne6
 实际 HTTP 请求：
-  POST http://127.0.0.1:38741/api/duplex/download -> HTTP 200
-  POST http://127.0.0.1:38741/api/duplex/download -> HTTP 200
-  POST http://127.0.0.1:38741/api/duplex/download -> HTTP 200
-  POST http://127.0.0.1:38741/api/duplex/info -> HTTP 200
-  POST http://127.0.0.1:38741/api/duplex/info -> HTTP 200
-  POST http://127.0.0.1:38741/api/duplex/info -> HTTP 200
-  POST http://127.0.0.1:38741/api/duplex/info -> HTTP 200
-下载产物（same_order）：/tmp/pdfquay-ci-round2-final.4y1orQ/duplex-scan-merge-evidence/download-same-order.pdf
+  POST http://127.0.0.1:34151/api/duplex/download -> HTTP 200
+  POST http://127.0.0.1:34151/api/duplex/download -> HTTP 200
+  POST http://127.0.0.1:34151/api/duplex/download -> HTTP 200
+  POST http://127.0.0.1:34151/api/duplex/info -> HTTP 200
+  POST http://127.0.0.1:34151/api/duplex/info -> HTTP 200
+  POST http://127.0.0.1:34151/api/duplex/info -> HTTP 200
+  POST http://127.0.0.1:34151/api/duplex/info -> HTTP 200
+下载产物（same_order）：/data/factory-tmp/auto-20261220-pdfquay-duplex-scan-merge/pdfquay-duplex-reassemble-ytmamne6/download-same-order.pdf
   独立读取输出页码：1、2、3、4、5、6
   独立读取来源标记：FRONT-1、BACK-2、FRONT-3、BACK-4、FRONT-5、BACK-6
-下载产物（reverse_order）：/tmp/pdfquay-ci-round2-final.4y1orQ/duplex-scan-merge-evidence/download-reverse-order.pdf
+下载产物（reverse_order）：/data/factory-tmp/auto-20261220-pdfquay-duplex-scan-merge/pdfquay-duplex-reassemble-ytmamne6/download-reverse-order.pdf
   独立读取输出页码：1、2、3、4、5、6
   独立读取来源标记：FRONT-1、BACK-2、FRONT-3、BACK-4、FRONT-5、BACK-6
-下载产物（reverse_with_one_extra_front）：/tmp/pdfquay-ci-round2-final.4y1orQ/duplex-scan-merge-evidence/download-reverse-one-extra-front.pdf
+下载产物（reverse_with_one_extra_front）：/data/factory-tmp/auto-20261220-pdfquay-duplex-scan-merge/pdfquay-duplex-reassemble-ytmamne6/download-reverse-one-extra-front.pdf
   独立读取输出页码：1、2、3、4、5
   独立读取来源标记：FRONT-1、BACK-2、FRONT-3、BACK-4、FRONT-5
 关键断言：
@@ -447,8 +467,10 @@ PDFQuay duplex reassembly browser smoke test passed: /tmp/pdfquay-ci-round2-fina
   invalid_count_ui_no_download_event: 通过
   invalid_count_ui_no_download_request: 通过
   source_hashes_unchanged: 通过
-+ python scripts/smoke_duplex_scan_merge.py
-双面扫描合并真实浏览器验收通过：/tmp/pdfquay-ci-round2-final.4y1orQ/duplex-scan-merge-evidence
+[exit=0]
+
+$ env PDFQUAY_SMOKE_EVIDENCE_DIR='/data/factory-workspaces/auto-20261220-pdfquay-duplex-scan-merge/acceptance/evidence/round2/duplex-scan-merge/browser-duplex-only' TMPDIR='/data/factory-tmp/auto-20261220-pdfquay-duplex-scan-merge' python scripts/smoke_duplex_scan_merge.py
+双面扫描合并真实浏览器验收通过：/data/factory-workspaces/auto-20261220-pdfquay-duplex-scan-merge/acceptance/evidence/round2/duplex-scan-merge/browser-duplex-only
 two_pages_default_forward：FRONT-1、BACK-1、FRONT-2、BACK-2
 reverse_file_unchecked：FRONT-1、BACK-2、FRONT-2、BACK-1
 reverse_file_checked：FRONT-1、BACK-1、FRONT-2、BACK-2
@@ -456,8 +478,10 @@ three_plus_two：FRONT-1、BACK-1、FRONT-2、BACK-2、FRONT-3
 正面1页-反面3页：提示明确；下载按钮禁用；下载事件/请求均为 0/0
 正面3页-反面1页：提示明确；下载按钮禁用；下载事件/请求均为 0/0
 浏览器 console.error：
-日志、JSON 结果及截图：/tmp/pdfquay-ci-round2-final.4y1orQ/duplex-scan-merge-evidence
-+ python -m pdfquay --help
+日志、JSON 结果及截图：/data/factory-workspaces/auto-20261220-pdfquay-duplex-scan-merge/acceptance/evidence/round2/duplex-scan-merge/browser-duplex-only
+[exit=0]
+
+$ python -m pdfquay --help
 usage: pdfquay [-h] {number-pages,organize,extract-pages,serve} ...
 
 在本机整理 PDF 文件。
@@ -471,4 +495,6 @@ positional arguments:
 
 options:
   -h, --help            显示帮助并退出
-WORKFLOW_EXIT_CODE=0
+[exit=0]
+
+Workflow run commands: all passed

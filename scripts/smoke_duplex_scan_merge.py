@@ -28,6 +28,7 @@ def save_ui_download(
     back_path: Path,
     reverse_back: bool,
     evidence: Path,
+    temporary: Path,
     name: str,
 ) -> dict[str, Any]:
     front_count = len(PdfReader(front_path).pages)
@@ -42,7 +43,7 @@ def save_ui_download(
     button = flow.download_button(page)
     visible = flow.wait_for_ui_mapping(page, button, expected)
     screenshot_path = evidence / f"{name}-preview.png"
-    download_path = evidence / f"{name}-download.pdf"
+    download_path = temporary / f"{name}-download.pdf"
     page.screenshot(path=screenshot_path, full_page=True)
     with page.expect_download(timeout=30000) as download_event:
         button.click()
@@ -73,7 +74,6 @@ def save_ui_download(
     }
     return {
         "screenshot": str(screenshot_path),
-        "download_path": str(download_path),
         "preview_mapping": visible["mapping"],
         **downloaded,
     }
@@ -121,25 +121,52 @@ def write_evidence(
 
 def main() -> Path:
     evidence = flow.evidence_directory()
-    front_two = evidence / "正面扫描-两页.pdf"
-    back_forward = evidence / "反面扫描-正序两页.pdf"
-    back_reverse = evidence / "反面扫描-倒序两页.pdf"
-    front_three = evidence / "正面扫描-三页.pdf"
-    front_one = evidence / "正面扫描-一页.pdf"
-    back_one = evidence / "反面扫描-一页.pdf"
-    back_three = evidence / "反面扫描-三页.pdf"
-    sources = {
-        front_two: ("FRONT", (1, 2)),
-        back_forward: ("BACK", (1, 2)),
-        back_reverse: ("BACK", (2, 1)),
-        front_three: ("FRONT", (1, 2, 3)),
-        front_one: ("FRONT", (1,)),
-        back_one: ("BACK", (1,)),
-        back_three: ("BACK", (1, 2, 3)),
-    }
-    for path, (side, markers) in sources.items():
-        flow.create_pdf(path, side, markers)
-    source_bytes_before = {path: path.read_bytes() for path in sources}
+    with tempfile.TemporaryDirectory(
+        prefix="pdfquay-duplex-merge-inputs-", dir=os.environ.get("TMPDIR")
+    ) as temporary:
+        workspace = Path(temporary)
+        front_two = workspace / "正面扫描-两页.pdf"
+        back_forward = workspace / "反面扫描-正序两页.pdf"
+        back_reverse = workspace / "反面扫描-倒序两页.pdf"
+        front_three = workspace / "正面扫描-三页.pdf"
+        front_one = workspace / "正面扫描-一页.pdf"
+        back_one = workspace / "反面扫描-一页.pdf"
+        back_three = workspace / "反面扫描-三页.pdf"
+        sources = {
+            "front_two": (front_two, "FRONT", (1, 2)),
+            "back_forward": (back_forward, "BACK", (1, 2)),
+            "back_reverse": (back_reverse, "BACK", (2, 1)),
+            "front_three": (front_three, "FRONT", (1, 2, 3)),
+            "front_one": (front_one, "FRONT", (1,)),
+            "back_one": (back_one, "BACK", (1,)),
+            "back_three": (back_three, "BACK", (1, 2, 3)),
+        }
+        for path, side, markers in sources.values():
+            flow.create_pdf(path, side, markers)
+        source_bytes_before = {
+            path: path.read_bytes() for path, _, _ in sources.values()
+        }
+        return _run_smoke(
+            evidence,
+            workspace,
+            {name: path for name, (path, _, _) in sources.items()},
+            source_bytes_before,
+        )
+
+
+def _run_smoke(
+    evidence: Path,
+    temporary: Path,
+    sources: dict[str, Path],
+    source_bytes_before: dict[Path, bytes],
+) -> Path:
+    front_two = sources["front_two"]
+    back_forward = sources["back_forward"]
+    back_reverse = sources["back_reverse"]
+    front_three = sources["front_three"]
+    front_one = sources["front_one"]
+    back_one = sources["back_one"]
+    back_three = sources["back_three"]
 
     summary: dict[str, Any] = {
         "evidence_directory": str(evidence),
@@ -166,8 +193,8 @@ def main() -> Path:
 
     with tempfile.TemporaryDirectory(
         prefix="pdfquay-duplex-merge-server-", dir=environment.get("TMPDIR")
-    ) as temporary:
-        server_temporary = Path(temporary) / "server-temp"
+    ) as server_temp_directory:
+        server_temporary = Path(server_temp_directory) / "server-temp"
         server_temporary.mkdir()
         environment["TMPDIR"] = str(server_temporary)
         process = subprocess.Popen(
@@ -235,6 +262,7 @@ def main() -> Path:
                         back_forward,
                         False,
                         evidence,
+                        temporary,
                         "2加2-默认正序",
                     )
 
@@ -252,6 +280,7 @@ def main() -> Path:
                         back_reverse,
                         False,
                         evidence,
+                        temporary,
                         "2加2-倒序扫描文件-选项关闭",
                     )
                     reverse_control.set_checked(True)
@@ -266,6 +295,7 @@ def main() -> Path:
                         back_reverse,
                         True,
                         evidence,
+                        temporary,
                         "2加2-倒序扫描文件-选项开启",
                     )
 
@@ -278,6 +308,7 @@ def main() -> Path:
                         back_forward,
                         False,
                         evidence,
+                        temporary,
                         "3加2-保留最后正面",
                     )
                     three_plus_two_pages = summary["cases"]["three_plus_two"]["pages"]
@@ -334,7 +365,7 @@ def main() -> Path:
             summary["http_errors"] = http_errors
             summary["source_hashes_after"] = {
                 path.name: hashlib.sha256(path.read_bytes()).hexdigest()
-                for path in sources
+                for path in sources.values()
             }
             summary["checks"]["source_bytes_unchanged"] = all(
                 path.read_bytes() == content
