@@ -209,12 +209,12 @@ def run_browser_flow(url: str, source_paths: dict[str, Path], download_path: Pat
             assert [
                 row.locator(".merge-file-copy strong").inner_text() for row in file_rows.all()
             ] == ["merge_A.pdf", "merge_B.pdf"], "多选文件未按选取顺序显示"
-            assert [
+            assert all(
                 row.locator(".merge-file-copy small").inner_text().endswith(
                     f"· {SOURCE_PAGE_COUNTS[marker]} 页"
                 )
                 for (marker, _filename), row in zip(SOURCES, file_rows.all(), strict=True)
-            ], "文件列表未显示各 PDF 的实际页数"
+            ), "文件列表未显示各 PDF 的实际页数"
             assert "源页面 5 页，输出 5 页" in page.locator("#merge-summary").inner_text()
             assert not page.locator("#download-merged").is_disabled(), "合并下载按钮未启用"
 

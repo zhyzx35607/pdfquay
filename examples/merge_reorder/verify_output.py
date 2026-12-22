@@ -43,12 +43,22 @@ def main() -> None:
 
     for filename, expected in EXPECTED_INPUTS.items():
         actual = page_markers(arguments.samples_dir / filename)
+        if len(actual) != len(expected):
+            raise SystemExit(
+                f"输入 {filename} 页数校验失败：预期 {len(expected)} 页，"
+                f"实际 {len(actual)} 页。"
+            )
         if actual != expected:
             raise SystemExit(
                 f"输入 {filename} 校验失败：预期 {expected}，实际 {actual}。"
             )
 
     actual_output = page_markers(arguments.output_pdf)
+    if len(actual_output) != len(EXPECTED_OUTPUT):
+        raise SystemExit(
+            f"合并结果页数校验失败：预期 {len(EXPECTED_OUTPUT)} 页，"
+            f"实际 {len(actual_output)} 页。"
+        )
     if actual_output != EXPECTED_OUTPUT:
         raise SystemExit(
             f"合并结果页序或内容不符：预期 {EXPECTED_OUTPUT}，实际 {actual_output}。"
