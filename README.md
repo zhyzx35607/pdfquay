@@ -11,7 +11,7 @@ pdfquay 是一款在本机运行的 PDF 整理工具。你可以重组分别扫�
 - **有序合并：**网页端可按文件顺序合并 PDF，并保留每个文件内部的原页序；需要交错单页时，也可使用页面级重排和输出页预览。HTTP API 支持跨文件页面级重排。
 - **章节导航：**为每个书签指定目标页；点击书签可定位到对应页面预览，导出的 PDF 可在常见阅读器中通过书签跳转。
 - **按页码抽取：**填写单页或页码范围，检查展开后的最终页序，按输出顺序逐页预览，再下载一个只含所选页面的新 PDF。
-- **指定页面旋转：**按原 PDF 页码选择页面，确认已选页数和顺时针旋转角度后，下载保留全部页面的新 PDF。
+- **指定页面旋转：**按原 PDF 页码填写单页、升序范围或逗号组合，选择顺时针 90°、180° 或 270°，下载保留全部页面和原页序的新 PDF。
 - **页面拆分：**分别指定多个页码范围，将每个范围导出为独立 PDF，并打包成 ZIP 下载；原始文件保持不变。
 - **固定页数分卷：**指定每卷页数后，按原始顺序自动连续分卷并打包成 ZIP；最后一卷可以少于设定页数，原始文件保持不变。
 - **页面整理：**拖动页面卡片调整顺序，旋转倒置页面，移除多余页面并撤回本次移除；卡片显示原页码和当前输出顺序，导出前可检查最终顺序。
@@ -34,7 +34,23 @@ python -m pip install .
 pdfquay serve --host 127.0.0.1 --port 8000
 ```
 
-打开 <http://127.0.0.1:8000> 即可使用。安装完成后，可以直接运行 `pdfquay serve` 启动网页工具；也可以运行 `python -m pdfquay serve`。
+安装完成后，继续参阅“快速开始”启动网页工具。
+
+## 快速开始
+
+已安装项目并激活上述虚拟环境后，运行一条命令即可启动本机网页工具：
+
+```bash
+pdfquay serve --host 127.0.0.1 --port 8000
+```
+
+也可以使用 Python 模块入口启动：
+
+```bash
+python -m pdfquay serve --host 127.0.0.1 --port 8000
+```
+
+然后打开 <http://127.0.0.1:8000>。
 
 ## 按顺序合并多个 PDF
 
@@ -349,7 +365,7 @@ pdfquay extract-pages input.pdf --pages "2-4,7,10-12" -o extracted.pdf
 
 ### 本地复验
 
-按“安装与启动”安装项目并激活虚拟环境，然后在仓库根目录运行以下命令。脚本自行启动临时本机服务，并复用预装的兼容 Chromium。若浏览器缓存位于自定义目录，可用 `PLAYWRIGHT_BROWSERS_PATH` 指定路径。
+按“安装与启动”安装项目并激活虚拟环境，安装 Playwright Python 包，并确保环境已有兼容 Chromium，然后在仓库根目录运行以下命令。脚本自行启动临时本机服务并复用该浏览器。若浏览器缓存位于自定义目录，可用 `PLAYWRIGHT_BROWSERS_PATH` 指定路径。
 
 ```bash
 python -m pip install playwright
@@ -674,6 +690,7 @@ python scripts/smoke_pdf_page_extract.py
 python scripts/smoke_pdfquay_extract_pages.py
 python scripts/smoke_pdf_page_rotation.py
 python scripts/smoke_pdf_rotate_selected_pages.py
+python scripts/smoke_pdfquay_page_rotation.py
 python scripts/smoke_pdf_split_ranges.py
 python scripts/smoke_pdf_batch_split.py
 python scripts/smoke_bookmark_chapter_split.py
@@ -704,6 +721,8 @@ python -m pdfquay --help
 `scripts/smoke_pdf_page_rotation.py` 通过本机 HTTP 服务验证按页码范围旋转页面的下载结果、页面顺序、旋转角度及原始文件完整性，并确认临时文件已清理。
 
 `scripts/smoke_pdf_rotate_selected_pages.py` 使用真实浏览器检查组合页码范围的 90° 旋转和下载，保留截图、下载文件、退出码和逐页结果。
+
+`scripts/smoke_pdfquay_page_rotation.py` 同时通过真实 HTTP 请求和 Playwright 浏览器流程启动本机服务、上传五页合成 PDF、下载处理结果，并核对第 2、4 页旋转 90° 后的角度、未选页面内容、页序、PDF 可读取性及源文件哈希。
 
 `scripts/smoke_pdf_split_pages.py` 是页面拆分的 HTTP 冒烟检查：通过真实本机 HTTP 请求验证 ZIP 中每个 PDF 的页数、页面内容及顺序，检查无效格式和越界页码均返回 HTTP 400 与明确中文提示，并确认原始文件未被修改。
 
