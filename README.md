@@ -266,6 +266,7 @@ python scripts/smoke_duplex_scan_merge.py
 按上方“安装与启动”安装项目并运行 `pdfquay serve --host 127.0.0.1 --port 8000`；此功能沿用项目服务，不需要单独的启动流程。`examples/page_extract/` 提供生成脚本和说明，不直接存放 PDF。先在仓库根目录生成带有 `PAGE-1` 至 `PAGE-5` 标识的脱敏示例到 `$TMPDIR`：
 
 ```bash
+export TMPDIR="${TMPDIR:-/tmp}"
 python examples/page_extract/generate_sample.py "$TMPDIR/page_extract_sample.pdf"
 ```
 
@@ -287,7 +288,7 @@ python examples/page_extract/generate_sample.py "$TMPDIR/page_extract_sample.pdf
 ```bash
 python -m pip install playwright
 export PLAYWRIGHT_BROWSERS_PATH=/root/.cache/ms-playwright
-python scripts/smoke_pdfquay_extract_pages.py
+python scripts/smoke_pdfquay_page_extract.py
 ```
 
 检查必须复用 `/root/.cache/ms-playwright` 中预装且兼容的 Chromium，不得下载或安装浏览器；找不到兼容版本时检查会失败。脚本自行启动临时本机服务，无需另行运行 `pdfquay serve`，并使用本地带标识的五页样例验证真实网页中的页序、预览和下载流程。证据保存在 `$TMPDIR` 下新建的 `pdfquay-extract-selected-pages-*` 目录中（未设置 `TMPDIR` 时使用系统临时目录），包含截图、输入与下载 PDF、服务和浏览器日志以及 `verification.json`。如需选择证据根目录，在运行前设置 `TMPDIR`；最终路径以终端输出的 `Evidence directory` 为准。
@@ -687,7 +688,7 @@ python scripts/smoke_pdf_metadata_edit.py
 python scripts/smoke_pdf_add_page_numbers.py
 python scripts/smoke_page_extract.py
 python scripts/smoke_pdf_page_extract.py
-python scripts/smoke_pdfquay_extract_pages.py
+python scripts/smoke_pdfquay_page_extract.py
 python scripts/smoke_pdf_page_rotation.py
 python scripts/smoke_pdf_rotate_selected_pages.py
 python scripts/smoke_pdfquay_page_rotation.py

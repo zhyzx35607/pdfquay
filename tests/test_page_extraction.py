@@ -7,12 +7,14 @@ import io
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 import zipfile
 from pathlib import Path
 
 import pymupdf
 from pypdf import PdfReader, PdfWriter
+from werkzeug.serving import make_server
 
 from pdfquay.core import (
     extract_pages,
@@ -21,6 +23,11 @@ from pdfquay.core import (
     split_pages_bytes,
 )
 from pdfquay.web import create_app
+
+try:
+    from playwright.sync_api import sync_playwright
+except ImportError:
+    sync_playwright = None
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -314,6 +321,70 @@ class PageExtractionWebTest(ExtractionFixture):
                 self.assert_chinese_error(self.post(
                     "/api/extract/preview", {"ranges": "5,2,2", "page": position}
                 ))
+
+
+@unittest.skipIf(sync_playwright is None, "Playwright is an optional test dependency")
+class PageExtractionBrowserTest(ExtractionFixture):
+    def test_changed_range_discards_an_in_flight_download(self):
+        with sync_playwright() as playwright:
+            try:
+                browser = playwright.chromium.launch(headless=True)
+            except Exception as error:
+                self.skipTest(f"No compatible Playwright Chromium is available: {error}")
+
+            server = make_server("127.0.0.1", 0, create_app(), threaded=True)
+            server_thread = threading.Thread(target=server.serve_forever, daemon=True)
+            server_thread.start()
+            context = None
+            try:
+                context = browser.new_context()
+                page = context.new_page()
+                page.goto(
+                    f"http://127.0.0.1:{server.server_port}",
+                    wait_until="domcontentloaded",
+                )
+                page.locator(".tool-tab[data-tool='extract']").click()
+                page.locator("#file-input").set_input_files(str(self.source))
+                page.wait_for_function(
+                    "document.querySelector('#download-extracted').disabled === false"
+                )
+
+                pending_downloads = []
+                downloads = []
+                page.route(
+                    "**/api/extract/download",
+                    lambda route: pending_downloads.append(route),
+                )
+                page.on("download", lambda download: downloads.append(download))
+                page.locator("#download-extracted").click()
+                self.assertEqual(len(pending_downloads), 1)
+
+                page.locator("#extract-ranges").fill("2")
+                page.wait_for_function(
+                    "document.querySelector('#page-count').textContent.trim() === '1 个输出页面'"
+                )
+                pending_downloads[0].fulfill(
+                    status=200,
+                    content_type="application/pdf",
+                    body=extract_pages_bytes(self.source_data, [0, 1, 2, 3, 4]),
+                )
+
+                page.wait_for_function(
+                    "document.querySelector('#download-extracted').disabled === false"
+                )
+                page.wait_for_timeout(100)
+                self.assertEqual(downloads, [])
+                self.assertEqual(page.locator("#extract-ranges").input_value(), "2")
+                self.assertEqual(
+                    page.locator("#extract-page-list li").all_text_contents(),
+                    ["输出第 1 页，原 PDF 第 2 页"],
+                )
+            finally:
+                if context is not None:
+                    context.close()
+                server.shutdown()
+                server_thread.join()
+                browser.close()
 
 
 if __name__ == "__main__":
