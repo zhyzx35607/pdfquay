@@ -494,45 +494,36 @@ python scripts/smoke_pdf_batch_split.py
 pdfquay serve --host 127.0.0.1 --port 8000
 ```
 
-在另一个终端中运行以下代码，生成一个 10 页、含两个一级章节书签的本地样例 PDF。书签起始页为第 3 页和第 7 页，因此预期拆分范围为 `1-2`、`3-6` 和 `7-10`：
+在另一个终端中把合成样例生成到仓库外。它有 12 页，三个一级章节书签分别从物理第 3、7、9 页开始，并含有不单独拆分的二级书签。预期范围是前置内容 `1-2`、第一章 `3-6`、第二章 `7-8` 和第三章 `9-12`：
 
 ```bash
-python - <<'PY'
-import pymupdf
-
-with pymupdf.open() as document:
-    for page_number in range(1, 11):
-        page = document.new_page()
-        page.insert_text((72, 72), f"章节拆分样例 · 第 {page_number} 页")
-    document.set_toc([
-        [1, "第一章 绪论", 3],
-        [1, "第二章 方法", 7],
-    ])
-    document.save("章节样例.pdf")
-PY
+python examples/bookmark_chapters/generate_sample.py "${TMPDIR:?请先将 TMPDIR 指向仓库外的临时目录}/bookmark_chapters_sample.pdf"
 ```
+
+样例生成脚本会拒绝写入仓库内路径或覆盖已有文件。物理页码按 PDF 页面顺序从第一页计数，并不一定等于页面上印刷的页码。拆分只使用一级书签；嵌套书签不会独立生成拆分项目。没有可用一级书签时无法按章节拆分；上传内容上限为 50 MiB，处理在本机完成。
 
 ### 网页操作
 
-1. 打开 <http://127.0.0.1:8000>，选择“拆分 PDF”，再选择“按章节书签拆分”。
-2. 上传 `章节样例.pdf`，等待章节列表显示目标页和范围；示例应列出“前置内容”第 1–2 页、“第一章 绪论”第 3–6 页和“第二章 方法”第 7–10 页。
+1. 打开 <http://127.0.0.1:8000>，选择“拆分 PDF”，再选择“按一级书签拆分”。
+2. 上传 `bookmark_chapters_sample.pdf`，等待章节列表显示目标页和范围；示例应列出“前置内容”第 1–2 页、“第一章 绪论”第 3–6 页、“第二章 方法”第 7–8 页和“第三章 结论”第 9–12 页。
 3. 默认会选中所有可拆分项目。可取消不需要的项目；至少保留一个勾选项后，点击“下载拆分文件 ZIP”。
 4. 解压下载的 ZIP，每个选中的章节或前置内容对应一个独立 PDF。原始文件不会被覆盖或修改。
 
 ### HTTP 接口
 
-预览和下载均使用 `POST` 与 `multipart/form-data`。`/api/split/bookmarks/preview` 接收 `file` 并返回可拆分项目及其范围；`/api/split/bookmarks/download` 接收同一个 `file` 和一个或多个重复的 `item_ids` 字段，返回 ZIP。可先查看样例的拆分项目，再下载前置内容和两个章节：
+预览和下载均使用 `POST` 与 `multipart/form-data`。`/api/split/bookmarks/preview` 接收 `file` 并返回可拆分项目及其范围；`/api/split/bookmarks/download` 接收同一个 `file` 和一个或多个重复的 `item_ids` 字段，返回 ZIP。可先查看样例的拆分项目，再下载前置内容和三个章节：
 
 ```bash
 curl -f -X POST http://127.0.0.1:8000/api/split/bookmarks/preview \
-  -F 'file=@章节样例.pdf' \
+  -F "file=@${TMPDIR:?请先将 TMPDIR 指向仓库外的临时目录}/bookmark_chapters_sample.pdf" \
   -o 章节拆分预览.json
 
 curl -f -X POST http://127.0.0.1:8000/api/split/bookmarks/download \
-  -F 'file=@章节样例.pdf' \
+  -F "file=@${TMPDIR:?请先将 TMPDIR 指向仓库外的临时目录}/bookmark_chapters_sample.pdf" \
   -F 'item_ids=preface' \
   -F 'item_ids=chapter-1' \
   -F 'item_ids=chapter-2' \
+  -F 'item_ids=chapter-3' \
   -o 章节拆分.zip
 ```
 
@@ -540,13 +531,13 @@ curl -f -X POST http://127.0.0.1:8000/api/split/bookmarks/download \
 
 ### 冒烟检查
 
-安装项目依赖后，从仓库根目录运行新的章节 ZIP 冒烟检查：
+在支持本地启动参数的环境中，从仓库根目录运行章节拆分冒烟检查：
 
 ```bash
-python scripts/smoke_bookmark_chapter_zip.py
+python scripts/smoke_pdfquay_bookmark_chapters.py --launch
 ```
 
-完整 CI 也会运行此命令；现有 `scripts/smoke_bookmark_chapter_split.py` 检查仍保留。
+此命令用于本地验证章节拆分流程；完整 CI 中现有的 `scripts/smoke_bookmark_chapter_split.py` 和 `scripts/smoke_bookmark_chapter_zip.py` 检查仍保留。
 
 ## 查看和编辑 PDF 元数据
 
@@ -719,6 +710,8 @@ python -m pdfquay --help
 `scripts/smoke_bookmark_chapter_split.py` 验证按一级书签起点拆分章节的页码范围、ZIP 下载结果和输入错误响应，并确认原始 PDF 未被修改。
 
 `scripts/smoke_bookmark_chapter_zip.py` 是章节 ZIP 拆分的新增冒烟检查；也可按本节“按章节书签拆分 PDF”的说明单独运行。
+
+章节拆分样例可用 `examples/bookmark_chapters/generate_sample.py` 生成；本地流程冒烟检查命令为 `python scripts/smoke_pdfquay_bookmark_chapters.py --launch`。
 
 `scripts/smoke_ordered_pdf_merge.py` 是有序合并的 HTTP 冒烟检查：通过重复的 `files` 表单字段按指定顺序上传多个 PDF，检查下载响应、合并后页面标记的顺序、无效文件的中文错误响应，以及原始文件是否保持不变。
 
