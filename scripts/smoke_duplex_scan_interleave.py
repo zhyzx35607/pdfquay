@@ -656,6 +656,17 @@ def run_ui_invalid_count(
     hint = page.get_by_text(INVALID_COUNT_ERROR, exact=True)
     hint.wait_for(state="visible", timeout=30000)
     assert hint.is_visible(), f"The invalid-count hint is not visible: {INVALID_COUNT_ERROR}"
+    selected_files = {
+        side: inputs.nth(input_indexes[side]).evaluate(
+            "(input) => Array.from(input.files, (file) => ({name: file.name, size: file.size}))"
+        )
+        for side in ("front", "back")
+    }
+    expected_files = {
+        side: [{"name": input_paths[side].name, "size": input_paths[side].stat().st_size}]
+        for side in ("front", "back")
+    }
+    assert selected_files == expected_files, (selected_files, expected_files)
     page.screenshot(path=screenshot_path, full_page=True)
     button = download_button(page)
     is_download_enabled = button.is_enabled()
@@ -694,6 +705,8 @@ def run_ui_invalid_count(
     return {
         "error": INVALID_COUNT_ERROR,
         "hint_visible": hint.is_visible(),
+        "selected_files": selected_files,
+        "files_retained": selected_files == expected_files,
         "download_enabled": is_download_enabled,
         "download_event_count": len(download_events),
         "download_request_count": len(download_requests),
@@ -1023,6 +1036,9 @@ def main() -> Path:
                     summary["checks"]["invalid_count_ui_hint"] = invalid_count_ui[
                         "hint_visible"
                     ]
+                    summary["checks"]["invalid_count_ui_files_retained"] = invalid_count_ui[
+                        "files_retained"
+                    ]
                     summary["checks"]["invalid_count_ui_button_disabled"] = not invalid_count_ui[
                         "download_enabled"
                     ]
@@ -1086,6 +1102,7 @@ def main() -> Path:
     assert summary["checks"].get("reverse_order_output_pages"), summary
     assert summary["checks"].get("one_extra_front_output"), summary
     assert summary["checks"].get("invalid_count_ui_hint"), summary
+    assert summary["checks"].get("invalid_count_ui_files_retained"), summary
     assert summary["checks"].get("invalid_count_ui_button_disabled"), summary
     assert summary["checks"].get("invalid_count_ui_no_download_event"), summary
     assert summary["checks"].get("invalid_count_ui_no_download_request"), summary

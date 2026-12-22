@@ -1,0 +1,232 @@
+commit cb6ed9e5494c2730be6c39dc4e3712dab1483107
+Author:     zhyzx35607 <zhyzx35607@users.noreply.github.com>
+AuthorDate: Mon Dec 21 22:57:59 2026 +0000
+Commit:     zhyzx35607 <zhyzx35607@users.noreply.github.com>
+CommitDate: Mon Dec 21 22:57:59 2026 +0000
+
+    feat(standalone_products): 交错合并正反面扫描件，一次还原双面文档页序
+
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 17e6936..4a22653 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -60,7 +60,10 @@ jobs:
+             ${{ runner.temp }}/merge-upload-order-evidence/*.pdf
+             ${{ runner.temp }}/merge-upload-order-evidence/*.png
+       - run: python scripts/smoke_pdf_clickable_outline.py
+-      - run: python scripts/smoke_duplex_scan_interleave.py
++      - run: python scripts/smoke_pdfquay_duplex_interleave.py
++        env:
++          PDFQUAY_SMOKE_EVIDENCE_DIR: ${{ runner.temp }}/duplex-scan-interleave-evidence
++          TMPDIR: ${{ runner.temp }}
+       - run: python scripts/smoke_duplex_scan_merge.py
+         env:
+           PDFQUAY_SMOKE_EVIDENCE_DIR: ${{ runner.temp }}/duplex-scan-merge-evidence
+@@ -79,6 +82,16 @@ jobs:
+             ${{ runner.temp }}/a4-print-copy-evidence/*.pdf
+             ${{ runner.temp }}/a4-print-copy-evidence/*.png
+       - run: python -m pdfquay --help
++      - name: 上传双面扫描交错合并验收证据
++        if: always()
++        uses: actions/upload-artifact@v4
++        with:
++          name: duplex-scan-interleave-evidence
++          path: |
++            ${{ runner.temp }}/duplex-scan-interleave-evidence/*.log
++            ${{ runner.temp }}/duplex-scan-interleave-evidence/*.json
++            ${{ runner.temp }}/duplex-scan-interleave-evidence/*.png
++            ${{ runner.temp }}/duplex-scan-interleave-evidence/*.pdf
+       - name: 上传双面扫描合并验收证据
+         if: always()
+         uses: actions/upload-artifact@v4
+diff --git a/README.md b/README.md
+index 1b32e3d..950e213 100644
+--- a/README.md
++++ b/README.md
+@@ -216,6 +216,8 @@ python scripts/smoke_pdfquay_batch_merge.py
+ 
+ 首次使用时，在仓库根目录安装依赖并启动网页服务：
+ 
++可先运行 `examples/duplex_scan/generate_samples.py`，在仓库外生成带可提取页码标记的正面、背面正序和背面倒序 PDF；具体文件与上传步骤见 `examples/duplex_scan/README.md`。下面的冒烟命令也会自动生成测试用 PDF，并把页序预览截图、下载结果和运行记录保存在临时证据目录。
++
+ ```bash
+ export TMPDIR="${TMPDIR:-$HOME/.cache/pdfquay-tmp}"
+ mkdir -p "$TMPDIR"
+@@ -230,7 +232,7 @@ pdfquay serve --host 127.0.0.1 --port 8000
+ 
+ ```bash
+ python -m pip install playwright
+-python scripts/smoke_duplex_scan_interleave.py
++python scripts/smoke_pdfquay_duplex_interleave.py
+ ```
+ 
+ 冒烟检查只复用运行环境中已预装且兼容的 Chromium，不会下载或安装浏览器；如果找不到兼容版本，检查会失败。
+@@ -663,7 +665,7 @@ pdfquay organize input.pdf -o organized.pdf \
+ 
+ ```bash
+ python -m pip install playwright
+-python scripts/smoke_duplex_scan_interleave.py
++python scripts/smoke_pdfquay_duplex_interleave.py
+ python scripts/smoke_duplex_scan_merge.py
+ ```
+ 
+@@ -690,19 +692,13 @@ python scripts/smoke_bookmark_chapter_zip.py
+ python scripts/smoke_ordered_pdf_merge.py
+ python scripts/smoke_pdf_merge_reorder.py
+ python scripts/smoke_pdf_clickable_outline.py
+-python scripts/smoke_duplex_scan_interleave.py
++python scripts/smoke_pdfquay_duplex_interleave.py
+ python scripts/smoke_duplex_scan_merge.py
+ python scripts/smoke_a4_print_copy.py
+ python -m pdfquay --help
+ ```
+ 
+-2026-12-20 的历史验收使用 Python 3.11.18 运行当时与 `.github/workflows/ci.yml` 完全一致、同序的命令链（不含本次新增的 `python scripts/smoke_duplex_scan_merge.py`），95 项 unittest 和后续所有步骤均通过；完整记录为 `acceptance/evidence/round5/ci-local-head-18855ee.log`（`EXIT_CODE=0`）。另在同一依赖环境、同一 unittest 命令下复现目标 head `142d1a1290bcbf67023e3b3c754ff17304b82b63`：95 项中 2 项失败；修复 head `18855ee9bb35314d1e5dc0970f85dbb8dfccdbac` 为 95 项通过。失败版完整本地日志为 `acceptance/evidence/round5/unittest-target-142d1a1.log`，修复版日志为 `acceptance/evidence/round5/unittest-fixed-18855ee.log`。
+-
+-真实 Chromium 检查完成网页上传、处理和下载；`pypdf` 核验下载件为 4 页，正文标记顺序为第 1–4 页，页脚编号为 37–40。截图、输入 PDF、下载 PDF、浏览器日志及核验记录保存在 `acceptance/evidence/round5/browser-recovery/`。页码冒烟脚本完整差异见 `acceptance/evidence/round5/smoke-pdf-add-page-numbers-full.diff`；原有页数/标记、浏览器下载、HTTP 响应、错误响应、源文件完整性和服务退出断言均保留，没有弱化。
+-
+-目标 GitHub Actions [运行 #93（50641614320）](https://github.com/zhyzx35607/pdfquay/actions/runs/50641614320) 的 `head_sha` 是 `142d1a1290bcbf67023e3b3c754ff17304b82b63`；公开页面显示失败，annotation 确认 `python -m unittest discover -s tests -v` 退出码 1。页面提示需登录查看日志；未认证 API 请求受 rate limit（HTTP 403），`gh run view` 也因本机未登录而失败。**官方完整失败日志和官方首个失败用例仍未取得**。`unittest-target-142d1a1.log` 是同一 head 的完整本地复现日志，不是 GitHub 官方日志；其首个失败用例与修复说明见 `acceptance/evidence/round5/target-run-investigation.md`。
+-
+-2026-12-20 已按要求强推到 `ai/auto-20261220-pdfquay-unittest-entry-recovery`，并用 `git ls-remote` 核对远端 ref 与本地 HEAD 一致。workflow 仅监听推送到 `main` 和目标为 `main` 的 pull request；直接推送此工作分支不会单独触发 CI。推送后的匿名 Actions API 查询返回 HTTP 403（rate limit），本机 `gh` 未认证，因此任何关联 PR 的运行或新远端 CI 结果仍未核验。
++完整检查的命令顺序以 `.github/workflows/ci.yml` 为准；该清单保留单元测试、真实网页上传下载检查、页面旋转和普通 PDF 合并回归覆盖。双面扫描样例生成与实际上传步骤见 `examples/duplex_scan/README.md`。
+ 
+ 端到端冒烟检查会生成包含 5 页正文标记、已有书签和旋转页的 PDF，实际启动本机网页服务并通过浏览器操作、下载。检查使用 `pypdf` 核对目录标题与目标页、已有书签、页数、正文顺序和旋转值，并确认源文件哈希不变；同时回归拆分、合并和指定页旋转入口。截图、下载文件和运行日志保存在 `$TMPDIR` 下新建的 `pdfquay-clickable-outline-*` 目录中。
+ 
+diff --git a/examples/duplex_scan/README.md b/examples/duplex_scan/README.md
+new file mode 100644
+index 0000000..3430f55
+--- /dev/null
++++ b/examples/duplex_scan/README.md
+@@ -0,0 +1,24 @@
++# 双面扫描交错合并样例
++
++生成器会创建正面扫描 PDF，以及背面页序为正序或倒序的两种 PDF。所有页均带有可提取的唯一标记，不含真实数据；生成的文件保存在仓库外，不会提交 PDF 样例。
++
++## 生成样例
++
++在仓库根目录、已安装 PDFQuay 依赖的 Python 环境中，将输出目录设在仓库外并运行：
++
++```bash
++export TMPDIR="${TMPDIR:-$HOME/.cache/pdfquay-tmp}"
++python examples/duplex_scan/generate_samples.py "$TMPDIR/duplex_scan_samples"
++```
++
++| 文件 | 来源页标记 | 适用选项 |
++| --- | --- | --- |
++| `front_scan.pdf` | 正面 1、3、5 | 正面扫描件 |
++| `back_scan_reverse.pdf` | 背面 6、4、2 | 勾选“背面页序倒序（从最后一页开始）” |
++| `back_scan_normal.pdf` | 背面 2、4、6 | 不勾选倒序 |
++
++## 上传与下载
++
++按仓库根目录 `README.md` 的“安装与启动”安装依赖并运行 `pdfquay serve --host 127.0.0.1 --port 8000`。打开 <http://127.0.0.1:8000>，选择“双面扫描重组”，将 `front_scan.pdf` 上传到“正面 PDF 文件”，将 `back_scan_reverse.pdf` 上传到“背面 PDF 文件”。勾选背面倒序后，页序预览应为正面 1、背面 2、正面 3、背面 4、正面 5、背面 6；点击“下载重组后的 PDF”后，可从下载件提取相同顺序的标记。
++
++若改用 `back_scan_normal.pdf`，请取消倒序选项，预览仍应是正面 1、背面 2、正面 3、背面 4、正面 5、背面 6。此页序预览会逐项列出输出位置、来源文件和来源页码。
+diff --git a/examples/duplex_scan/generate_samples.py b/examples/duplex_scan/generate_samples.py
+new file mode 100644
+index 0000000..492e6bd
+--- /dev/null
++++ b/examples/duplex_scan/generate_samples.py
+@@ -0,0 +1,88 @@
++#!/usr/bin/env python3
++"""在仓库外生成带可提取页码标记的双面扫描 PDF 样例。"""
++
++from __future__ import annotations
++
++import argparse
++from pathlib import Path
++
++import pymupdf
++
++
++PAGE_WIDTH = 612
++PAGE_HEIGHT = 792
++SAMPLES = {
++    "front_scan.pdf": ("FRONT", (1, 3, 5)),
++    "back_scan_reverse.pdf": ("BACK", (6, 4, 2)),
++    "back_scan_normal.pdf": ("BACK", (2, 4, 6)),
++}
++
++
++def create_sample(output_path: Path, side: str, page_markers: tuple[int, ...]) -> None:
++    with pymupdf.open() as document:
++        for marker in page_markers:
++            page = document.new_page(width=PAGE_WIDTH, height=PAGE_HEIGHT)
++            page.draw_rect(
++                pymupdf.Rect(38, 38, PAGE_WIDTH - 38, PAGE_HEIGHT - 38),
++                color=(0.08, 0.25, 0.52),
++                width=3,
++            )
++            page.insert_textbox(
++                pymupdf.Rect(56, 72, PAGE_WIDTH - 56, 112),
++                "合成双面扫描样例 · 不含真实数据",
++                fontname="china-s",
++                fontsize=18,
++                align=pymupdf.TEXT_ALIGN_CENTER,
++                color=(0.08, 0.25, 0.52),
++            )
++            page.insert_textbox(
++                pymupdf.Rect(52, 285, PAGE_WIDTH - 52, 420),
++                f"PDFQUAY-DUPLEX-{side}-PAGE-{marker}",
++                fontname="helv",
++                fontsize=26,
++                align=pymupdf.TEXT_ALIGN_CENTER,
++                color=(0.08, 0.25, 0.52),
++            )
++            page.insert_textbox(
++                pymupdf.Rect(72, 650, PAGE_WIDTH - 72, 690),
++                f"SOURCE PDF PAGE {page.number + 1}",
++                fontname="helv",
++                fontsize=14,
++                align=pymupdf.TEXT_ALIGN_CENTER,
++                color=(0.25, 0.25, 0.25),
++            )
++        document.save(output_path, garbage=4, deflate=True)
++
++
++def main() -> None:
++    parser = argparse.ArgumentParser(
++        description="在仓库外生成正面、背面正序和背面倒序扫描 PDF 样例。"
++    )
++    parser.add_argument(
++        "output_dir",
++        type=Path,
++        metavar="输出目录",
++        help="保存生成 PDF 的仓库外目录；已有同名文件时会拒绝覆盖",
++    )
++    output_dir = parser.parse_args().output_dir.resolve()
++    repository_root = Path(__file__).resolve().parents[2]
++    if output_dir == repository_root or repository_root in output_dir.parents:
++        parser.error("输出目录必须位于仓库目录之外。")
++
++    output_dir.mkdir(parents=True, exist_ok=True)
++    output_paths = [output_dir / name for name in SAMPLES]
++    existing_paths = [path for path in output_paths if path.exists()]
++    if existing_paths:
++        names = "、".join(str(path) for path in existing_paths)
++        parser.error(f"为避免覆盖文件，请先移除已有样例：{names}")
++
++    for output_path, (side, page_markers) in zip(
++        output_paths, SAMPLES.values(), strict=True
++    ):
++        create_sample(output_path, side, page_markers)
++
++    print(f"已在 {output_dir} 生成 3 份合成双面扫描 PDF。")
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/scripts/smoke_pdfquay_duplex_interleave.py b/scripts/smoke_pdfquay_duplex_interleave.py
+new file mode 100644
+index 0000000..d4150f4
+--- /dev/null
++++ b/scripts/smoke_pdfquay_duplex_interleave.py
+@@ -0,0 +1,8 @@
++#!/usr/bin/env python3
++"""启动本机 PDFQuay，并用真实浏览器验收双面扫描交错合并。"""
++
++from smoke_duplex_scan_interleave import run
++
++
++if __name__ == "__main__":
++    run()

@@ -1,0 +1,9 @@
+Traceback (most recent call last):
+  File "/data/factory-workspaces/auto-20261222-pdfquay-duplex-scan-interleave/scripts/smoke_page_extract.py", line 247, in <module>
+    main()
+  File "/data/factory-workspaces/auto-20261222-pdfquay-duplex-scan-interleave/scripts/smoke_page_extract.py", line 176, in main
+    url = read_server_url(process)
+          ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/data/factory-workspaces/auto-20261222-pdfquay-duplex-scan-interleave/scripts/smoke_page_extract.py", line 62, in read_server_url
+    raise AssertionError(
+AssertionError: The local service did not report its URL (exit code: None): 

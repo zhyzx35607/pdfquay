@@ -1,0 +1,845 @@
+{
+  "evidence_directory": "/data/factory-workspaces/auto-20261222-pdfquay-duplex-scan-interleave/acceptance/evidence/round2/duplex-scan-interleave/browser-smoke",
+  "sources": {
+    "front-odd-3-pages.pdf": "/data/factory-workspaces/auto-20261222-pdfquay-duplex-scan-interleave/acceptance/evidence/round2/duplex-scan-interleave/browser-smoke/front-odd-3-pages.pdf",
+    "front-one-page.pdf": "/data/factory-workspaces/auto-20261222-pdfquay-duplex-scan-interleave/acceptance/evidence/round2/duplex-scan-interleave/browser-smoke/front-one-page.pdf",
+    "back-one-page.pdf": "/data/factory-workspaces/auto-20261222-pdfquay-duplex-scan-interleave/acceptance/evidence/round2/duplex-scan-interleave/browser-smoke/back-one-page.pdf",
+    "front-two-pages.pdf": "/data/factory-workspaces/auto-20261222-pdfquay-duplex-scan-interleave/acceptance/evidence/round2/duplex-scan-interleave/browser-smoke/front-two-pages.pdf",
+    "back-two-pages.pdf": "/data/factory-workspaces/auto-20261222-pdfquay-duplex-scan-interleave/acceptance/evidence/round2/duplex-scan-interleave/browser-smoke/back-two-pages.pdf",
+    "back-same-order-3-pages.pdf": "/data/factory-workspaces/auto-20261222-pdfquay-duplex-scan-interleave/acceptance/evidence/round2/duplex-scan-interleave/browser-smoke/back-same-order-3-pages.pdf",
+    "back-reversed-3-pages.pdf": "/data/factory-workspaces/auto-20261222-pdfquay-duplex-scan-interleave/acceptance/evidence/round2/duplex-scan-interleave/browser-smoke/back-reversed-3-pages.pdf",
+    "back-reversed-2-pages.pdf": "/data/factory-workspaces/auto-20261222-pdfquay-duplex-scan-interleave/acceptance/evidence/round2/duplex-scan-interleave/browser-smoke/back-reversed-2-pages.pdf",
+    "back-invalid-1-page.pdf": "/data/factory-workspaces/auto-20261222-pdfquay-duplex-scan-interleave/acceptance/evidence/round2/duplex-scan-interleave/browser-smoke/back-invalid-1-page.pdf"
+  },
+  "source_hashes_before": {
+    "front-odd-3-pages.pdf": "75f2fe3460a8cade4432381bfced2ae916fc4c60b6a8d9cd18bb1a9dd81ab50e",
+    "front-one-page.pdf": "84b0e5582a666cf83d14567f43011971fc8bc65534ec2843fd44d9dfa2646aa1",
+    "back-one-page.pdf": "23d27e6506825da80ba3322204b37e52501d17b5baab3baaa2ae66a637a44386",
+    "front-two-pages.pdf": "e4a0bb8e7cced50601fb8fa4749c43cf234be942caf521e1cfabc36b2db4c1ef",
+    "back-two-pages.pdf": "3e94a273cd1d5716e831a768430b8b40ad731d2a65c441384964f4679d1cfc9c",
+    "back-same-order-3-pages.pdf": "0899605f11372589a6fd9a1b48d02bb93e8bbf236305ca9ac2894af9c7bb5d0b",
+    "back-reversed-3-pages.pdf": "ceb76fae0b52e7c6a79e1f70424816c217081c1f3063c0ebeadc8414d33f8d1e",
+    "back-reversed-2-pages.pdf": "c9503b03ab927bc32231299bf0da26639cea17963c33ac9e0294832717d50812",
+    "back-invalid-1-page.pdf": "8f7212458cce53609f7c067fab71ea165afecf9f405afcd1c79388aa055827a3"
+  },
+  "source_validation": {
+    "one_page_source": {
+      "path": "/data/factory-workspaces/auto-20261222-pdfquay-duplex-scan-interleave/acceptance/evidence/round2/duplex-scan-interleave/browser-smoke/front-one-page.pdf",
+      "page_count": 1,
+      "pages": [
+        {
+          "output_page": 1,
+          "marker": "FRONT-1",
+          "text": "PDFQUAY-DUPLEX-FRONT-PAGE-1",
+          "width": 341.0,
+          "height": 483.0,
+          "rotation": 0
+        }
+      ],
+      "note": "A one-page output is not valid for duplex reassembly; output coverage starts at 2 pages."
+    }
+  },
+  "api_info_cases": {
+    "same_order_equal_counts": {
+      "back_pages": 3,
+      "front_pages": 3,
+      "mapping": [
+        {
+          "output_page": 1,
+          "side": "front",
+          "source_file": "front-odd-3-pages.pdf",
+          "source_page": 1
+        },
+        {
+          "output_page": 2,
+          "side": "back",
+          "source_file": "back-same-order-3-pages.pdf",
+          "source_page": 1
+        },
+        {
+          "output_page": 3,
+          "side": "front",
+          "source_file": "front-odd-3-pages.pdf",
+          "source_page": 2
+        },
+        {
+          "output_page": 4,
+          "side": "back",
+          "source_file": "back-same-order-3-pages.pdf",
+          "source_page": 2
+        },
+        {
+          "output_page": 5,
+          "side": "front",
+          "source_file": "front-odd-3-pages.pdf",
+          "source_page": 3
+        },
+        {
+          "output_page": 6,
+          "side": "back",
+          "source_file": "back-same-order-3-pages.pdf",
+          "source_page": 3
+        }
+      ],
+      "output_pages": 6,
+      "reverse_back": false,
+      "valid": true
+    },
+    "reverse_order_equal_counts": {
+      "back_pages": 3,
+      "front_pages": 3,
+      "mapping": [
+        {
+          "output_page": 1,
+          "side": "front",
+          "source_file": "front-odd-3-pages.pdf",
+          "source_page": 1
+        },
+        {
+          "output_page": 2,
+          "side": "back",
+          "source_file": "back-reversed-3-pages.pdf",
+          "source_page": 3
+        },
+        {
+          "output_page": 3,
+          "side": "front",
+          "source_file": "front-odd-3-pages.pdf",
+          "source_page": 2
+        },
+        {
+          "output_page": 4,
+          "side": "back",
+          "source_file": "back-reversed-3-pages.pdf",
+          "source_page": 2
+        },
+        {
+          "output_page": 5,
+          "side": "front",
+          "source_file": "front-odd-3-pages.pdf",
+          "source_page": 3
+        },
+        {
+          "output_page": 6,
+          "side": "back",
+          "source_file": "back-reversed-3-pages.pdf",
+          "source_page": 1
+        }
+      ],
+      "output_pages": 6,
+      "reverse_back": true,
+      "valid": true
+    },
+    "one_extra_front": {
+      "back_pages": 2,
+      "front_pages": 3,
+      "mapping": [
+        {
+          "output_page": 1,
+          "side": "front",
+          "source_file": "front-odd-3-pages.pdf",
+          "source_page": 1
+        },
+        {
+          "output_page": 2,
+          "side": "back",
+          "source_file": "back-reversed-2-pages.pdf",
+          "source_page": 2
+        },
+        {
+          "output_page": 3,
+          "side": "front",
+          "source_file": "front-odd-3-pages.pdf",
+          "source_page": 2
+        },
+        {
+          "output_page": 4,
+          "side": "back",
+          "source_file": "back-reversed-2-pages.pdf",
+          "source_page": 1
+        },
+        {
+          "output_page": 5,
+          "side": "front",
+          "source_file": "front-odd-3-pages.pdf",
+          "source_page": 3
+        }
+      ],
+      "output_pages": 5,
+      "reverse_back": true,
+      "valid": true
+    },
+    "invalid_count": {
+      "status": 200,
+      "valid": false,
+      "error": "正反面页数不匹配：背面页数须与正面相同，或比正面少 1 页。"
+    }
+  },
+  "downloads": {
+    "two_pages": {
+      "path": "/data/factory-workspaces/auto-20261222-pdfquay-duplex-scan-interleave/acceptance/evidence/round2/duplex-scan-interleave/browser-smoke/download-api-two_pages.pdf",
+      "page_count": 2,
+      "pages": [
+        {
+          "output_page": 1,
+          "marker": "FRONT-1",
+          "text": "PDFQUAY-DUPLEX-FRONT-PAGE-1",
+          "width": 341.0,
+          "height": 483.0,
+          "rotation": 0,
+          "side": "front",
+          "source_page": 1,
+          "source_file": "front-one-page.pdf"
+        },
+        {
+          "output_page": 2,
+          "marker": "BACK-2",
+          "text": "PDFQUAY-DUPLEX-BACK-PAGE-2",
+          "width": 544.0,
+          "height": 658.0,
+          "rotation": 180,
+          "side": "back",
+          "source_page": 1,
+          "source_file": "back-one-page.pdf"
+        }
+      ],
+      "mapping": [
+        {
+          "output_page": 1,
+          "side": "front",
+          "source_page": 1,
+          "source_file": "front-one-page.pdf"
+        },
+        {
+          "output_page": 2,
+          "side": "back",
+          "source_page": 1,
+          "source_file": "back-one-page.pdf"
+        }
+      ]
+    },
+    "three_pages": {
+      "path": "/data/factory-workspaces/auto-20261222-pdfquay-duplex-scan-interleave/acceptance/evidence/round2/duplex-scan-interleave/browser-smoke/download-api-three_pages.pdf",
+      "page_count": 3,
+      "pages": [
+        {
+          "output_page": 1,
+          "marker": "FRONT-1",
+          "text": "PDFQUAY-DUPLEX-FRONT-PAGE-1",
+          "width": 341.0,
+          "height": 483.0,
+          "rotation": 0,
+          "side": "front",
+          "source_page": 1,
+          "source_file": "front-two-pages.pdf"
+        },
+        {
+          "output_page": 2,
+          "marker": "BACK-2",
+          "text": "PDFQUAY-DUPLEX-BACK-PAGE-2",
+          "width": 544.0,
+          "height": 658.0,
+          "rotation": 180,
+          "side": "back",
+          "source_page": 1,
+          "source_file": "back-one-page.pdf"
+        },
+        {
+          "output_page": 3,
+          "marker": "FRONT-3",
+          "text": "PDFQUAY-DUPLEX-FRONT-PAGE-3",
+          "width": 363.0,
+          "height": 509.0,
+          "rotation": 180,
+          "side": "front",
+          "source_page": 2,
+          "source_file": "front-two-pages.pdf"
+        }
+      ],
+      "mapping": [
+        {
+          "output_page": 1,
+          "side": "front",
+          "source_page": 1,
+          "source_file": "front-two-pages.pdf"
+        },
+        {
+          "output_page": 2,
+          "side": "back",
+          "source_page": 1,
+          "source_file": "back-one-page.pdf"
+        },
+        {
+          "output_page": 3,
+          "side": "front",
+          "source_page": 2,
+          "source_file": "front-two-pages.pdf"
+        }
+      ]
+    },
+    "four_pages": {
+      "path": "/data/factory-workspaces/auto-20261222-pdfquay-duplex-scan-interleave/acceptance/evidence/round2/duplex-scan-interleave/browser-smoke/download-api-four_pages.pdf",
+      "page_count": 4,
+      "pages": [
+        {
+          "output_page": 1,
+          "marker": "FRONT-1",
+          "text": "PDFQUAY-DUPLEX-FRONT-PAGE-1",
+          "width": 341.0,
+          "height": 483.0,
+          "rotation": 0,
+          "side": "front",
+          "source_page": 1,
+          "source_file": "front-two-pages.pdf"
+        },
+        {
+          "output_page": 2,
+          "marker": "BACK-2",
+          "text": "PDFQUAY-DUPLEX-BACK-PAGE-2",
+          "width": 544.0,
+          "height": 658.0,
+          "rotation": 180,
+          "side": "back",
+          "source_page": 1,
+          "source_file": "back-two-pages.pdf"
+        },
+        {
+          "output_page": 3,
+          "marker": "FRONT-3",
+          "text": "PDFQUAY-DUPLEX-FRONT-PAGE-3",
+          "width": 363.0,
+          "height": 509.0,
+          "rotation": 180,
+          "side": "front",
+          "source_page": 2,
+          "source_file": "front-two-pages.pdf"
+        },
+        {
+          "output_page": 4,
+          "marker": "BACK-4",
+          "text": "PDFQUAY-DUPLEX-BACK-PAGE-4",
+          "width": 578.0,
+          "height": 696.0,
+          "rotation": 0,
+          "side": "back",
+          "source_page": 2,
+          "source_file": "back-two-pages.pdf"
+        }
+      ],
+      "mapping": [
+        {
+          "output_page": 1,
+          "side": "front",
+          "source_page": 1,
+          "source_file": "front-two-pages.pdf"
+        },
+        {
+          "output_page": 2,
+          "side": "back",
+          "source_page": 1,
+          "source_file": "back-two-pages.pdf"
+        },
+        {
+          "output_page": 3,
+          "side": "front",
+          "source_page": 2,
+          "source_file": "front-two-pages.pdf"
+        },
+        {
+          "output_page": 4,
+          "side": "back",
+          "source_page": 2,
+          "source_file": "back-two-pages.pdf"
+        }
+      ]
+    },
+    "same_order": {
+      "path": "/data/factory-workspaces/auto-20261222-pdfquay-duplex-scan-interleave/acceptance/evidence/round2/duplex-scan-interleave/browser-smoke/download-same-order.pdf",
+      "ui": {
+        "screenshot": "/data/factory-workspaces/auto-20261222-pdfquay-duplex-scan-interleave/acceptance/evidence/round2/duplex-scan-interleave/browser-smoke/same-order-before-download.png",
+        "page_count_text": "6 页",
+        "mapping": [
+          {
+            "output_page": 1,
+            "side": "front",
+            "source_page": 1,
+            "source_file": "front-odd-3-pages.pdf"
+          },
+          {
+            "output_page": 2,
+            "side": "back",
+            "source_page": 1,
+            "source_file": "back-same-order-3-pages.pdf"
+          },
+          {
+            "output_page": 3,
+            "side": "front",
+            "source_page": 2,
+            "source_file": "front-odd-3-pages.pdf"
+          },
+          {
+            "output_page": 4,
+            "side": "back",
+            "source_page": 2,
+            "source_file": "back-same-order-3-pages.pdf"
+          },
+          {
+            "output_page": 5,
+            "side": "front",
+            "source_page": 3,
+            "source_file": "front-odd-3-pages.pdf"
+          },
+          {
+            "output_page": 6,
+            "side": "back",
+            "source_page": 3,
+            "source_file": "back-same-order-3-pages.pdf"
+          }
+        ],
+        "visible_text": "第 1 页：front-odd-3-pages.pdf · 来源第 1 页\n第 2 页：back-same-order-3-pages.pdf · 来源第 1 页\n第 3 页：front-odd-3-pages.pdf · 来源第 2 页\n第 4 页：back-same-order-3-pages.pdf · 来源第 2 页\n第 5 页：front-odd-3-pages.pdf · 来源第 3 页\n第 6 页：back-same-order-3-pages.pdf · 来源第 3 页"
+      },
+      "page_count": 6,
+      "pages": [
+        {
+          "output_page": 1,
+          "marker": "FRONT-1",
+          "text": "PDFQUAY-DUPLEX-FRONT-PAGE-1",
+          "width": 341.0,
+          "height": 483.0,
+          "rotation": 0,
+          "side": "front",
+          "source_page": 1,
+          "source_file": "front-odd-3-pages.pdf"
+        },
+        {
+          "output_page": 2,
+          "marker": "BACK-2",
+          "text": "PDFQUAY-DUPLEX-BACK-PAGE-2",
+          "width": 544.0,
+          "height": 658.0,
+          "rotation": 180,
+          "side": "back",
+          "source_page": 1,
+          "source_file": "back-same-order-3-pages.pdf"
+        },
+        {
+          "output_page": 3,
+          "marker": "FRONT-3",
+          "text": "PDFQUAY-DUPLEX-FRONT-PAGE-3",
+          "width": 363.0,
+          "height": 509.0,
+          "rotation": 180,
+          "side": "front",
+          "source_page": 2,
+          "source_file": "front-odd-3-pages.pdf"
+        },
+        {
+          "output_page": 4,
+          "marker": "BACK-4",
+          "text": "PDFQUAY-DUPLEX-BACK-PAGE-4",
+          "width": 578.0,
+          "height": 696.0,
+          "rotation": 0,
+          "side": "back",
+          "source_page": 2,
+          "source_file": "back-same-order-3-pages.pdf"
+        },
+        {
+          "output_page": 5,
+          "marker": "FRONT-5",
+          "text": "PDFQUAY-DUPLEX-FRONT-PAGE-5",
+          "width": 385.0,
+          "height": 535.0,
+          "rotation": 0,
+          "side": "front",
+          "source_page": 3,
+          "source_file": "front-odd-3-pages.pdf"
+        },
+        {
+          "output_page": 6,
+          "marker": "BACK-6",
+          "text": "PDFQUAY-DUPLEX-BACK-PAGE-6",
+          "width": 612.0,
+          "height": 734.0,
+          "rotation": 180,
+          "side": "back",
+          "source_page": 3,
+          "source_file": "back-same-order-3-pages.pdf"
+        }
+      ],
+      "mapping": [
+        {
+          "output_page": 1,
+          "side": "front",
+          "source_page": 1,
+          "source_file": "front-odd-3-pages.pdf"
+        },
+        {
+          "output_page": 2,
+          "side": "back",
+          "source_page": 1,
+          "source_file": "back-same-order-3-pages.pdf"
+        },
+        {
+          "output_page": 3,
+          "side": "front",
+          "source_page": 2,
+          "source_file": "front-odd-3-pages.pdf"
+        },
+        {
+          "output_page": 4,
+          "side": "back",
+          "source_page": 2,
+          "source_file": "back-same-order-3-pages.pdf"
+        },
+        {
+          "output_page": 5,
+          "side": "front",
+          "source_page": 3,
+          "source_file": "front-odd-3-pages.pdf"
+        },
+        {
+          "output_page": 6,
+          "side": "back",
+          "source_page": 3,
+          "source_file": "back-same-order-3-pages.pdf"
+        }
+      ]
+    },
+    "reverse_order": {
+      "path": "/data/factory-workspaces/auto-20261222-pdfquay-duplex-scan-interleave/acceptance/evidence/round2/duplex-scan-interleave/browser-smoke/download-reverse-order.pdf",
+      "ui": {
+        "screenshot": "/data/factory-workspaces/auto-20261222-pdfquay-duplex-scan-interleave/acceptance/evidence/round2/duplex-scan-interleave/browser-smoke/reverse-order-before-download.png",
+        "page_count_text": "6 页",
+        "mapping": [
+          {
+            "output_page": 1,
+            "side": "front",
+            "source_page": 1,
+            "source_file": "front-odd-3-pages.pdf"
+          },
+          {
+            "output_page": 2,
+            "side": "back",
+            "source_page": 3,
+            "source_file": "back-reversed-3-pages.pdf"
+          },
+          {
+            "output_page": 3,
+            "side": "front",
+            "source_page": 2,
+            "source_file": "front-odd-3-pages.pdf"
+          },
+          {
+            "output_page": 4,
+            "side": "back",
+            "source_page": 2,
+            "source_file": "back-reversed-3-pages.pdf"
+          },
+          {
+            "output_page": 5,
+            "side": "front",
+            "source_page": 3,
+            "source_file": "front-odd-3-pages.pdf"
+          },
+          {
+            "output_page": 6,
+            "side": "back",
+            "source_page": 1,
+            "source_file": "back-reversed-3-pages.pdf"
+          }
+        ],
+        "visible_text": "第 1 页：front-odd-3-pages.pdf · 来源第 1 页\n第 2 页：back-reversed-3-pages.pdf · 来源第 3 页\n第 3 页：front-odd-3-pages.pdf · 来源第 2 页\n第 4 页：back-reversed-3-pages.pdf · 来源第 2 页\n第 5 页：front-odd-3-pages.pdf · 来源第 3 页\n第 6 页：back-reversed-3-pages.pdf · 来源第 1 页"
+      },
+      "page_count": 6,
+      "pages": [
+        {
+          "output_page": 1,
+          "marker": "FRONT-1",
+          "text": "PDFQUAY-DUPLEX-FRONT-PAGE-1",
+          "width": 341.0,
+          "height": 483.0,
+          "rotation": 0,
+          "side": "front",
+          "source_page": 1,
+          "source_file": "front-odd-3-pages.pdf"
+        },
+        {
+          "output_page": 2,
+          "marker": "BACK-2",
+          "text": "PDFQUAY-DUPLEX-BACK-PAGE-2",
+          "width": 544.0,
+          "height": 658.0,
+          "rotation": 180,
+          "side": "back",
+          "source_page": 3,
+          "source_file": "back-reversed-3-pages.pdf"
+        },
+        {
+          "output_page": 3,
+          "marker": "FRONT-3",
+          "text": "PDFQUAY-DUPLEX-FRONT-PAGE-3",
+          "width": 363.0,
+          "height": 509.0,
+          "rotation": 180,
+          "side": "front",
+          "source_page": 2,
+          "source_file": "front-odd-3-pages.pdf"
+        },
+        {
+          "output_page": 4,
+          "marker": "BACK-4",
+          "text": "PDFQUAY-DUPLEX-BACK-PAGE-4",
+          "width": 578.0,
+          "height": 696.0,
+          "rotation": 0,
+          "side": "back",
+          "source_page": 2,
+          "source_file": "back-reversed-3-pages.pdf"
+        },
+        {
+          "output_page": 5,
+          "marker": "FRONT-5",
+          "text": "PDFQUAY-DUPLEX-FRONT-PAGE-5",
+          "width": 385.0,
+          "height": 535.0,
+          "rotation": 0,
+          "side": "front",
+          "source_page": 3,
+          "source_file": "front-odd-3-pages.pdf"
+        },
+        {
+          "output_page": 6,
+          "marker": "BACK-6",
+          "text": "PDFQUAY-DUPLEX-BACK-PAGE-6",
+          "width": 612.0,
+          "height": 734.0,
+          "rotation": 180,
+          "side": "back",
+          "source_page": 1,
+          "source_file": "back-reversed-3-pages.pdf"
+        }
+      ],
+      "mapping": [
+        {
+          "output_page": 1,
+          "side": "front",
+          "source_page": 1,
+          "source_file": "front-odd-3-pages.pdf"
+        },
+        {
+          "output_page": 2,
+          "side": "back",
+          "source_page": 3,
+          "source_file": "back-reversed-3-pages.pdf"
+        },
+        {
+          "output_page": 3,
+          "side": "front",
+          "source_page": 2,
+          "source_file": "front-odd-3-pages.pdf"
+        },
+        {
+          "output_page": 4,
+          "side": "back",
+          "source_page": 2,
+          "source_file": "back-reversed-3-pages.pdf"
+        },
+        {
+          "output_page": 5,
+          "side": "front",
+          "source_page": 3,
+          "source_file": "front-odd-3-pages.pdf"
+        },
+        {
+          "output_page": 6,
+          "side": "back",
+          "source_page": 1,
+          "source_file": "back-reversed-3-pages.pdf"
+        }
+      ]
+    },
+    "reverse_with_one_extra_front": {
+      "path": "/data/factory-workspaces/auto-20261222-pdfquay-duplex-scan-interleave/acceptance/evidence/round2/duplex-scan-interleave/browser-smoke/download-reverse-one-extra-front.pdf",
+      "ui": {
+        "screenshot": "/data/factory-workspaces/auto-20261222-pdfquay-duplex-scan-interleave/acceptance/evidence/round2/duplex-scan-interleave/browser-smoke/reverse-one-extra-before-download.png",
+        "page_count_text": "5 页",
+        "mapping": [
+          {
+            "output_page": 1,
+            "side": "front",
+            "source_page": 1,
+            "source_file": "front-odd-3-pages.pdf"
+          },
+          {
+            "output_page": 2,
+            "side": "back",
+            "source_page": 2,
+            "source_file": "back-reversed-2-pages.pdf"
+          },
+          {
+            "output_page": 3,
+            "side": "front",
+            "source_page": 2,
+            "source_file": "front-odd-3-pages.pdf"
+          },
+          {
+            "output_page": 4,
+            "side": "back",
+            "source_page": 1,
+            "source_file": "back-reversed-2-pages.pdf"
+          },
+          {
+            "output_page": 5,
+            "side": "front",
+            "source_page": 3,
+            "source_file": "front-odd-3-pages.pdf"
+          }
+        ],
+        "visible_text": "第 1 页：front-odd-3-pages.pdf · 来源第 1 页\n第 2 页：back-reversed-2-pages.pdf · 来源第 2 页\n第 3 页：front-odd-3-pages.pdf · 来源第 2 页\n第 4 页：back-reversed-2-pages.pdf · 来源第 1 页\n第 5 页：front-odd-3-pages.pdf · 来源第 3 页"
+      },
+      "page_count": 5,
+      "pages": [
+        {
+          "output_page": 1,
+          "marker": "FRONT-1",
+          "text": "PDFQUAY-DUPLEX-FRONT-PAGE-1",
+          "width": 341.0,
+          "height": 483.0,
+          "rotation": 0,
+          "side": "front",
+          "source_page": 1,
+          "source_file": "front-odd-3-pages.pdf"
+        },
+        {
+          "output_page": 2,
+          "marker": "BACK-2",
+          "text": "PDFQUAY-DUPLEX-BACK-PAGE-2",
+          "width": 544.0,
+          "height": 658.0,
+          "rotation": 180,
+          "side": "back",
+          "source_page": 2,
+          "source_file": "back-reversed-2-pages.pdf"
+        },
+        {
+          "output_page": 3,
+          "marker": "FRONT-3",
+          "text": "PDFQUAY-DUPLEX-FRONT-PAGE-3",
+          "width": 363.0,
+          "height": 509.0,
+          "rotation": 180,
+          "side": "front",
+          "source_page": 2,
+          "source_file": "front-odd-3-pages.pdf"
+        },
+        {
+          "output_page": 4,
+          "marker": "BACK-4",
+          "text": "PDFQUAY-DUPLEX-BACK-PAGE-4",
+          "width": 578.0,
+          "height": 696.0,
+          "rotation": 0,
+          "side": "back",
+          "source_page": 1,
+          "source_file": "back-reversed-2-pages.pdf"
+        },
+        {
+          "output_page": 5,
+          "marker": "FRONT-5",
+          "text": "PDFQUAY-DUPLEX-FRONT-PAGE-5",
+          "width": 385.0,
+          "height": 535.0,
+          "rotation": 0,
+          "side": "front",
+          "source_page": 3,
+          "source_file": "front-odd-3-pages.pdf"
+        }
+      ],
+      "mapping": [
+        {
+          "output_page": 1,
+          "side": "front",
+          "source_page": 1,
+          "source_file": "front-odd-3-pages.pdf"
+        },
+        {
+          "output_page": 2,
+          "side": "back",
+          "source_page": 2,
+          "source_file": "back-reversed-2-pages.pdf"
+        },
+        {
+          "output_page": 3,
+          "side": "front",
+          "source_page": 2,
+          "source_file": "front-odd-3-pages.pdf"
+        },
+        {
+          "output_page": 4,
+          "side": "back",
+          "source_page": 1,
+          "source_file": "back-reversed-2-pages.pdf"
+        },
+        {
+          "output_page": 5,
+          "side": "front",
+          "source_page": 3,
+          "source_file": "front-odd-3-pages.pdf"
+        }
+      ]
+    }
+  },
+  "checks": {
+    "one_page_source": true,
+    "one_extra_front_mapping": true,
+    "same_order": true,
+    "same_order_output_pages": true,
+    "reverse_order": true,
+    "reverse_order_output_pages": true,
+    "reverse_back_order": true,
+    "one_extra_front_output": true,
+    "invalid_count_ui_hint": true,
+    "invalid_count_ui_files_retained": true,
+    "invalid_count_ui_button_disabled": true,
+    "invalid_count_ui_no_download_event": true,
+    "invalid_count_ui_no_download_request": true,
+    "source_hashes_unchanged": true
+  },
+  "invalid_count_ui": {
+    "error": "正反面页数不匹配：背面页数须与正面相同，或比正面少 1 页。",
+    "hint_visible": true,
+    "selected_files": {
+      "front": [
+        {
+          "name": "front-odd-3-pages.pdf",
+          "size": 1622
+        }
+      ],
+      "back": [
+        {
+          "name": "back-invalid-1-page.pdf",
+          "size": 851
+        }
+      ]
+    },
+    "files_retained": true,
+    "download_enabled": false,
+    "download_event_count": 0,
+    "download_request_count": 0,
+    "download_request_urls": [],
+    "click_error": null,
+    "screenshot": "/data/factory-workspaces/auto-20261222-pdfquay-duplex-scan-interleave/acceptance/evidence/round2/duplex-scan-interleave/browser-smoke/invalid-count-ui-hint.png"
+  },
+  "source_hashes_after": {
+    "front-odd-3-pages.pdf": "75f2fe3460a8cade4432381bfced2ae916fc4c60b6a8d9cd18bb1a9dd81ab50e",
+    "front-one-page.pdf": "84b0e5582a666cf83d14567f43011971fc8bc65534ec2843fd44d9dfa2646aa1",
+    "back-one-page.pdf": "23d27e6506825da80ba3322204b37e52501d17b5baab3baaa2ae66a637a44386",
+    "front-two-pages.pdf": "e4a0bb8e7cced50601fb8fa4749c43cf234be942caf521e1cfabc36b2db4c1ef",
+    "back-two-pages.pdf": "3e94a273cd1d5716e831a768430b8b40ad731d2a65c441384964f4679d1cfc9c",
+    "back-same-order-3-pages.pdf": "0899605f11372589a6fd9a1b48d02bb93e8bbf236305ca9ac2894af9c7bb5d0b",
+    "back-reversed-3-pages.pdf": "ceb76fae0b52e7c6a79e1f70424816c217081c1f3063c0ebeadc8414d33f8d1e",
+    "back-reversed-2-pages.pdf": "c9503b03ab927bc32231299bf0da26639cea17963c33ac9e0294832717d50812",
+    "back-invalid-1-page.pdf": "8f7212458cce53609f7c067fab71ea165afecf9f405afcd1c79388aa055827a3"
+  }
+}

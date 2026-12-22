@@ -1,0 +1,36 @@
+/usr/lib/python3/dist-packages/pypdf/_crypt_providers/_cryptography.py:32: CryptographyDeprecationWarning: ARC4 has been moved to cryptography.hazmat.decrepit.ciphers.algorithms.ARC4 and will be removed from cryptography.hazmat.primitives.ciphers.algorithms in 48.0.0.
+  from cryptography.hazmat.primitives.ciphers.algorithms import AES, ARC4
+PDFQuay duplex reassembly browser smoke test passed: /data/factory-workspaces/auto-20261222-pdfquay-duplex-scan-interleave/acceptance/evidence/round2/duplex-scan-interleave/browser-smoke
+证据目录：/data/factory-workspaces/auto-20261222-pdfquay-duplex-scan-interleave/acceptance/evidence/round2/duplex-scan-interleave/browser-smoke
+实际 HTTP 请求：
+  POST http://127.0.0.1:40453/api/duplex/download -> HTTP 200
+  POST http://127.0.0.1:40453/api/duplex/download -> HTTP 200
+  POST http://127.0.0.1:40453/api/duplex/download -> HTTP 200
+  POST http://127.0.0.1:40453/api/duplex/info -> HTTP 200
+  POST http://127.0.0.1:40453/api/duplex/info -> HTTP 200
+  POST http://127.0.0.1:40453/api/duplex/info -> HTTP 200
+  POST http://127.0.0.1:40453/api/duplex/info -> HTTP 200
+下载产物（same_order）：/data/factory-workspaces/auto-20261222-pdfquay-duplex-scan-interleave/acceptance/evidence/round2/duplex-scan-interleave/browser-smoke/download-same-order.pdf
+  独立读取输出页码：1、2、3、4、5、6
+  独立读取来源标记：FRONT-1、BACK-2、FRONT-3、BACK-4、FRONT-5、BACK-6
+下载产物（reverse_order）：/data/factory-workspaces/auto-20261222-pdfquay-duplex-scan-interleave/acceptance/evidence/round2/duplex-scan-interleave/browser-smoke/download-reverse-order.pdf
+  独立读取输出页码：1、2、3、4、5、6
+  独立读取来源标记：FRONT-1、BACK-2、FRONT-3、BACK-4、FRONT-5、BACK-6
+下载产物（reverse_with_one_extra_front）：/data/factory-workspaces/auto-20261222-pdfquay-duplex-scan-interleave/acceptance/evidence/round2/duplex-scan-interleave/browser-smoke/download-reverse-one-extra-front.pdf
+  独立读取输出页码：1、2、3、4、5
+  独立读取来源标记：FRONT-1、BACK-2、FRONT-3、BACK-4、FRONT-5
+关键断言：
+  one_page_source: 通过
+  one_extra_front_mapping: 通过
+  same_order: 通过
+  same_order_output_pages: 通过
+  reverse_order: 通过
+  reverse_order_output_pages: 通过
+  reverse_back_order: 通过
+  one_extra_front_output: 通过
+  invalid_count_ui_hint: 通过
+  invalid_count_ui_files_retained: 通过
+  invalid_count_ui_button_disabled: 通过
+  invalid_count_ui_no_download_event: 通过
+  invalid_count_ui_no_download_request: 通过
+  source_hashes_unchanged: 通过
