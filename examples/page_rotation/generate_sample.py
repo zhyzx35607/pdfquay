@@ -72,10 +72,22 @@ def create_sample(output_path: Path) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="生成用于验证指定页面旋转的五页 PDF。")
-    parser.add_argument("output", type=Path, metavar="输出路径", help="生成的 PDF 保存路径")
+    parser.add_argument(
+        "output",
+        type=Path,
+        metavar="输出路径",
+        help="生成的 PDF 保存路径（必须位于仓库之外）",
+    )
     arguments = parser.parse_args()
-    create_sample(arguments.output)
-    print(f"已生成 {len(PAGE_ROTATIONS)} 页的旋转样例 PDF，保存至 {arguments.output}")
+    output_path = arguments.output.resolve()
+    repository_root = Path(__file__).resolve().parents[2]
+    if output_path == repository_root or repository_root in output_path.parents:
+        parser.error("输出文件必须位于仓库目录之外。")
+    if output_path.exists():
+        parser.error(f"为避免覆盖已有样例，请先移除：{output_path}")
+
+    create_sample(output_path)
+    print(f"已生成 {len(PAGE_ROTATIONS)} 页的旋转样例 PDF：{output_path}")
 
 
 if __name__ == "__main__":
