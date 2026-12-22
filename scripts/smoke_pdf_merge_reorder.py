@@ -14,29 +14,16 @@ import time
 from pathlib import Path
 from typing import Iterator
 
-import pymupdf
 from playwright.sync_api import Page, Playwright, Response, sync_playwright
 from pypdf import PdfReader
 
 
 ROOT = Path(__file__).resolve().parents[1]
 CLI = [sys.executable, "-m", "pdfquay"]
-SOURCES = (("A", "source-a.pdf"), ("B", "source-b.pdf"))
-EXPECTED_PAGES = [("B", 1), ("A", 1), ("B", 2), ("A", 2)]
+SOURCES = (("A", "merge_A.pdf"), ("B", "merge_B.pdf"))
+SOURCE_PAGE_COUNTS = {"A": 2, "B": 3}
+EXPECTED_PAGES = [("B", 1), ("A", 1), ("B", 2), ("A", 2), ("B", 3)]
 EXPECTED_DOWNLOAD_FILENAME = "已合并_合并文档.pdf"
-
-
-def create_pdf(path: Path, marker: str) -> None:
-    """Create a two-page PDF with a distinct marker on each page."""
-    with pymupdf.open() as document:
-        for page_number in (1, 2):
-            page = document.new_page()
-            page.insert_text(
-                (72, 72),
-                f"PDFQUAY-MERGE-REORDER-{marker}-{page_number}",
-                fontsize=18,
-            )
-        document.save(path)
 
 
 def read_server_url(process: subprocess.Popen[bytes]) -> str:
@@ -89,12 +76,13 @@ def expected_page_rows(page: Page) -> bool:
     return page.evaluate(
         """() => {
           const rows = [...document.querySelectorAll('#merge-pages .merge-page-row')];
-          const expectedFiles = ['source-b.pdf', 'source-a.pdf', 'source-b.pdf', 'source-a.pdf'];
+          const expectedFiles = ['merge_B.pdf', 'merge_A.pdf', 'merge_B.pdf', 'merge_A.pdf', 'merge_B.pdf'];
           const expectedLabels = [
             '输出第 1 页 · 原第 1 页',
             '输出第 2 页 · 原第 1 页',
             '输出第 3 页 · 原第 2 页',
             '输出第 4 页 · 原第 2 页',
+            '输出第 5 页 · 原第 3 页',
           ];
           return rows.length === expectedFiles.length && rows.every((row, index) =>
             row.querySelector('.merge-page-copy small')?.textContent === expectedFiles[index]
@@ -215,17 +203,19 @@ def run_browser_flow(url: str, source_paths: dict[str, Path], download_path: Pat
 
             page.wait_for_function(
                 """() => document.querySelectorAll('#merge-files .merge-file-row').length === 2
-                  && document.querySelector('#merge-summary')?.textContent.includes('输出 4 页')"""
+                  && document.querySelector('#merge-summary')?.textContent.includes('输出 5 页')"""
             )
             file_rows = page.locator("#merge-files .merge-file-row")
             assert [
                 row.locator(".merge-file-copy strong").inner_text() for row in file_rows.all()
-            ] == ["source-a.pdf", "source-b.pdf"], "多选文件未按选取顺序显示"
-            assert all(
-                row.locator(".merge-file-copy small").inner_text().endswith("· 2 页")
-                for row in file_rows.all()
-            ), "文件列表未显示各 PDF 的两页页数"
-            assert "源页面 4 页，输出 4 页" in page.locator("#merge-summary").inner_text()
+            ] == ["merge_A.pdf", "merge_B.pdf"], "多选文件未按选取顺序显示"
+            assert [
+                row.locator(".merge-file-copy small").inner_text().endswith(
+                    f"· {SOURCE_PAGE_COUNTS[marker]} 页"
+                )
+                for (marker, _filename), row in zip(SOURCES, file_rows.all(), strict=True)
+            ], "文件列表未显示各 PDF 的实际页数"
+            assert "源页面 5 页，输出 5 页" in page.locator("#merge-summary").inner_text()
             assert not page.locator("#download-merged").is_disabled(), "合并下载按钮未启用"
 
             first_file = page.locator("#merge-files .merge-file-row").nth(0)
@@ -234,31 +224,33 @@ def run_browser_flow(url: str, source_paths: dict[str, Path], download_path: Pat
                 """() => {
                   const rows = [...document.querySelectorAll('#merge-files .merge-file-row')];
                   return rows.length === 2
-                    && rows[0].querySelector('.merge-file-copy strong')?.textContent === 'source-b.pdf'
-                    && rows[1].querySelector('.merge-file-copy strong')?.textContent === 'source-a.pdf'
-                    && document.querySelector('#merge-summary')?.textContent.includes('输出 4 页');
+                    && rows[0].querySelector('.merge-file-copy strong')?.textContent === 'merge_B.pdf'
+                    && rows[1].querySelector('.merge-file-copy strong')?.textContent === 'merge_A.pdf'
+                    && document.querySelector('#merge-summary')?.textContent.includes('输出 5 页');
                 }"""
             )
 
             page.locator("#merge-order-mode").select_option("pages")
             page.wait_for_function(
                 """() => !document.querySelector('#merge-page-organizer')?.hidden
-                  && document.querySelectorAll('#merge-pages .merge-page-row').length === 4"""
+                  && document.querySelectorAll('#merge-pages .merge-page-row').length === 5"""
             )
 
-            page.locator(
-                "#merge-pages li[data-merge-page-index='2'] "
-                "button[data-merge-page-action='up']"
-            ).click()
+            for page_index in (3, 2, 4):
+                page.locator(
+                    f"#merge-pages li[data-merge-page-index='{page_index}'] "
+                    "button[data-merge-page-action='up']"
+                ).click()
             page.wait_for_function(
                 """() => {
                   const rows = [...document.querySelectorAll('#merge-pages .merge-page-row')];
-                  const expectedFiles = ['source-b.pdf', 'source-a.pdf', 'source-b.pdf', 'source-a.pdf'];
+                  const expectedFiles = ['merge_B.pdf', 'merge_A.pdf', 'merge_B.pdf', 'merge_A.pdf', 'merge_B.pdf'];
                   const expectedLabels = [
                     '输出第 1 页 · 原第 1 页',
                     '输出第 2 页 · 原第 1 页',
                     '输出第 3 页 · 原第 2 页',
                     '输出第 4 页 · 原第 2 页',
+                    '输出第 5 页 · 原第 3 页',
                   ];
                   return rows.length === expectedFiles.length && rows.every((row, index) =>
                     row.querySelector('.merge-page-copy small')?.textContent === expectedFiles[index]
@@ -270,7 +262,7 @@ def run_browser_flow(url: str, source_paths: dict[str, Path], download_path: Pat
             for width in (1280, 390):
                 page.set_viewport_size({"width": width, "height": 900})
                 assert page.locator("#merge-pages .merge-page-copy").evaluate_all(
-                    """copies => copies.length === 4 && copies.every(copy =>
+                    """copies => copies.length === 5 && copies.every(copy =>
                       [...copy.children].every(label =>
                         label.clientWidth > 0 && label.scrollWidth <= label.clientWidth
                       )
@@ -279,21 +271,21 @@ def run_browser_flow(url: str, source_paths: dict[str, Path], download_path: Pat
             page.set_viewport_size({"width": 1280, "height": 900})
 
             page.locator(
-                "#merge-pages li[data-merge-page-index='3'] "
+                "#merge-pages li[data-merge-page-index='4'] "
                 "button[data-merge-page-action='select']"
             ).click()
             page.wait_for_function(
-                """() => document.querySelector('#page-label')?.textContent.includes('输出第 4 页')
+                """() => document.querySelector('#page-label')?.textContent.includes('输出第 5 页')
                   && (() => {
                     const image = document.querySelector('#page-wrap img.preview-image');
                     return image && image.complete && image.naturalWidth > 0 && image.naturalHeight > 0;
                   })()"""
             )
-            assert preview_responses, "选择输出第 4 页后没有调用合并预览接口"
+            assert preview_responses, "选择输出第 5 页后没有调用合并预览接口"
             preview = preview_responses[-1]
             assert preview.status == 200, (preview.status, preview.url)
             assert preview.headers.get("content-type", "").startswith("image/png")
-            assert preview.headers.get("x-page") == "4", preview.headers
+            assert preview.headers.get("x-page") == "5", preview.headers
             assert preview.body().startswith(b"\x89PNG\r\n\x1a\n"), "预览响应不是 PNG"
 
             with page.expect_download(timeout=15_000) as download_info:
@@ -328,8 +320,17 @@ def main() -> None:
 
         source_paths = {marker: root / filename for marker, filename in SOURCES}
         source_hashes: dict[str, bytes] = {}
+        subprocess.run(
+            [
+                sys.executable,
+                str(ROOT / "examples/merge_reorder/generate_sample.py"),
+                str(root),
+            ],
+            cwd=ROOT,
+            env=environment,
+            check=True,
+        )
         for marker, path in source_paths.items():
-            create_pdf(path, marker)
             source_hashes[marker] = hashlib.sha256(path.read_bytes()).digest()
 
         download_path = root / "merged.pdf"
@@ -348,11 +349,22 @@ def main() -> None:
             stop_server(process)
 
         assert page_markers(download_path) == EXPECTED_PAGES
+        subprocess.run(
+            [
+                sys.executable,
+                str(ROOT / "examples/merge_reorder/verify_output.py"),
+                str(root),
+                str(download_path),
+            ],
+            cwd=ROOT,
+            env=environment,
+            check=True,
+        )
         for marker, path in source_paths.items():
             assert hashlib.sha256(path.read_bytes()).digest() == source_hashes[marker]
         assert not any(server_temporary.iterdir()), "服务遗留了临时文件"
 
-    print("PDFQuay 文件与页面顺序 Playwright 浏览器冒烟测试通过")
+    print("PDFQuay 真实浏览器合并冒烟测试通过：A 为 2 页、B 为 3 页，输出 B-1、A-1、B-2、A-2、B-3。")
 
 
 if __name__ == "__main__":

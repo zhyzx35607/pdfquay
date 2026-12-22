@@ -71,9 +71,9 @@ python -m pdfquay serve --host 127.0.0.1 --port 8000
 
 ### 页面级重排：交错单页的独立选项
 
-当目标是 **B1、A1、B2、A2** 这样的跨文件交错页序，而非整份文件前后排列时，使用页面级重排。网页的“输出页面顺序”列表允许拖动页面卡片或使用上移、下移按钮调整任意页面；页面不能单独移除或重复，输出始终包含所选文件的全部页面，每页恰好一次。点击页面卡片可在预览区检查输出页，点击“恢复默认顺序”会恢复当前文件顺序和各文件原页序。
+当目标是 **B1、A1、B2、A2、B3** 这样的跨文件交错页序，而非整份文件前后排列时，使用页面级重排。网页的“输出页面顺序”列表允许拖动页面卡片或使用上移、下移按钮调整任意页面；页面不能单独移除或重复，输出始终包含所选文件的全部页面，每页恰好一次。点击页面卡片可在预览区检查输出页，点击“恢复默认顺序”会恢复当前文件顺序和各文件原页序。可使用 [`examples/merge_reorder/README.md`](examples/merge_reorder/README.md) 生成页数不同的合成 PDF，并验证真实下载文件中的页面标记顺序。
 
-以上例子中，先上传第一份和第二份 PDF，默认页序为 A1、A2、B1、B2；将第二份文件上移后，页序为 B1、B2、A1、A2；再将 A1 卡片上移一次，即得到 B1、A1、B2、A2。页面级排序也可通过下方 HTTP API 的 `order` 字段指定。
+例如，第一份 PDF 有 A1、A2 两页，第二份 PDF 有 B1、B2、B3 三页。默认页序为 A1、A2、B1、B2、B3；将第二份文件上移后，页序为 B1、B2、B3、A1、A2。再把页面列表调整为 B1、A1、B2、A2、B3，即可得到跨文件交错的输出。页面级排序也可通过下方 HTTP API 的 `order` 字段指定。
 
 ### HTTP 接口
 
@@ -154,7 +154,7 @@ mkdir -p "$TMPDIR"
 export PIP_CACHE_DIR="$TMPDIR/pdfquay-pip-cache"
 export PYTHONDONTWRITEBYTECODE=1
 python -m pip install playwright
-python scripts/smoke_pdf_merge_reorder.py
+python scripts/smoke_pdfquay_merge_reorder.py
 ```
 
 上述命令将依赖下载缓存放在 `$TMPDIR`，并禁用 Python 字节码写入，避免在仓库内生成缓存。
@@ -696,7 +696,7 @@ python scripts/smoke_pdf_batch_split.py
 python scripts/smoke_bookmark_chapter_split.py
 python scripts/smoke_bookmark_chapter_zip.py
 python scripts/smoke_ordered_pdf_merge.py
-python scripts/smoke_pdf_merge_reorder.py
+python scripts/smoke_pdfquay_merge_reorder.py
 python scripts/smoke_pdf_clickable_outline.py
 python scripts/smoke_duplex_scan_interleave.py
 python scripts/smoke_duplex_scan_merge.py
@@ -734,7 +734,7 @@ python -m pdfquay --help
 
 `scripts/smoke_ordered_pdf_merge.py` 是有序合并的 HTTP 冒烟检查：通过重复的 `files` 表单字段按指定顺序上传多个 PDF，检查下载响应、合并后页面标记的顺序、无效文件的中文错误响应，以及原始文件是否保持不变。
 
-`scripts/smoke_pdf_merge_reorder.py` 是合并页面重排的真实浏览器冒烟检查，需要 Playwright 和预装的兼容 Chromium。脚本上传两份各含两页的 PDF，核对多选顺序与每个文件显示的页数，调整文件顺序和页面顺序，预览后下载并核对建议文件名 `已合并_合并文档.pdf` 与交错结果 B1、A1、B2、A2；同时确认源文件哈希不变、服务临时文件已清理且没有浏览器脚本错误或 HTTP 5xx 响应。运行方式见“按顺序合并多个 PDF”的“本地复验”。
+`scripts/smoke_pdfquay_merge_reorder.py` 是合并页面重排的真实浏览器冒烟检查，需要 Playwright 和预装的兼容 Chromium。脚本使用两份 2 页、3 页的合成 PDF，核对多选顺序与各文件页数，调整文件顺序和页面顺序，预览后下载并通过 `pypdf` 重新读取 PDF，确认建议文件名 `已合并_合并文档.pdf` 与页序 B1、A1、B2、A2、B3；同时确认源文件哈希不变、服务临时文件已清理且没有浏览器脚本错误或 HTTP 5xx 响应。运行方式见“按顺序合并多个 PDF”的“本地复验”。
 
 首次冷启动服务时，在仓库根目录安装项目依赖并启动网页：
 

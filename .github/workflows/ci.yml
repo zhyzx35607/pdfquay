@@ -44,7 +44,7 @@ jobs:
       - run: python scripts/smoke_bookmark_chapter_split.py
       - run: python scripts/smoke_bookmark_chapter_zip.py
       - run: python scripts/smoke_ordered_pdf_merge.py
-      - run: python scripts/smoke_pdf_merge_reorder.py
+      - run: python scripts/smoke_pdfquay_merge_reorder.py
       - run: python scripts/smoke_pdfquay_batch_merge.py
       - run: python scripts/smoke_pdfquay_merge_order.py
         env:
