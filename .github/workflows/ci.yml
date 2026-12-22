@@ -12,7 +12,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -28,7 +28,7 @@ jobs:
       - run: python scripts/smoke_pdf_add_page_numbers.py
       - run: python scripts/smoke_page_extract.py
       - run: python scripts/smoke_pdf_page_extract.py
-      - run: python scripts/smoke_pdfquay_extract_pages.py
+      - run: python scripts/smoke_pdfquay_page_extract.py
         env:
           PDFQUAY_SMOKE_EVIDENCE_DIR: ${{ runner.temp }}/page-extract-evidence
           TMPDIR: ${{ runner.temp }}

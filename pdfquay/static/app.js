@@ -82,6 +82,7 @@ let extractionValid = false;
 let extractionError = "";
 let extractionSequence = 0;
 let extractionTimer = null;
+let extractionDownloadInProgress = false;
 let splitRanges = [""];
 let splitDownloading = false;
 let bookmarkSplitItems = [];
@@ -397,7 +398,7 @@ async function refreshDuplexInfo() {
 
 function updateExtractionControls() {
   extractRanges.disabled = !sourceFile || !totalPages;
-  downloadExtracted.disabled = !sourceFile || !extractionValid;
+  downloadExtracted.disabled = !sourceFile || !extractionValid || extractionDownloadInProgress;
   extractSourceCount.textContent = !sourceFile
     ? "选择 PDF 后显示原文页数。"
     : !totalPages
@@ -1837,9 +1838,9 @@ function setTool(tool) {
   activeTool = tool;
   fileInput.multiple = tool === "merge";
   introEyebrow.lastChild.textContent = tool === "metadata"
-    ? " PDF 元数据" : tool === "merge" ? " 合并 PDF" : tool === "rotate" ? " 旋转页面" : tool === "duplex" ? " 双面扫描" : tool === "a4" ? " A4 打印副本" : " 页面整理";
+    ? " PDF 元数据" : tool === "merge" ? " 合并 PDF" : tool === "rotate" ? " 旋转页面" : tool === "duplex" ? " 双面扫描" : tool === "a4" ? " A4 打印副本" : tool === "extract" ? " 提取页面" : " 页面整理";
   introTitle.textContent = tool === "metadata"
-    ? "查看与编辑 PDF 元数据" : tool === "merge" ? "按顺序合并 PDF 文件" : tool === "rotate" ? "按页码旋转 PDF 页面" : tool === "duplex" ? "重组双面扫描 PDF" : tool === "a4" ? "生成适合打印的 A4 PDF" : "整理 PDF 页面顺序";
+    ? "查看与编辑 PDF 元数据" : tool === "merge" ? "按顺序合并 PDF 文件" : tool === "rotate" ? "按页码旋转 PDF 页面" : tool === "duplex" ? "重组双面扫描 PDF" : tool === "a4" ? "生成适合打印的 A4 PDF" : tool === "extract" ? "按顺序提取 PDF 页面" : "整理 PDF 页面顺序";
   introDescription.textContent = tool === "metadata"
     ? "读取 PDF 文档信息，勾选需要修改的字段并下载副本。"
     : tool === "merge"
@@ -1850,6 +1851,8 @@ function setTool(tool) {
           ? "分别选择正面和背面扫描件，按扫描顺序交错合并。文件只在本机处理。"
           : tool === "a4"
             ? "将每页等比例缩放并居中放入 A4 纸张，可选择纵向或横向。文件只在本机处理。"
+            : tool === "extract"
+              ? "输入页码范围并按指定顺序提取页面，可重复选择。文件只在本机处理。"
             : "拖动页面调整顺序，旋转方向或移除多余页面。文件只在本机处理。";
   uploadPanel.hidden = tool === "metadata" || tool === "duplex";
   previewPanel.hidden = tool === "metadata" || tool === "duplex";
@@ -2335,11 +2338,13 @@ download.addEventListener("click", async () => {
 });
 
 downloadExtracted.addEventListener("click", async () => {
-  if (!sourceFile || !extractionValid || !extractedPages.length) return;
+  if (!sourceFile || !extractionValid || !extractedPages.length || extractionDownloadInProgress) return;
   const file = sourceFile;
   const ranges = extractRanges.value.trim();
   const fileSequence = fileLoadSequence;
-  downloadExtracted.disabled = true;
+  const selectionSequence = extractionSequence;
+  extractionDownloadInProgress = true;
+  updateExtractionControls();
   status.textContent = "正在按显示顺序提取页面…";
   try {
     const response = await fetch("/api/extract/download", {
@@ -2348,12 +2353,25 @@ downloadExtracted.addEventListener("click", async () => {
     });
     if (!response.ok) return await readError(response, "提取 PDF 导出失败。");
     const pdf = await response.blob();
+    const selectionIsCurrent = fileSequence === fileLoadSequence
+      && file === sourceFile
+      && selectionSequence === extractionSequence
+      && ranges === extractRanges.value.trim()
+      && extractionValid
+      && extractedPages.length > 0;
+    if (!selectionIsCurrent) {
+      if (fileSequence === fileLoadSequence && file === sourceFile) {
+        status.textContent = "页码范围已更改，请按当前范围重新下载。";
+      }
+      return;
+    }
     startDownload(pdf, "已提取_" + file.name);
-    if (fileSequence === fileLoadSequence) status.textContent = "已下载提取后的 PDF，原文件保持不变。";
+    status.textContent = "已下载提取后的 PDF，原文件保持不变。";
   } catch (error) {
     if (fileSequence === fileLoadSequence) status.textContent = error.message;
   } finally {
-    if (fileSequence === fileLoadSequence) downloadExtracted.disabled = !extractionValid;
+    extractionDownloadInProgress = false;
+    updateExtractionControls();
   }
 });
 
