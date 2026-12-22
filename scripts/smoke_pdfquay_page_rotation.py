@@ -165,6 +165,9 @@ def browser_rotate(url: str, source: Path, output: Path) -> None:
             ranges.fill(",".join(map(str, SELECTED_PAGES)))
             page.locator('input[name="rotate-angle"][value="90"]').check()
             assert page.locator("#rotate-range-error").inner_text() == ""
+            summary = page.locator("#rotate-summary").inner_text()
+            assert f"{len(SELECTED_PAGES)} 页" in summary, summary
+            assert f"{ANGLE}°" in summary, summary
             assert page.locator("#download-rotated").is_enabled()
             with page.expect_download(timeout=30_000) as download_event:
                 page.locator("#download-rotated").click()

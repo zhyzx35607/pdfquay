@@ -38,6 +38,7 @@ jobs:
         env:
           PDFQUAY_SMOKE_EVIDENCE_DIR: ${{ runner.temp }}/page-rotation-evidence
           TMPDIR: ${{ runner.temp }}
+      - run: python scripts/smoke_pdfquay_page_rotation.py
       - run: python scripts/smoke_pdf_split_ranges.py
       - run: python scripts/smoke_pdf_batch_split.py
       - run: python scripts/smoke_bookmark_chapter_split.py
