@@ -599,6 +599,147 @@ def wait_for_ui_mapping(
     ) from last_error
 
 
+def install_duplex_info_race(page: Page) -> None:
+    page.add_init_script(
+        """
+        (() => {
+          const originalFetch = window.fetch.bind(window);
+          const race = {
+            firstReleased: false,
+            firstResponseReturned: false,
+            firstStarted: false,
+            infoRequests: 0,
+            secondCompleted: false,
+          };
+          let releaseFirst;
+          const firstRelease = new Promise((resolve) => {
+            releaseFirst = resolve;
+          });
+          window.__pdfquayDuplexRace = {
+            state: race,
+            releaseFirst() {
+              race.firstReleased = true;
+              releaseFirst();
+            },
+          };
+          window.fetch = async (...args) => {
+            const input = args[0];
+            const requestUrl = typeof input === "string" ? input : input?.url;
+            let pathname;
+            try {
+              pathname = new URL(requestUrl, window.location.href).pathname;
+            } catch {
+              return originalFetch(...args);
+            }
+            if (pathname !== "/api/duplex/info") {
+              return originalFetch(...args);
+            }
+            race.infoRequests += 1;
+            if (race.infoRequests === 1) {
+              race.firstStarted = true;
+              await firstRelease;
+              race.firstResponseReturned = true;
+              return new Response(
+                JSON.stringify({ valid: false, error: "旧请求故意失败" }),
+                {
+                  status: 503,
+                  headers: { "Content-Type": "application/json" },
+                },
+              );
+            }
+            const response = await originalFetch(...args);
+            if (race.infoRequests === 2) {
+              race.secondCompleted = true;
+            }
+            return response;
+          };
+        })();
+        """
+    )
+
+
+def wait_for_duplex_info_race_state(
+    page: Page, key: str, timeout_seconds: float = 30
+) -> dict[str, Any]:
+    deadline = time.monotonic() + timeout_seconds
+    last_state: dict[str, Any] = {}
+    while time.monotonic() < deadline:
+        state = page.evaluate(
+            """(stateKey) => {
+                const race = window.__pdfquayDuplexRace;
+                return race ? { ...race.state } : {};
+            }""",
+            key,
+        )
+        if isinstance(state, dict):
+            last_state = state
+            if state.get(key):
+                return state
+        page.wait_for_timeout(100)
+    raise AssertionError(f"Duplex info race did not reach {key}: {last_state}")
+
+
+def run_ui_stale_info_error_regression(
+    page: Page,
+    front_path: Path,
+    back_path: Path,
+) -> dict[str, Any]:
+    activate_duplex_panel(page)
+    set_duplex_files(page, front_path, back_path)
+    first_state = wait_for_duplex_info_race_state(page, "firstStarted")
+    select_back_order(page, True)
+    second_state = wait_for_duplex_info_race_state(page, "secondCompleted")
+    button = download_button(page)
+    expected = expected_mapping(
+        len(PdfReader(front_path).pages),
+        len(PdfReader(back_path).pages),
+        True,
+        front_file=front_path,
+        back_file=back_path,
+    )
+    visible_before_release = wait_for_ui_mapping(page, button, expected)
+    error_before_release = page.locator("#duplex-error").inner_text().strip()
+    assert not error_before_release, error_before_release
+    assert button.is_enabled(), "The latest duplex info response did not enable download"
+
+    page.evaluate("() => window.__pdfquayDuplexRace.releaseFirst()")
+    released_state = wait_for_duplex_info_race_state(page, "firstResponseReturned")
+    deadline = time.monotonic() + 30
+    visible_after_release: dict[str, Any] | None = None
+    error_after_release = ""
+    while time.monotonic() < deadline:
+        error_after_release = page.locator("#duplex-error").inner_text().strip()
+        if not error_after_release and button.is_enabled():
+            try:
+                visible_after_release = assert_ui_mapping(page, expected)
+                break
+            except AssertionError:
+                pass
+        page.wait_for_timeout(100)
+    assert visible_after_release is not None, {
+        "state": released_state,
+        "error": error_after_release,
+    }
+    assert not error_after_release, error_after_release
+    assert button.is_enabled(), "The stale 503 disabled the current duplex download"
+    final_state = page.evaluate(
+        "() => ({ ...window.__pdfquayDuplexRace.state })"
+    )
+    assert final_state.get("infoRequests") == 2, final_state
+    return {
+        "first_request": first_state,
+        "second_request": second_state,
+        "visible_mapping_before_release": visible_before_release,
+        "download_enabled_before_release": True,
+        "first_request_released": released_state.get("firstReleased", False),
+        "first_response_returned": released_state.get("firstResponseReturned", False),
+        "visible_mapping_after_release": visible_after_release,
+        "error_text_after_release": error_after_release,
+        "download_enabled_after_release": button.is_enabled(),
+        "final_state": final_state,
+    }
+
+
 def set_duplex_files(page: Page, front_path: Path, back_path: Path) -> None:
     inputs = duplex_file_inputs(page)
     front_index, back_index = duplex_input_order(inputs)
@@ -852,6 +993,7 @@ def main() -> Path:
                     ),
                 )
                 try:
+                    install_duplex_info_race(page)
                     page.goto(url, wait_until="networkidle", timeout=30000)
                     ui_tab = page.locator(".tool-tab[data-tool='duplex']")
                     assert ui_tab.count() == 1, "The duplex scan-reassembly tab is missing"
@@ -935,6 +1077,22 @@ def main() -> Path:
                         "valid": invalid_payload["valid"],
                         "error": invalid_payload["error"],
                     }
+
+                    stale_info_error = run_ui_stale_info_error_regression(
+                        page,
+                        sources["front"],
+                        sources["back_reverse"],
+                    )
+                    summary["duplex_info_stale_error"] = stale_info_error
+                    summary["checks"]["duplex_info_stale_error"] = (
+                        stale_info_error["first_request"].get("firstStarted") is True
+                        and stale_info_error["second_request"].get("secondCompleted") is True
+                        and stale_info_error["first_request_released"] is True
+                        and stale_info_error["first_response_returned"] is True
+                        and not stale_info_error["error_text_after_release"]
+                        and stale_info_error["download_enabled_before_release"] is True
+                        and stale_info_error["download_enabled_after_release"] is True
+                    )
 
                     same_download = evidence / "download-same-order.pdf"
                     same_screenshot = evidence / "same-order-before-download.png"
@@ -1101,6 +1259,7 @@ def main() -> Path:
     assert summary["checks"].get("reverse_back_order"), summary
     assert summary["checks"].get("reverse_order_output_pages"), summary
     assert summary["checks"].get("one_extra_front_output"), summary
+    assert summary["checks"].get("duplex_info_stale_error"), summary
     assert summary["checks"].get("invalid_count_ui_hint"), summary
     assert summary["checks"].get("invalid_count_ui_files_retained"), summary
     assert summary["checks"].get("invalid_count_ui_button_disabled"), summary
@@ -1124,7 +1283,7 @@ def _print_download_result(name: str, result: dict[str, Any]) -> None:
     print(f"  独立读取来源标记：{markers}")
 
 
-def run() -> None:
+def run_duplex_interleave_smoke() -> None:
     evidence = main()
     summary = _read_evidence(evidence, "parsed-results.json")
     http_log = _read_evidence(evidence, "http-log.json")
@@ -1156,6 +1315,10 @@ def run() -> None:
     print("关键断言：")
     for name, value in checks.items():
         print(f"  {name}: {'通过' if value else '失败'}")
+
+
+def run() -> None:
+    run_duplex_interleave_smoke()
 
 
 if __name__ == "__main__":

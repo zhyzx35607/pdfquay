@@ -329,18 +329,21 @@ function updateDuplexControls() {
 
 async function refreshDuplexInfo() {
   const sequence = ++duplexInfoSequence;
+  const frontFile = duplexFrontFile;
+  const backFile = duplexBackFile;
+  const reverseBack = duplexReverseBack.checked;
   duplexInfo = null;
   duplexInfoStatus = "idle";
   duplexError.textContent = "";
   renderDuplexMapping();
 
-  if (!duplexFrontFile || !duplexBackFile) {
+  if (!frontFile || !backFile) {
     duplexSummary.textContent = "选择正面和背面 PDF 后显示页数与输出顺序。";
     updateDuplexControls();
     return;
   }
 
-  const invalidFile = [duplexFrontFile, duplexBackFile].find((file) =>
+  const invalidFile = [frontFile, backFile].find((file) =>
     !(file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf"))
   );
   if (invalidFile) {
@@ -351,7 +354,7 @@ async function refreshDuplexInfo() {
     return;
   }
 
-  if (duplexFrontFile.size + duplexBackFile.size > 50 * 1024 * 1024) {
+  if (frontFile.size + backFile.size > 50 * 1024 * 1024) {
     duplexInfoStatus = "error";
     duplexError.textContent = "正反面 PDF 总大小超过 50 MiB 上传限制，请缩小文件后重试。";
     duplexSummary.textContent = "文件总大小超过 50 MiB。";
@@ -363,12 +366,13 @@ async function refreshDuplexInfo() {
   duplexSummary.textContent = "正在读取正面与背面 PDF 页数…";
   updateDuplexControls();
   const data = new FormData();
-  data.append("front", duplexFrontFile, duplexFrontFile.name);
-  data.append("back", duplexBackFile, duplexBackFile.name);
-  data.append("reverse_back", String(duplexReverseBack.checked));
+  data.append("front", frontFile, frontFile.name);
+  data.append("back", backFile, backFile.name);
+  data.append("reverse_back", String(reverseBack));
 
   try {
     const response = await fetch("/api/duplex/info", { method: "POST", body: data });
+    if (sequence !== duplexInfoSequence) return;
     if (!response.ok) return await readError(response, "无法读取双面扫描 PDF。");
     const result = await response.json();
     if (sequence !== duplexInfoSequence) return;
